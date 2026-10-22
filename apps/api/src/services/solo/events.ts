@@ -1,9 +1,11 @@
-import type { SoloEndReason, SoloRunState } from "@repo/types";
+import type { Player, SoloEndReason, SoloRunState } from "@repo/types";
 import type {
   GameStateRepository,
   PlayersRepository,
   SoloRepository,
 } from "@repo/database";
+import type { ConnectionSolver } from "../puzzle/ConnectionSolver";
+import type { PuzzleGenerator } from "../puzzle/PuzzleGenerator";
 
 export interface SoloMoveOutcome {
   success: boolean;
@@ -15,6 +17,9 @@ export interface SoloMoveOutcome {
   endReason?: SoloEndReason;
   personalBest?: number;
   isNewBest?: boolean;
+  movesRemaining?: number;
+  solved?: boolean;
+  solution?: Player[];
 }
 
 export interface SoloRunOutcome {
@@ -24,6 +29,9 @@ export interface SoloRunOutcome {
   endReason?: SoloEndReason;
   personalBest?: number;
   isNewBest?: boolean;
+  movesRemaining?: number;
+  solved?: boolean;
+  solution?: Player[];
 }
 
 export interface SoloRunEntry {
@@ -40,4 +48,6 @@ export interface SoloEngineDependencies {
   solo: SoloRepository;
   idleTtlMs?: number;
   sweepIntervalMs?: number;
+  puzzleGenerator?: PuzzleGenerator;
+  solver?: ConnectionSolver;
 }

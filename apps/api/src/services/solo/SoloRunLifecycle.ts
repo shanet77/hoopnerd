@@ -1,8 +1,18 @@
-import type { Player, SoloEndReason, SoloRunState } from "@repo/types";
+import type {
+  Player,
+  SoloEndReason,
+  SoloMode,
+  SoloRunState,
+} from "@repo/types";
 import type { PlayersRepository, SoloRepository } from "@repo/database";
 import type { SoloMoveOutcome, SoloRunEntry } from "./events";
 import { generateRunId } from "./RunIds";
 import type { SoloPersistence } from "./SoloPersistence";
+import { ConnectionSolver } from "../puzzle/ConnectionSolver";
+import {
+  normalizeMaxMoves,
+  type PuzzleGenerator,
+} from "../puzzle/PuzzleGenerator";
 
 const STARTING_PLAYER_ATTEMPTS = 5;
 
@@ -11,6 +21,13 @@ export interface SoloRunLifecycleDependencies {
   solo: SoloRepository;
   persistence: SoloPersistence;
   runs: Map<string, SoloRunEntry>;
+  puzzleGenerator: PuzzleGenerator;
+  solver: ConnectionSolver;
+}
+
+interface EndDetails {
+  solved?: boolean;
+  movesRemaining?: number;
 }
 
 export class SoloRunLifecycle {
@@ -21,26 +38,42 @@ export class SoloRunLifecycle {
     displayName: string,
     seasonYearMin?: number,
     seasonYearMax?: number,
+    mode: SoloMode = "streak",
+    maxMoves?: number,
   ): Promise<SoloRunState | null> {
     let startingPlayer: Player | null = null;
-    for (let i = 0; i < STARTING_PLAYER_ATTEMPTS; i++) {
-      const candidate = await this.deps.players.getRandomTopScorer(
-        undefined,
+    let puzzle: SoloRunState["puzzle"];
+
+    if (mode === "puzzle") {
+      const limit = normalizeMaxMoves(maxMoves);
+      const generated = await this.deps.puzzleGenerator.generate({
+        maxMoves: limit,
         seasonYearMin,
         seasonYearMax,
-      );
-      if (!candidate) break;
-      const hasMoves = await this.deps.players.hasAnyValidMove(
-        candidate.id,
-        [candidate.id],
-        seasonYearMin,
-        seasonYearMax,
-      );
-      if (hasMoves) {
+      });
+      if (!generated) return null;
+      startingPlayer = generated.startPlayer;
+      puzzle = { targetPlayer: generated.targetPlayer, maxMoves: limit };
+    } else {
+      for (let i = 0; i < STARTING_PLAYER_ATTEMPTS; i++) {
+        const candidate = await this.deps.players.getRandomTopScorer(
+          undefined,
+          seasonYearMin,
+          seasonYearMax,
+        );
+        if (!candidate) break;
+        const hasMoves = await this.deps.players.hasAnyValidMove(
+          candidate.id,
+          [candidate.id],
+          seasonYearMin,
+          seasonYearMax,
+        );
+        if (hasMoves) {
+          startingPlayer = candidate;
+          break;
+        }
         startingPlayer = candidate;
-        break;
       }
-      startingPlayer = candidate;
     }
 
     if (!startingPlayer) return null;
@@ -64,6 +97,7 @@ export class SoloRunLifecycle {
       endReason: undefined,
       seasonYearMin,
       seasonYearMax,
+      puzzle,
     };
 
     this.deps.runs.set(runId, {
@@ -83,11 +117,25 @@ export class SoloRunLifecycle {
     reason: SoloEndReason,
     message: string,
     moveAccepted: boolean,
+    details: EndDetails = {},
   ): Promise<SoloMoveOutcome> {
     const run = entry.run;
     run.gameCompleted = true;
     run.endReason = reason;
     const streak = run.moves.length;
+    const puzzle = run.puzzle;
+    const puzzleDetails: EndDetails = puzzle
+      ? {
+          solved: details.solved ?? reason === "solved",
+          movesRemaining:
+            details.movesRemaining ?? Math.max(0, puzzle.maxMoves - streak),
+        }
+      : {};
+    const solution = puzzle ? await this.revealSolution(run) : undefined;
+    const extra = {
+      ...puzzleDetails,
+      ...(solution ? { solution } : {}),
+    };
 
     if (entry.endRecorded) {
       await this.deps.persistence.deleteRun(run.roomId);
@@ -97,6 +145,7 @@ export class SoloRunLifecycle {
         streak,
         ended: true,
         endReason: reason,
+        ...extra,
       };
     }
     entry.endRecorded = true;
@@ -108,6 +157,7 @@ export class SoloRunLifecycle {
         streakCount: streak,
         endReason: reason,
         startedAt: entry.startedAt,
+        mode: puzzle ? "puzzle" : "streak",
       });
       await this.deps.persistence.deleteRun(run.roomId);
       return {
@@ -116,8 +166,10 @@ export class SoloRunLifecycle {
         streak,
         ended: true,
         endReason: reason,
-        personalBest: result.bestStreak,
-        isNewBest: result.isNewBest,
+        ...extra,
+        ...(puzzle
+          ? {}
+          : { personalBest: result.bestStreak, isNewBest: result.isNewBest }),
       };
     } catch (error) {
       console.error(`[SoloEngine] Failed to record run ${run.roomId}:`, error);
@@ -128,9 +180,41 @@ export class SoloRunLifecycle {
         streak,
         ended: true,
         endReason: reason,
-        personalBest: streak,
-        isNewBest: false,
+        ...extra,
+        ...(puzzle ? {} : { personalBest: streak, isNewBest: false }),
       };
+    }
+  }
+
+  private async revealSolution(
+    run: SoloRunState,
+  ): Promise<Player[] | undefined> {
+    const puzzle = run.puzzle;
+    const startId = run.startingPlayer?.id;
+    if (!puzzle || startId === undefined) return undefined;
+
+    try {
+      const path = await this.deps.solver.shortestPath(
+        startId,
+        puzzle.targetPlayer.id,
+        {
+          maxHops: puzzle.maxMoves,
+          seasonYearMin: run.seasonYearMin,
+          seasonYearMax: run.seasonYearMax,
+        },
+      );
+      if (!path) return undefined;
+
+      const players = await Promise.all(
+        path.map((id) => this.deps.players.getPlayerById(id)),
+      );
+      return players.filter((player): player is Player => player !== null);
+    } catch (error) {
+      console.error(
+        `[SoloEngine] Failed to compute solution for ${run.roomId}:`,
+        error,
+      );
+      return undefined;
     }
   }
 }

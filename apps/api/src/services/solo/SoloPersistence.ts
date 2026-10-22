@@ -42,8 +42,7 @@ export class SoloPersistence {
   ): Promise<void> {
     let records;
     try {
-      records =
-        await this.gameStates.loadGameStates<PersistedSoloGame>("solo");
+      records = await this.gameStates.loadGameStates<PersistedSoloGame>("solo");
     } catch (error) {
       console.error("[SoloEngine] Failed to load persisted runs:", error);
       return;

@@ -56,16 +56,30 @@ export function registerSoloGameHandlers(
     }
 
     try {
+      const mode = data?.mode ?? "streak";
+      if (mode !== "streak" && mode !== "puzzle") {
+        socket.emit("solo_run_created", {
+          success: false,
+          message: "Unknown solo mode.",
+        });
+        return;
+      }
+
       const run = await soloEngine.create(
         userId,
         displayName,
         data.seasonYearMin,
         data.seasonYearMax,
+        mode,
+        data.maxMoves,
       );
       if (!run) {
         socket.emit("solo_run_created", {
           success: false,
-          message: "No players available to start a run.",
+          message:
+            mode === "puzzle"
+              ? "Couldn't build a puzzle right now — try again."
+              : "No players available to start a run.",
         });
         return;
       }

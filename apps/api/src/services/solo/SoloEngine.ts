@@ -1,6 +1,13 @@
-import type { Player, SoloEndReason, SoloRunState } from "@repo/types";
+import type {
+  Player,
+  SoloEndReason,
+  SoloMode,
+  SoloRunState,
+} from "@repo/types";
 import { hasPlayerBeenUsed } from "../../serverUtils";
 import { IdleSweeper } from "../persistence/IdleSweeper";
+import { ConnectionSolver } from "../puzzle/ConnectionSolver";
+import { PuzzleGenerator } from "../puzzle/PuzzleGenerator";
 import type {
   SoloEngineDependencies,
   SoloMoveOutcome,
@@ -30,15 +37,19 @@ export class SoloEngine {
     this.idleTtlMs =
       deps.idleTtlMs ??
       (Number(process.env.SOLO_RUN_IDLE_TTL_MS) || DEFAULT_IDLE_TTL_MS);
-    this.persistence = new SoloPersistence(
-      deps.gameStates,
-      (runId) => this.runs.get(runId),
+    this.persistence = new SoloPersistence(deps.gameStates, (runId) =>
+      this.runs.get(runId),
     );
+    const solver = deps.solver ?? new ConnectionSolver(deps.players);
+    const puzzleGenerator =
+      deps.puzzleGenerator ?? new PuzzleGenerator(deps.players, solver);
     this.lifecycle = new SoloRunLifecycle({
       players: deps.players,
       solo: deps.solo,
       persistence: this.persistence,
       runs: this.runs,
+      puzzleGenerator,
+      solver,
     });
     const sweepIntervalMs = deps.sweepIntervalMs ?? DEFAULT_SWEEP_INTERVAL_MS;
     this.sweeper = new IdleSweeper({
@@ -73,12 +84,16 @@ export class SoloEngine {
     displayName: string,
     seasonYearMin?: number,
     seasonYearMax?: number,
+    mode: SoloMode = "streak",
+    maxMoves?: number,
   ): Promise<SoloRunState | null> {
     return this.lifecycle.create(
       userId,
       displayName,
       seasonYearMin,
       seasonYearMax,
+      mode,
+      maxMoves,
     );
   }
 
@@ -172,6 +187,59 @@ export class SoloEngine {
       const streak = run.moves.length;
 
       const usedPlayerIds = this.collectUsedPlayerIds(run);
+
+      if (run.puzzle) {
+        const movesRemaining = Math.max(
+          0,
+          run.puzzle.maxMoves - run.moves.length,
+        );
+        if (connectedPlayer.id === run.puzzle.targetPlayer.id) {
+          return await this.lifecycle.endWithOutcome(
+            entry,
+            "solved",
+            `Solved! You connected ${run.startingPlayer?.name} to ${run.puzzle.targetPlayer.name} in ${streak} moves.`,
+            true,
+            { solved: true, movesRemaining: 0 },
+          );
+        }
+        if (movesRemaining === 0) {
+          return await this.lifecycle.endWithOutcome(
+            entry,
+            "out_of_moves",
+            `Out of moves — ${run.puzzle.targetPlayer.name} was the target.`,
+            true,
+            { solved: false, movesRemaining: 0 },
+          );
+        }
+
+        const canContinue = await this.deps.players.hasAnyValidMove(
+          connectedPlayer.id,
+          usedPlayerIds,
+          run.seasonYearMin,
+          run.seasonYearMax,
+        );
+        if (!canContinue) {
+          return await this.lifecycle.endWithOutcome(
+            entry,
+            "stuck",
+            `No players left to connect to ${connectedPlayer.name} — run over!`,
+            true,
+            { solved: false, movesRemaining },
+          );
+        }
+
+        await this.persistence.saveRun(runId);
+        return {
+          success: true,
+          message: `${connectedPlayer.name} connected! ${movesRemaining} move${movesRemaining === 1 ? "" : "s"} left.`,
+          move,
+          connection: run.connections[run.connections.length - 1] ?? null,
+          streak,
+          movesRemaining,
+          solved: false,
+        };
+      }
+
       const canContinue = await this.deps.players.hasAnyValidMove(
         connectedPlayer.id,
         usedPlayerIds,
@@ -224,18 +292,30 @@ export class SoloEngine {
     }
 
     if (entry.run.gameCompleted) {
+      const puzzle = entry.run.puzzle;
       return {
         success: true,
         message: "Run already ended.",
         streak: entry.run.moves.length,
         endReason: entry.run.endReason,
+        ...(puzzle
+          ? {
+              solved: entry.run.endReason === "solved",
+              movesRemaining: Math.max(
+                0,
+                puzzle.maxMoves - entry.run.moves.length,
+              ),
+            }
+          : {}),
       };
     }
 
     const outcome = await this.lifecycle.endWithOutcome(
       entry,
       reason,
-      "Run ended — streak banked!",
+      entry.run.puzzle
+        ? "Puzzle ended — here is one solution."
+        : "Run ended — streak banked!",
       true,
     );
     return {
@@ -245,6 +325,9 @@ export class SoloEngine {
       endReason: outcome.endReason,
       personalBest: outcome.personalBest,
       isNewBest: outcome.isNewBest,
+      solved: outcome.solved,
+      movesRemaining: outcome.movesRemaining,
+      solution: outcome.solution,
     };
   }
 
