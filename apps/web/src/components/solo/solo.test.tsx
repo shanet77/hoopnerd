@@ -1,0 +1,177 @@
+import React from "react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import type { Player } from "@repo/types";
+import { SoloPuzzleStatusCard } from "./SoloPuzzleStatusCard";
+import { SoloModePicker } from "./SoloModePicker";
+import { SoloEndScreen } from "./SoloEndScreen";
+
+const start: Player = { id: 1, name: "LeBron James", position: "F" };
+const target: Player = { id: 2, name: "Manu Ginobili", position: "G" };
+
+describe("SoloPuzzleStatusCard", () => {
+  it("shows the target and remaining moves", () => {
+    render(
+      <SoloPuzzleStatusCard
+        startPlayer={start}
+        targetPlayer={target}
+        movesUsed={2}
+        maxMoves={5}
+        onEndRun={() => {}}
+      />,
+    );
+
+    expect(screen.getByText(/LeBron James/)).toBeInTheDocument();
+    expect(screen.getByText(/Manu Ginobili/)).toBeInTheDocument();
+    expect(screen.getByLabelText("3 moves remaining")).toBeInTheDocument();
+    expect(screen.getByText("Used 2/5")).toBeInTheDocument();
+  });
+
+  it("uses singular copy when one move remains", () => {
+    render(
+      <SoloPuzzleStatusCard
+        startPlayer={start}
+        targetPlayer={target}
+        movesUsed={4}
+        maxMoves={5}
+        onEndRun={() => {}}
+      />,
+    );
+
+    expect(screen.getByText("move left")).toBeInTheDocument();
+  });
+
+  it("calls onEndRun when giving up", () => {
+    const onEndRun = vi.fn();
+    render(
+      <SoloPuzzleStatusCard
+        startPlayer={start}
+        targetPlayer={target}
+        movesUsed={0}
+        maxMoves={5}
+        onEndRun={onEndRun}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Give Up" }));
+    expect(onEndRun).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SoloModePicker", () => {
+  it("switches modes", () => {
+    const onModeChange = vi.fn();
+    render(
+      <SoloModePicker
+        mode="streak"
+        maxMoves={5}
+        onModeChange={onModeChange}
+        onMaxMovesChange={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Puzzle" }));
+    expect(onModeChange).toHaveBeenCalledWith("puzzle");
+  });
+
+  it("shows move limits only in puzzle mode", () => {
+    const onMaxMovesChange = vi.fn();
+    render(
+      <SoloModePicker
+        mode="puzzle"
+        maxMoves={5}
+        onModeChange={() => {}}
+        onMaxMovesChange={onMaxMovesChange}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "≤3" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "≤7" }));
+    expect(onMaxMovesChange).toHaveBeenCalledWith(7);
+  });
+
+  it("disables controls when requested", () => {
+    render(
+      <SoloModePicker
+        mode="puzzle"
+        maxMoves={5}
+        disabled
+        onModeChange={() => {}}
+        onMaxMovesChange={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Streak" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "≤5" })).toBeDisabled();
+  });
+});
+
+describe("SoloEndScreen", () => {
+  const baseInfo = {
+    streak: 2,
+    isNewBest: false,
+    message: "",
+  };
+
+  it("celebrates a solved puzzle and reveals the solution", () => {
+    render(
+      <SoloEndScreen
+        endInfo={{
+          ...baseInfo,
+          endReason: "solved",
+          solved: true,
+          solution: [start, target],
+        }}
+        personalBest={0}
+        isPuzzle
+        onNewRun={() => {}}
+        onLeave={() => {}}
+      />,
+    );
+
+    expect(screen.getByText("Solved in 2 moves!")).toBeInTheDocument();
+    expect(
+      screen.getByText(/LeBron James → Manu Ginobili/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Personal best/)).not.toBeInTheDocument();
+  });
+
+  it("explains running out of moves", () => {
+    render(
+      <SoloEndScreen
+        endInfo={{
+          ...baseInfo,
+          streak: 5,
+          endReason: "out_of_moves",
+          solved: false,
+        }}
+        personalBest={0}
+        isPuzzle
+        onNewRun={() => {}}
+        onLeave={() => {}}
+      />,
+    );
+
+    expect(screen.getByText("Out of Moves")).toBeInTheDocument();
+    expect(
+      screen.getByText("Ran out of moves before reaching the target."),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps streak personal-best copy for streak runs", () => {
+    render(
+      <SoloEndScreen
+        endInfo={{ ...baseInfo, endReason: "stuck" }}
+        personalBest={9}
+        onNewRun={() => {}}
+        onLeave={() => {}}
+      />,
+    );
+
+    expect(screen.getByText("2-Player Streak")).toBeInTheDocument();
+    expect(screen.getByText("Personal best: 9")).toBeInTheDocument();
+  });
+});

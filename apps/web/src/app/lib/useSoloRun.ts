@@ -6,6 +6,7 @@ import type {
   EndSoloRunResponse,
   Player,
   SoloEndReason,
+  SoloMode,
   SoloRunState,
   SubmitSoloMoveResponse,
 } from "@repo/types";
@@ -31,6 +32,9 @@ export type SoloEndInfo = {
   personalBest: number;
   isNewBest: boolean;
   message: string;
+  solved?: boolean;
+  movesRemaining?: number;
+  solution?: Player[];
 };
 
 type ActiveSoloRun = {
@@ -42,6 +46,8 @@ export function useSoloRun(
   socket: Socket | null,
   socketConnected: boolean,
   displayName: string,
+  mode: SoloMode = "streak",
+  maxMoves = 5,
 ) {
   const [runState, setRunState] = useState<SoloRunState | null>(null);
   const [gameMessage, setGameMessage] = useState("");
@@ -131,16 +137,20 @@ export function useSoloRun(
           personalBest: response.personalBest ?? getSoloBest(),
           isNewBest: response.isNewBest ?? false,
           message: response.message,
+          solved: response.solved,
+          movesRemaining: response.movesRemaining,
+          solution: response.solution,
         });
         trackEvent("solo_run_ended", {
           end_reason: response.endReason ?? "unknown",
           streak: response.streak ?? 0,
+          mode,
         });
       } else if (!response.success) {
         trackEvent("solo_move_rejected");
       }
     },
-    [applyEnd],
+    [applyEnd, mode],
   );
 
   const handleEndResponse = useCallback(
@@ -152,6 +162,9 @@ export function useSoloRun(
           personalBest: response.personalBest ?? getSoloBest(),
           isNewBest: response.isNewBest ?? false,
           message: response.message,
+          solved: response.solved,
+          movesRemaining: response.movesRemaining,
+          solution: response.solution,
         });
       } else {
         setGameMessage(response.message);
@@ -163,7 +176,7 @@ export function useSoloRun(
   useEffect(() => {
     if (!socket || !socketConnected || !displayName) return;
 
-    const bootstrapKey = `${socket.id}|${runNonce}`;
+    const bootstrapKey = `${socket.id}|${runNonce}|${mode}|${maxMoves}`;
     if (bootstrapKeyRef.current === bootstrapKey) return;
     bootstrapKeyRef.current = bootstrapKey;
     let cancelled = false;
@@ -172,6 +185,8 @@ export function useSoloRun(
       const response = await createSoloRun(socket, {
         userId: userIdRef.current,
         displayName,
+        mode,
+        maxMoves: mode === "puzzle" ? maxMoves : undefined,
       });
       if (cancelled) return;
       if (response.success && response.runState && response.runToken) {
@@ -184,7 +199,7 @@ export function useSoloRun(
         setRunState(response.runState);
         setEndInfo(null);
         setGameMessage(response.message);
-        trackEvent("solo_run_created", {});
+        trackEvent("solo_run_created", { mode });
       } else {
         setGameMessage(response.message);
       }
@@ -233,7 +248,7 @@ export function useSoloRun(
     return () => {
       cancelled = true;
     };
-  }, [socket, socketConnected, displayName, runNonce]);
+  }, [socket, socketConnected, displayName, runNonce, mode, maxMoves]);
 
   useEffect(() => {
     if (!socket) return;

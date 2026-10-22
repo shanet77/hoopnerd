@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Flame, Medal } from "lucide-react";
 import { Button } from "@repo/ui/button";
+import type { SoloMode } from "@repo/types";
 import { SocketProvider, useSocket } from "../lib/socket";
 import { useSoloRun } from "../lib/useSoloRun";
 import { getPlayerName, setPlayerName } from "../lib/playerSession";
@@ -13,6 +14,8 @@ import { InlineNamePrompt } from "../../components/lobby/InlineNamePrompt";
 import { GameBoard } from "../../components/game/GameBoard";
 import { Basketball } from "../../components/icons/Basketball";
 import { SoloStatusCard } from "../../components/solo/SoloStatusCard";
+import { SoloPuzzleStatusCard } from "../../components/solo/SoloPuzzleStatusCard";
+import { SoloModePicker } from "../../components/solo/SoloModePicker";
 import { SoloEndScreen } from "../../components/solo/SoloEndScreen";
 
 export default function Solo() {
@@ -37,6 +40,8 @@ function SoloPage() {
   const [playerName, setPlayerNameState] = useState<string>(() =>
     getPlayerName(),
   );
+  const [mode, setMode] = useState<SoloMode>("streak");
+  const [maxMoves, setMaxMoves] = useState(5);
 
   const {
     runState,
@@ -47,7 +52,29 @@ function SoloPage() {
     handleSubmitMove,
     handleEndRun,
     handleNewRun,
-  } = useSoloRun(socket, socketConnected, playerName);
+  } = useSoloRun(socket, socketConnected, playerName, mode, maxMoves);
+
+  useEffect(() => {
+    if (runState?.puzzle) {
+      setMode("puzzle");
+      setMaxMoves(runState.puzzle.maxMoves);
+    }
+  }, [runState?.puzzle]);
+
+  const canSwitchMode =
+    !runState || runState.gameCompleted || runState.moves.length === 0;
+
+  const switchMode = (nextMode: SoloMode) => {
+    if (nextMode === mode) return;
+    setMode(nextMode);
+    handleNewRun();
+  };
+
+  const switchMaxMoves = (nextMaxMoves: number) => {
+    if (nextMaxMoves === maxMoves) return;
+    setMaxMoves(nextMaxMoves);
+    handleNewRun();
+  };
 
   const onLeave = () => {
     router.push("/");
@@ -61,13 +88,17 @@ function SoloPage() {
       >
         <div className="max-w-md w-full space-y-6">
           <div className="text-center space-y-2">
-            <Flame className="h-10 w-10 text-basketball mx-auto" aria-hidden="true" />
+            <Flame
+              className="h-10 w-10 text-basketball mx-auto"
+              aria-hidden="true"
+            />
             <h2 className="font-title text-2xl font-bold text-gray-800 dark:text-gray-100">
               Solo Streak
             </h2>
             <p className="text-sm text-gray-500 dark:text-gray-400">
               Chain players who shared a team-season. No timer — but one wrong
-              guess ends the run.
+              guess ends the run. Or solve a puzzle: reach the target before
+              your moves run out.
             </p>
           </div>
           <InlineNamePrompt
@@ -94,6 +125,8 @@ function SoloPage() {
   }
 
   const streak = runState?.moves.length ?? 0;
+  const isPuzzle = Boolean(runState?.puzzle);
+  const puzzle = runState?.puzzle;
 
   return (
     <main
@@ -118,30 +151,45 @@ function SoloPage() {
             </span>
           </Button>
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-800 px-3 py-1.5 rounded-md">
-              <span
-                className="font-bold text-gray-700 dark:text-gray-300"
-                aria-label={`Current streak ${streak}`}
-              >
-                🔥 {streak}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-800 px-3 py-1.5 rounded-md">
-              <Medal className="h-5 w-5 text-basketball" aria-hidden="true" />
-              <span
-                className="font-bold text-gray-700 dark:text-gray-300"
-                aria-label={`Personal best ${personalBest}`}
-              >
-                PB {personalBest}
-              </span>
-            </div>
+            {!isPuzzle && (
+              <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-800 px-3 py-1.5 rounded-md">
+                <span
+                  className="font-bold text-gray-700 dark:text-gray-300"
+                  aria-label={`Current streak ${streak}`}
+                >
+                  🔥 {streak}
+                </span>
+              </div>
+            )}
+            {!isPuzzle && (
+              <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-800 px-3 py-1.5 rounded-md">
+                <Medal className="h-5 w-5 text-basketball" aria-hidden="true" />
+                <span
+                  className="font-bold text-gray-700 dark:text-gray-300"
+                  aria-label={`Personal best ${personalBest}`}
+                >
+                  PB {personalBest}
+                </span>
+              </div>
+            )}
           </div>
         </div>
+
+        {canSwitchMode && !endInfo && (
+          <SoloModePicker
+            mode={mode}
+            maxMoves={maxMoves}
+            disabled={isStarting}
+            onModeChange={switchMode}
+            onMaxMovesChange={switchMaxMoves}
+          />
+        )}
 
         {endInfo ? (
           <SoloEndScreen
             endInfo={endInfo}
             personalBest={personalBest}
+            isPuzzle={isPuzzle}
             onNewRun={() => {
               trackEvent("solo_play_again", {});
               handleNewRun();
@@ -161,16 +209,29 @@ function SoloPage() {
             showMovePrompt={false}
             onSubmitMove={handleSubmitMove}
             statusSlot={
-              <SoloStatusCard
-                streak={streak}
-                personalBest={personalBest}
-                onEndRun={handleEndRun}
-              />
+              puzzle ? (
+                <SoloPuzzleStatusCard
+                  startPlayer={runState.startingPlayer}
+                  targetPlayer={puzzle.targetPlayer}
+                  movesUsed={runState.moves.length}
+                  maxMoves={puzzle.maxMoves}
+                  onEndRun={handleEndRun}
+                />
+              ) : (
+                <SoloStatusCard
+                  streak={streak}
+                  personalBest={personalBest}
+                  onEndRun={handleEndRun}
+                />
+              )
             }
           />
         ) : (
           <div className="text-center py-10 space-y-3">
-            <Basketball className="h-10 w-10 text-basketball animate-spin mx-auto" aria-hidden="true" />
+            <Basketball
+              className="h-10 w-10 text-basketball animate-spin mx-auto"
+              aria-hidden="true"
+            />
             <h2 className="font-title text-xl font-bold text-gray-800 dark:text-gray-100">
               Starting Run...
             </h2>
@@ -180,7 +241,9 @@ function SoloPage() {
               aria-live="polite"
             >
               {isStarting
-                ? "Picking your starting player."
+                ? mode === "puzzle"
+                  ? "Building your puzzle."
+                  : "Picking your starting player."
                 : "Run unavailable."}
             </p>
             {gameMessage && (

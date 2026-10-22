@@ -3,18 +3,21 @@
 import { Trophy } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { FeedbackBanner } from "@repo/ui/feedback-banner";
-import type { SoloEndReason } from "@repo/types";
+import type { Player, SoloEndReason } from "@repo/types";
 
 const END_REASON_COPY: Record<SoloEndReason, string> = {
   stuck: "No players left to connect — dead end.",
   repeat: "That player was already used in this chain.",
   invalid: "Those two never played together — wrong connection.",
   forfeit: "You banked your streak and walked away.",
+  solved: "Target reached within the move limit.",
+  out_of_moves: "Ran out of moves before reaching the target.",
 };
 
 export function SoloEndScreen({
   endInfo,
   personalBest,
+  isPuzzle = false,
   onNewRun,
   onLeave,
 }: {
@@ -23,31 +26,69 @@ export function SoloEndScreen({
     endReason?: SoloEndReason;
     isNewBest: boolean;
     message: string;
+    solved?: boolean;
+    movesRemaining?: number;
+    solution?: Player[];
   };
   personalBest: number;
+  isPuzzle?: boolean;
   onNewRun: () => void;
   onLeave: () => void;
 }) {
+  const solved = endInfo.solved ?? endInfo.endReason === "solved";
+  const reasonCopy =
+    isPuzzle && endInfo.endReason === "forfeit"
+      ? "You gave up — here is one solution."
+      : endInfo.endReason
+        ? END_REASON_COPY[endInfo.endReason]
+        : endInfo.message;
+  const title = isPuzzle
+    ? solved
+      ? `Solved in ${endInfo.streak} ${endInfo.streak === 1 ? "move" : "moves"}!`
+      : endInfo.endReason === "out_of_moves"
+        ? "Out of Moves"
+        : "Puzzle Over"
+    : `${endInfo.streak}-Player Streak`;
+
   return (
     <div className="space-y-6">
       <div className="text-center py-10 space-y-3">
-        <Trophy className="h-14 w-14 text-warning mx-auto" aria-hidden="true" />
-        <h2 className="font-title text-3xl font-bold text-warning-dark dark:text-warning-light">
-          {endInfo.streak}-Player Streak
+        <Trophy
+          className={`h-14 w-14 mx-auto ${
+            solved ? "text-success" : "text-warning"
+          }`}
+          aria-hidden="true"
+        />
+        <h2
+          className={`font-title text-3xl font-bold ${
+            solved
+              ? "text-success-dark dark:text-success-light"
+              : "text-warning-dark dark:text-warning-light"
+          }`}
+        >
+          {title}
         </h2>
         <p className="text-gray-600 dark:text-gray-300 font-medium">
-          {endInfo.endReason
-            ? END_REASON_COPY[endInfo.endReason]
-            : endInfo.message}
+          {reasonCopy}
         </p>
-        {endInfo.isNewBest && (
+        {endInfo.solution && endInfo.solution.length > 0 && (
+          <div className="mx-auto max-w-sm rounded-lg border border-gray-200 bg-gray-50 p-3 text-left dark:border-gray-700 dark:bg-gray-800">
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+              One solution
+            </p>
+            <p className="text-sm font-medium text-gray-700 dark:text-gray-200">
+              {endInfo.solution.map((player) => player.name).join(" → ")}
+            </p>
+          </div>
+        )}
+        {!isPuzzle && endInfo.isNewBest && (
           <div className="pt-2">
             <FeedbackBanner variant="success">
               New personal best!
             </FeedbackBanner>
           </div>
         )}
-        {!endInfo.isNewBest && (
+        {!isPuzzle && !endInfo.isNewBest && (
           <p className="text-sm text-gray-500 dark:text-gray-400">
             Personal best: {personalBest}
           </p>
