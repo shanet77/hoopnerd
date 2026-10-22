@@ -7,8 +7,10 @@ import type {
 import { hasPlayerBeenUsed } from "../../serverUtils";
 import { IdleSweeper } from "../persistence/IdleSweeper";
 import { ConnectionSolver } from "../puzzle/ConnectionSolver";
+import { DailyPuzzleService } from "../puzzle/DailyPuzzle";
 import { PuzzleGenerator } from "../puzzle/PuzzleGenerator";
 import type {
+  DailyRunCreation,
   SoloEngineDependencies,
   SoloMoveOutcome,
   SoloRunEntry,
@@ -22,7 +24,6 @@ export type {
   SoloMoveOutcome,
   SoloRunOutcome,
 } from "./events";
-
 const DEFAULT_IDLE_TTL_MS = 2 * 60 * 60 * 1000;
 const DEFAULT_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -32,6 +33,7 @@ export class SoloEngine {
   private readonly lifecycle: SoloRunLifecycle;
   private readonly sweeper: IdleSweeper<SoloRunEntry>;
   private readonly idleTtlMs: number;
+  private readonly dailyPuzzle: DailyPuzzleService;
 
   constructor(private deps: SoloEngineDependencies) {
     this.idleTtlMs =
@@ -43,6 +45,14 @@ export class SoloEngine {
     const solver = deps.solver ?? new ConnectionSolver(deps.players);
     const puzzleGenerator =
       deps.puzzleGenerator ?? new PuzzleGenerator(deps.players, solver);
+    this.dailyPuzzle =
+      deps.dailyPuzzle ??
+      new DailyPuzzleService(deps.players, deps.solo, puzzleGenerator, {
+        timeZone: process.env.DAILY_PUZZLE_TIMEZONE,
+        maxMoves: process.env.DAILY_PUZZLE_MAX_MOVES
+          ? Number(process.env.DAILY_PUZZLE_MAX_MOVES)
+          : undefined,
+      });
     this.lifecycle = new SoloRunLifecycle({
       players: deps.players,
       solo: deps.solo,
@@ -95,6 +105,31 @@ export class SoloEngine {
       mode,
       maxMoves,
     );
+  }
+
+  async createDaily(
+    userId: string,
+    displayName: string,
+  ): Promise<DailyRunCreation> {
+    const puzzleDate = this.dailyPuzzle.getToday();
+    const existing = await this.deps.solo.getDailyResult(userId, puzzleDate);
+    if (existing) {
+      return {
+        kind: "already_played",
+        result: {
+          puzzleDate,
+          solved: existing.solved,
+          movesUsed: existing.movesUsed,
+        },
+      };
+    }
+
+    const puzzle = await this.dailyPuzzle.getOrCreate(puzzleDate);
+    if (!puzzle) return { kind: "unavailable" };
+
+    const run = await this.lifecycle.createDaily(userId, displayName, puzzle);
+    if (!run) return { kind: "unavailable" };
+    return { kind: "created", run };
   }
 
   getRun(runId: string): SoloRunState | undefined {

@@ -57,10 +57,39 @@ export function registerSoloGameHandlers(
 
     try {
       const mode = data?.mode ?? "streak";
-      if (mode !== "streak" && mode !== "puzzle") {
+      if (mode !== "streak" && mode !== "puzzle" && mode !== "daily") {
         socket.emit("solo_run_created", {
           success: false,
           message: "Unknown solo mode.",
+        });
+        return;
+      }
+
+      if (mode === "daily") {
+        const creation = await soloEngine.createDaily(userId, displayName);
+        if (creation.kind === "already_played") {
+          socket.emit("solo_run_created", {
+            success: true,
+            message: "You already completed today's puzzle.",
+            alreadyPlayed: true,
+            dailyResult: creation.result,
+          });
+          return;
+        }
+        if (creation.kind === "unavailable") {
+          socket.emit("solo_run_created", {
+            success: false,
+            message: "Couldn't build today's puzzle — try again.",
+          });
+          return;
+        }
+
+        socket.join(creation.run.roomId);
+        socket.emit("solo_run_created", {
+          success: true,
+          message: "Today's puzzle is ready!",
+          runState: creation.run,
+          runToken: issueSoloToken(creation.run.roomId, userId),
         });
         return;
       }

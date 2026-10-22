@@ -9,6 +9,7 @@ import type { SoloMoveOutcome, SoloRunEntry } from "./events";
 import { generateRunId } from "./RunIds";
 import type { SoloPersistence } from "./SoloPersistence";
 import { ConnectionSolver } from "../puzzle/ConnectionSolver";
+import type { DailyPuzzle } from "../puzzle/DailyPuzzle";
 import {
   normalizeMaxMoves,
   type PuzzleGenerator,
@@ -41,6 +42,8 @@ export class SoloRunLifecycle {
     mode: SoloMode = "streak",
     maxMoves?: number,
   ): Promise<SoloRunState | null> {
+    if (mode === "daily") return null;
+
     let startingPlayer: Player | null = null;
     let puzzle: SoloRunState["puzzle"];
 
@@ -78,9 +81,49 @@ export class SoloRunLifecycle {
 
     if (!startingPlayer) return null;
 
-    const runId = generateRunId((id) => this.deps.runs.has(id));
-    const run: SoloRunState = {
-      roomId: runId,
+    const run = this.buildRun(
+      userId,
+      displayName,
+      startingPlayer,
+      seasonYearMin,
+      seasonYearMax,
+      puzzle,
+    );
+    await this.persistRun(run);
+    return run;
+  }
+
+  async createDaily(
+    userId: string,
+    displayName: string,
+    puzzle: DailyPuzzle,
+  ): Promise<SoloRunState | null> {
+    const run = this.buildRun(
+      userId,
+      displayName,
+      puzzle.startPlayer,
+      undefined,
+      undefined,
+      {
+        targetPlayer: puzzle.targetPlayer,
+        maxMoves: puzzle.maxMoves,
+        puzzleDate: puzzle.puzzleDate,
+      },
+    );
+    await this.persistRun(run);
+    return run;
+  }
+
+  private buildRun(
+    userId: string,
+    displayName: string,
+    startingPlayer: Player,
+    seasonYearMin: number | undefined,
+    seasonYearMax: number | undefined,
+    puzzle: SoloRunState["puzzle"],
+  ): SoloRunState {
+    return {
+      roomId: generateRunId((id) => this.deps.runs.has(id)),
       userId,
       displayName,
       players: [],
@@ -99,17 +142,17 @@ export class SoloRunLifecycle {
       seasonYearMax,
       puzzle,
     };
+  }
 
-    this.deps.runs.set(runId, {
+  private async persistRun(run: SoloRunState): Promise<void> {
+    this.deps.runs.set(run.roomId, {
       run,
       startedAt: new Date(),
       lastActivityAt: Date.now(),
       endRecorded: false,
       pending: false,
     });
-
-    await this.deps.persistence.saveRun(runId);
-    return run;
+    await this.deps.persistence.saveRun(run.roomId);
   }
 
   async endWithOutcome(
@@ -150,6 +193,28 @@ export class SoloRunLifecycle {
     }
     entry.endRecorded = true;
 
+    const runMode: SoloMode = puzzle?.puzzleDate
+      ? "daily"
+      : puzzle
+        ? "puzzle"
+        : "streak";
+
+    if (puzzle?.puzzleDate) {
+      await this.deps.solo
+        .saveDailyResult({
+          userId: run.userId,
+          puzzleDate: puzzle.puzzleDate,
+          solved: puzzleDetails.solved === true,
+          movesUsed: streak,
+        })
+        .catch((error) =>
+          console.error(
+            `[SoloEngine] Failed to record daily result ${run.roomId}:`,
+            error,
+          ),
+        );
+    }
+
     try {
       const result = await this.deps.solo.recordSoloRun({
         userId: run.userId,
@@ -157,7 +222,7 @@ export class SoloRunLifecycle {
         streakCount: streak,
         endReason: reason,
         startedAt: entry.startedAt,
-        mode: puzzle ? "puzzle" : "streak",
+        mode: runMode,
       });
       await this.deps.persistence.deleteRun(run.roomId);
       return {

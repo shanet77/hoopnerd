@@ -36,6 +36,7 @@ describe("Solo handlers", () => {
 
     mockEngine = {
       create: vi.fn(),
+      createDaily: vi.fn(),
       resumeRun: vi.fn(),
       submitMove: vi.fn(),
       endRun: vi.fn(),
@@ -93,6 +94,8 @@ describe("Solo handlers", () => {
       "Shane",
       undefined,
       undefined,
+      "streak",
+      undefined,
     );
     expect(joinMock).toHaveBeenCalledWith("RUN123");
     expect(emitMock).toHaveBeenCalledWith("solo_run_created", {
@@ -109,6 +112,68 @@ describe("Solo handlers", () => {
     await handlers["create_solo_run"]({
       userId: "user-1234",
       displayName: "Shane",
+    });
+
+    const failure = emitMock.mock.calls.find(
+      ([event, payload]: [string, { success: boolean }]) =>
+        event === "solo_run_created" && payload.success === false,
+    );
+    expect(failure).toBeDefined();
+  });
+
+  it("creates a daily run from the canonical puzzle", async () => {
+    const runState = { roomId: "RUN123", moves: [], gameCompleted: false };
+    (mockEngine.createDaily as vi.Mock).mockResolvedValue({
+      kind: "created",
+      run: runState,
+    });
+
+    await handlers["create_solo_run"]({
+      userId: "user-1234",
+      displayName: "Shane",
+      mode: "daily",
+    });
+
+    expect(mockEngine.createDaily).toHaveBeenCalledWith("user-1234", "Shane");
+    expect(joinMock).toHaveBeenCalledWith("RUN123");
+    expect(emitMock).toHaveBeenCalledWith("solo_run_created", {
+      success: true,
+      message: "Today's puzzle is ready!",
+      runState,
+      runToken: "mock-solo-token",
+    });
+  });
+
+  it("reports an already-played daily puzzle", async () => {
+    (mockEngine.createDaily as vi.Mock).mockResolvedValue({
+      kind: "already_played",
+      result: { puzzleDate: "2026-01-01", solved: true, movesUsed: 3 },
+    });
+
+    await handlers["create_solo_run"]({
+      userId: "user-1234",
+      displayName: "Shane",
+      mode: "daily",
+    });
+
+    expect(emitMock).toHaveBeenCalledWith("solo_run_created", {
+      success: true,
+      message: "You already completed today's puzzle.",
+      alreadyPlayed: true,
+      dailyResult: { puzzleDate: "2026-01-01", solved: true, movesUsed: 3 },
+    });
+    expect(joinMock).not.toHaveBeenCalled();
+  });
+
+  it("reports failure when the daily puzzle cannot be built", async () => {
+    (mockEngine.createDaily as vi.Mock).mockResolvedValue({
+      kind: "unavailable",
+    });
+
+    await handlers["create_solo_run"]({
+      userId: "user-1234",
+      displayName: "Shane",
+      mode: "daily",
     });
 
     const failure = emitMock.mock.calls.find(

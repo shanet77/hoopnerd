@@ -1,10 +1,16 @@
-import type { Player, SoloEndReason, SoloRunState } from "@repo/types";
+import type {
+  DailyPuzzleResult,
+  Player,
+  SoloEndReason,
+  SoloRunState,
+} from "@repo/types";
 import type {
   GameStateRepository,
   PlayersRepository,
   SoloRepository,
 } from "@repo/database";
 import type { ConnectionSolver } from "../puzzle/ConnectionSolver";
+import type { DailyPuzzleService } from "../puzzle/DailyPuzzle";
 import type { PuzzleGenerator } from "../puzzle/PuzzleGenerator";
 
 export interface SoloMoveOutcome {
@@ -42,6 +48,11 @@ export interface SoloRunEntry {
   pending: boolean;
 }
 
+export type DailyRunCreation =
+  | { kind: "created"; run: SoloRunState }
+  | { kind: "already_played"; result: DailyPuzzleResult }
+  | { kind: "unavailable" };
+
 export interface SoloEngineDependencies {
   players: PlayersRepository;
   gameStates: GameStateRepository;
@@ -50,4 +61,5 @@ export interface SoloEngineDependencies {
   sweepIntervalMs?: number;
   puzzleGenerator?: PuzzleGenerator;
   solver?: ConnectionSolver;
+  dailyPuzzle?: DailyPuzzleService;
 }
