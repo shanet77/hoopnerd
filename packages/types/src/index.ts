@@ -104,11 +104,18 @@ export interface JoinMatchmakingResponse {
 export type SoloEndReason =
   "stuck" | "repeat" | "invalid" | "forfeit" | "solved" | "out_of_moves";
 
-export type SoloMode = "streak" | "puzzle";
+export type SoloMode = "streak" | "puzzle" | "daily";
 
 export interface SoloPuzzleSpec {
   targetPlayer: Player;
   maxMoves: number;
+  puzzleDate?: string;
+}
+
+export interface DailyPuzzleResult {
+  puzzleDate: string;
+  solved: boolean;
+  movesUsed: number;
 }
 
 export interface SoloRunState extends GameRoomState {
@@ -154,6 +161,8 @@ export interface CreateSoloRunResponse {
   message: string;
   runState?: SoloRunState;
   runToken?: string;
+  alreadyPlayed?: boolean;
+  dailyResult?: DailyPuzzleResult;
 }
 
 export interface ResumeSoloRunRequest {
