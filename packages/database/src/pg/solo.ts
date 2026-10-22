@@ -4,7 +4,17 @@ import type {
   SoloRepository,
   SoloRunRecord,
   SoloRunRecordResult,
+  DailyPuzzleRecord,
+  DailyResultRecord,
 } from "../repository";
+
+const DAILY_PUZZLE_COLUMNS = `
+  puzzle_date::text AS "puzzleDate",
+  start_player_id AS "startPlayerId",
+  target_player_id AS "targetPlayerId",
+  par,
+  max_moves AS "maxMoves"
+`;
 
 export class PgSoloRepository implements SoloRepository {
   constructor(private pool: Pool) {}
@@ -29,7 +39,7 @@ export class PgSoloRepository implements SoloRepository {
         ],
       );
 
-      if (run.mode === "puzzle") {
+      if (run.mode !== "streak") {
         await client.query("COMMIT");
         return { bestStreak: run.streakCount, isNewBest: false };
       }
@@ -99,5 +109,68 @@ export class PgSoloRepository implements SoloRepository {
       [userId],
     );
     return result.rows.length > 0 ? result.rows[0].best_streak : 0;
+  }
+
+  async getDailyPuzzle(puzzleDate: string): Promise<DailyPuzzleRecord | null> {
+    const result = await this.pool.query(
+      `SELECT ${DAILY_PUZZLE_COLUMNS} FROM daily_puzzles WHERE puzzle_date = $1`,
+      [puzzleDate],
+    );
+    return result.rows[0] ?? null;
+  }
+
+  async saveDailyPuzzle(record: DailyPuzzleRecord): Promise<DailyPuzzleRecord> {
+    const inserted = await this.pool.query(
+      `
+      INSERT INTO daily_puzzles
+        (puzzle_date, start_player_id, target_player_id, par, max_moves)
+      VALUES ($1, $2, $3, $4, $5)
+      ON CONFLICT (puzzle_date) DO NOTHING
+      RETURNING ${DAILY_PUZZLE_COLUMNS}
+    `,
+      [
+        record.puzzleDate,
+        record.startPlayerId,
+        record.targetPlayerId,
+        record.par,
+        record.maxMoves,
+      ],
+    );
+    if (inserted.rows.length > 0) return inserted.rows[0];
+
+    const existing = await this.getDailyPuzzle(record.puzzleDate);
+    if (!existing) {
+      throw new Error(
+        `Failed to persist daily puzzle for ${record.puzzleDate}`,
+      );
+    }
+    return existing;
+  }
+
+  async getDailyResult(
+    userId: string,
+    puzzleDate: string,
+  ): Promise<DailyResultRecord | null> {
+    const result = await this.pool.query(
+      `
+      SELECT user_id AS "userId", puzzle_date::text AS "puzzleDate",
+             solved, moves_used AS "movesUsed"
+      FROM daily_results
+      WHERE user_id = $1 AND puzzle_date = $2
+    `,
+      [userId, puzzleDate],
+    );
+    return result.rows[0] ?? null;
+  }
+
+  async saveDailyResult(record: DailyResultRecord): Promise<void> {
+    await this.pool.query(
+      `
+      INSERT INTO daily_results (user_id, puzzle_date, solved, moves_used)
+      VALUES ($1, $2, $3, $4)
+      ON CONFLICT (user_id, puzzle_date) DO NOTHING
+    `,
+      [record.userId, record.puzzleDate, record.solved, record.movesUsed],
+    );
   }
 }

@@ -95,6 +95,28 @@ export async function runMigrations(): Promise<void> {
   `);
 
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS daily_puzzles (
+      puzzle_date DATE PRIMARY KEY,
+      start_player_id INTEGER NOT NULL REFERENCES players(id),
+      target_player_id INTEGER NOT NULL REFERENCES players(id),
+      par INTEGER NOT NULL,
+      max_moves INTEGER NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS daily_results (
+      user_id UUID NOT NULL,
+      puzzle_date DATE NOT NULL,
+      solved BOOLEAN NOT NULL,
+      moves_used INTEGER NOT NULL,
+      completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (user_id, puzzle_date)
+    );
+  `);
+
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS active_games (
       id TEXT NOT NULL,
       kind VARCHAR(10) NOT NULL,

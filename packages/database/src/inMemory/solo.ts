@@ -7,6 +7,8 @@ import type {
   SoloRepository,
   SoloRunRecord,
   SoloRunRecordResult,
+  DailyPuzzleRecord,
+  DailyResultRecord,
 } from "../repository";
 
 export class InMemorySoloRepository implements SoloRepository {
@@ -20,6 +22,8 @@ export class InMemorySoloRepository implements SoloRepository {
     mode: SoloMode;
   }> = [];
   private soloBests = new Map<string, number>();
+  private dailyPuzzles = new Map<string, DailyPuzzleRecord>();
+  private dailyResults = new Map<string, DailyResultRecord>();
 
   async recordSoloRun(run: SoloRunRecord): Promise<SoloRunRecordResult> {
     this.soloRuns.push({
@@ -31,7 +35,7 @@ export class InMemorySoloRepository implements SoloRepository {
       endedAt: new Date(),
       mode: run.mode,
     });
-    if (run.mode === "puzzle") {
+    if (run.mode !== "streak") {
       return { bestStreak: run.streakCount, isNewBest: false };
     }
     const previous = this.soloBests.get(run.userId);
@@ -72,5 +76,29 @@ export class InMemorySoloRepository implements SoloRepository {
 
   async getSoloBest(userId: string): Promise<number> {
     return this.soloBests.get(userId) ?? 0;
+  }
+
+  async getDailyPuzzle(puzzleDate: string): Promise<DailyPuzzleRecord | null> {
+    return this.dailyPuzzles.get(puzzleDate) ?? null;
+  }
+
+  async saveDailyPuzzle(record: DailyPuzzleRecord): Promise<DailyPuzzleRecord> {
+    const existing = this.dailyPuzzles.get(record.puzzleDate);
+    if (existing) return existing;
+    this.dailyPuzzles.set(record.puzzleDate, record);
+    return record;
+  }
+
+  async getDailyResult(
+    userId: string,
+    puzzleDate: string,
+  ): Promise<DailyResultRecord | null> {
+    return this.dailyResults.get(`${userId}|${puzzleDate}`) ?? null;
+  }
+
+  async saveDailyResult(record: DailyResultRecord): Promise<void> {
+    const key = `${record.userId}|${record.puzzleDate}`;
+    if (this.dailyResults.has(key)) return;
+    this.dailyResults.set(key, record);
   }
 }

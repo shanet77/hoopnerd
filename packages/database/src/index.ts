@@ -39,6 +39,8 @@ export type {
   SoloRepository,
   SoloRunRecord,
   SoloRunRecordResult,
+  DailyPuzzleRecord,
+  DailyResultRecord,
 } from "./repository";
 
 export default pool;

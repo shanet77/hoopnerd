@@ -24,6 +24,21 @@ export interface SoloRunRecordResult {
   isNewBest: boolean;
 }
 
+export interface DailyPuzzleRecord {
+  puzzleDate: string;
+  startPlayerId: number;
+  targetPlayerId: number;
+  par: number;
+  maxMoves: number;
+}
+
+export interface DailyResultRecord {
+  userId: string;
+  puzzleDate: string;
+  solved: boolean;
+  movesUsed: number;
+}
+
 export interface PlayersRepository {
   searchPlayers(query: string): Promise<Player[]>;
   getRandomPlayer(): Promise<Player | null>;
@@ -90,6 +105,13 @@ export interface SoloRepository {
     limit: number,
   ): Promise<SoloLeaderboardEntry[]>;
   getSoloBest(userId: string): Promise<number>;
+  getDailyPuzzle(puzzleDate: string): Promise<DailyPuzzleRecord | null>;
+  saveDailyPuzzle(record: DailyPuzzleRecord): Promise<DailyPuzzleRecord>;
+  getDailyResult(
+    userId: string,
+    puzzleDate: string,
+  ): Promise<DailyResultRecord | null>;
+  saveDailyResult(record: DailyResultRecord): Promise<void>;
 }
 
 export interface Repositories {
