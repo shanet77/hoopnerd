@@ -256,6 +256,31 @@ export class PgPlayersRepository implements PlayersRepository {
     return result.rows[0]?.has_move === true;
   }
 
+  async getTeammateIds(
+    playerId: number,
+    seasonYearMin?: number,
+    seasonYearMax?: number,
+  ): Promise<number[]> {
+    const params: number[] = [playerId];
+    let seasonClause = "";
+    if (seasonYearMin !== undefined && seasonYearMax !== undefined) {
+      seasonClause = "AND r1.season_year >= $2 AND r1.season_year <= $3";
+      params.push(seasonYearMin, seasonYearMax);
+    }
+
+    const result = await this.pool.query(
+      `
+      SELECT DISTINCT r2.player_id AS id
+      FROM rosters r1
+      JOIN rosters r2 ON r1.team_id = r2.team_id AND r1.season_year = r2.season_year
+      WHERE r1.player_id = $1
+        AND r2.player_id != $1${seasonClause ? " " + seasonClause : ""}
+    `,
+      params,
+    );
+    return result.rows.map((row: { id: number }) => row.id);
+  }
+
   async getSeasons(): Promise<number[]> {
     const result = await this.pool.query(
       `SELECT DISTINCT season_year FROM rosters ORDER BY season_year DESC`,

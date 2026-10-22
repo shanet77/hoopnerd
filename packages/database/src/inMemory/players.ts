@@ -145,6 +145,25 @@ export class InMemoryPlayersRepository implements PlayersRepository {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  async getTeammateIds(
+    playerId: number,
+    seasonYearMin?: number,
+    seasonYearMax?: number,
+  ): Promise<number[]> {
+    const ids = new Set<number>();
+    for (const r of this.rosters) {
+      if (
+        r.playerId === playerId &&
+        (seasonYearMin === undefined ||
+          seasonYearMax === undefined ||
+          (r.seasonYear >= seasonYearMin && r.seasonYear <= seasonYearMax))
+      ) {
+        ids.add(r.teammateId);
+      }
+    }
+    return Array.from(ids);
+  }
+
   async hasAnyValidMove(
     playerId: number,
     usedPlayerIds: number[],

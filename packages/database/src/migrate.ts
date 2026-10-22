@@ -59,9 +59,20 @@ export async function runMigrations(): Promise<void> {
       display_name VARCHAR(150) NOT NULL,
       streak_count INTEGER NOT NULL,
       end_reason VARCHAR(20) NOT NULL,
+      mode VARCHAR(20) NOT NULL DEFAULT 'streak',
       started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       ended_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+  `);
+
+  await pool.query(`
+    ALTER TABLE solo_runs
+    ADD COLUMN IF NOT EXISTS mode VARCHAR(20) NOT NULL DEFAULT 'streak';
+  `);
+
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS solo_runs_mode_streak_idx
+    ON solo_runs (mode, streak_count DESC);
   `);
 
   await pool.query(`

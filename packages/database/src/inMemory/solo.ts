@@ -1,4 +1,8 @@
-import type { SoloEndReason, SoloLeaderboardEntry } from "@repo/types";
+import type {
+  SoloEndReason,
+  SoloLeaderboardEntry,
+  SoloMode,
+} from "@repo/types";
 import type {
   SoloRepository,
   SoloRunRecord,
@@ -13,6 +17,7 @@ export class InMemorySoloRepository implements SoloRepository {
     endReason: SoloEndReason;
     startedAt: Date;
     endedAt: Date;
+    mode: SoloMode;
   }> = [];
   private soloBests = new Map<string, number>();
 
@@ -24,7 +29,11 @@ export class InMemorySoloRepository implements SoloRepository {
       endReason: run.endReason,
       startedAt: run.startedAt,
       endedAt: new Date(),
+      mode: run.mode,
     });
+    if (run.mode === "puzzle") {
+      return { bestStreak: run.streakCount, isNewBest: false };
+    }
     const previous = this.soloBests.get(run.userId);
     const bestStreak =
       previous === undefined
@@ -45,6 +54,7 @@ export class InMemorySoloRepository implements SoloRepository {
     const cutoff = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000);
     const best = new Map<string, SoloLeaderboardEntry>();
     for (const run of this.soloRuns) {
+      if (run.mode !== "streak") continue;
       if (run.endedAt < cutoff) continue;
       const current = best.get(run.userId);
       if (!current || run.streakCount > current.streak) {

@@ -16,8 +16,8 @@ export class PgSoloRepository implements SoloRepository {
 
       await client.query(
         `
-        INSERT INTO solo_runs (user_id, display_name, streak_count, end_reason, started_at, ended_at)
-        VALUES ($1, $2, $3, $4, $5, NOW())
+        INSERT INTO solo_runs (user_id, display_name, streak_count, end_reason, started_at, ended_at, mode)
+        VALUES ($1, $2, $3, $4, $5, NOW(), $6)
       `,
         [
           run.userId,
@@ -25,8 +25,14 @@ export class PgSoloRepository implements SoloRepository {
           run.streakCount,
           run.endReason,
           run.startedAt,
+          run.mode,
         ],
       );
+
+      if (run.mode === "puzzle") {
+        await client.query("COMMIT");
+        return { bestStreak: run.streakCount, isNewBest: false };
+      }
 
       const best = await client.query(
         `
@@ -75,7 +81,8 @@ export class PgSoloRepository implements SoloRepository {
       FROM (
         SELECT DISTINCT ON (user_id) user_id, display_name, streak_count AS streak
         FROM solo_runs
-        WHERE ${timeFilter}
+        WHERE mode = 'streak'
+          AND ${timeFilter}
         ORDER BY user_id, streak_count DESC, ended_at DESC
       ) best
       ORDER BY streak DESC, name ASC

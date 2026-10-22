@@ -5,6 +5,7 @@ import type {
   StatsResponse,
   SoloEndReason,
   SoloLeaderboardEntry,
+  SoloMode,
   PersistedGameKind,
   PersistedGameRecord,
 } from "@repo/types";
@@ -15,6 +16,7 @@ export interface SoloRunRecord {
   streakCount: number;
   endReason: SoloEndReason;
   startedAt: Date;
+  mode: SoloMode;
 }
 
 export interface SoloRunRecordResult {
@@ -43,6 +45,11 @@ export interface PlayersRepository {
     seasonYearMin?: number,
     seasonYearMax?: number,
   ): Promise<PlayerConnection | null>;
+  getTeammateIds(
+    playerId: number,
+    seasonYearMin?: number,
+    seasonYearMax?: number,
+  ): Promise<number[]>;
   getValidCandidates(
     playerId: number,
     usedPlayerIds: number[],
