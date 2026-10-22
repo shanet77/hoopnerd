@@ -1,5 +1,9 @@
 import type { Player } from "@repo/types";
-import type { PlayersRepository, SoloRepository } from "@repo/database";
+import type {
+  DailyPuzzleRecord,
+  PlayersRepository,
+  SoloRepository,
+} from "@repo/database";
 import { normalizeMaxMoves, type PuzzleGenerator } from "./PuzzleGenerator";
 
 export const DEFAULT_DAILY_TIMEZONE = "America/New_York";
@@ -70,7 +74,7 @@ export class DailyPuzzleService {
   }
 
   private async resolve(
-    record: Awaited<ReturnType<SoloRepository["getDailyPuzzle"]>>,
+    record: DailyPuzzleRecord | null,
   ): Promise<DailyPuzzle | null> {
     if (!record) return null;
     const [startPlayer, targetPlayer] = await Promise.all([
