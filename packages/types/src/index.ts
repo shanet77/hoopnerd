@@ -101,12 +101,21 @@ export interface JoinMatchmakingResponse {
   playerId?: number;
 }
 
-export type SoloEndReason = "stuck" | "repeat" | "invalid" | "forfeit";
+export type SoloEndReason =
+  "stuck" | "repeat" | "invalid" | "forfeit" | "solved" | "out_of_moves";
+
+export type SoloMode = "streak" | "puzzle";
+
+export interface SoloPuzzleSpec {
+  targetPlayer: Player;
+  maxMoves: number;
+}
 
 export interface SoloRunState extends GameRoomState {
   userId: string;
   displayName: string;
   endReason?: SoloEndReason;
+  puzzle?: SoloPuzzleSpec;
 }
 
 export type PersistedGameKind = "match" | "solo";
@@ -136,6 +145,8 @@ export interface CreateSoloRunRequest {
   displayName: string;
   seasonYearMin?: number;
   seasonYearMax?: number;
+  mode?: SoloMode;
+  maxMoves?: number;
 }
 
 export interface CreateSoloRunResponse {
@@ -172,6 +183,9 @@ export interface SubmitSoloMoveResponse {
   endReason?: SoloEndReason;
   personalBest?: number;
   isNewBest?: boolean;
+  movesRemaining?: number;
+  solved?: boolean;
+  solution?: Player[];
 }
 
 export interface EndSoloRunRequest {
@@ -186,6 +200,9 @@ export interface EndSoloRunResponse {
   endReason?: SoloEndReason;
   personalBest?: number;
   isNewBest?: boolean;
+  movesRemaining?: number;
+  solved?: boolean;
+  solution?: Player[];
 }
 
 export interface SoloLeaderboardEntry {
