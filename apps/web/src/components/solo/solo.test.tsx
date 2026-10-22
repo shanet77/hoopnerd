@@ -5,6 +5,7 @@ import type { Player } from "@repo/types";
 import { SoloPuzzleStatusCard } from "./SoloPuzzleStatusCard";
 import { SoloModePicker } from "./SoloModePicker";
 import { SoloEndScreen } from "./SoloEndScreen";
+import { SoloDailyDoneCard } from "./SoloDailyDoneCard";
 
 const start: Player = { id: 1, name: "LeBron James", position: "F" };
 const target: Player = { id: 2, name: "Manu Ginobili", position: "G" };
@@ -72,6 +73,24 @@ describe("SoloModePicker", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Puzzle" }));
     expect(onModeChange).toHaveBeenCalledWith("puzzle");
+  });
+
+  it("offers a daily mode", () => {
+    const onModeChange = vi.fn();
+    render(
+      <SoloModePicker
+        mode="daily"
+        maxMoves={5}
+        onModeChange={onModeChange}
+        onMaxMovesChange={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Daily" }));
+    expect(onModeChange).toHaveBeenCalledWith("daily");
+    expect(
+      screen.queryByRole("button", { name: "≤5" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows move limits only in puzzle mode", () => {
@@ -173,5 +192,69 @@ describe("SoloEndScreen", () => {
 
     expect(screen.getByText("2-Player Streak")).toBeInTheDocument();
     expect(screen.getByText("Personal best: 9")).toBeInTheDocument();
+  });
+
+  it("celebrates a solved daily and hides play again", () => {
+    render(
+      <SoloEndScreen
+        endInfo={{ ...baseInfo, endReason: "solved", solved: true }}
+        personalBest={0}
+        isDaily
+        onNewRun={() => {}}
+        onLeave={() => {}}
+      />,
+    );
+
+    expect(screen.getByText("Solved!")).toBeInTheDocument();
+    expect(screen.getByText("You solved today's puzzle.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Come back tomorrow for a new puzzle."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Play Again" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("explains a failed daily", () => {
+    render(
+      <SoloEndScreen
+        endInfo={{ ...baseInfo, endReason: "out_of_moves", solved: false }}
+        personalBest={0}
+        isDaily
+        onNewRun={() => {}}
+        onLeave={() => {}}
+      />,
+    );
+
+    expect(screen.getByText("Puzzle Over")).toBeInTheDocument();
+    expect(
+      screen.getByText("Ran out of moves before reaching the target."),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("SoloDailyDoneCard", () => {
+  it("reports a solved daily", () => {
+    render(
+      <SoloDailyDoneCard
+        result={{ puzzleDate: "2026-01-01", solved: true, movesUsed: 3 }}
+      />,
+    );
+
+    expect(screen.getByText("You solved today's puzzle!")).toBeInTheDocument();
+    expect(screen.getByText("Solved in 3 moves.")).toBeInTheDocument();
+  });
+
+  it("reports an unsolved daily", () => {
+    render(
+      <SoloDailyDoneCard
+        result={{ puzzleDate: "2026-01-01", solved: false, movesUsed: 5 }}
+      />,
+    );
+
+    expect(screen.getByText("You played today's puzzle")).toBeInTheDocument();
+    expect(
+      screen.getByText("You ran out of moves before reaching the target."),
+    ).toBeInTheDocument();
   });
 });

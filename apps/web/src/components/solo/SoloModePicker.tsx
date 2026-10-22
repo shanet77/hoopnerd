@@ -9,6 +9,12 @@ const DIFFICULTIES = [
   { maxMoves: 7, label: "≤7" },
 ];
 
+const MODES: Array<{ mode: SoloMode; label: string }> = [
+  { mode: "daily", label: "Daily" },
+  { mode: "streak", label: "Streak" },
+  { mode: "puzzle", label: "Puzzle" },
+];
+
 export function SoloModePicker({
   mode,
   maxMoves,
@@ -28,24 +34,18 @@ export function SoloModePicker({
         <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
           Mode
         </span>
-        <Button
-          variant={mode === "streak" ? "primary" : "outline"}
-          size="sm"
-          disabled={disabled}
-          aria-pressed={mode === "streak"}
-          onClick={() => onModeChange("streak")}
-        >
-          Streak
-        </Button>
-        <Button
-          variant={mode === "puzzle" ? "primary" : "outline"}
-          size="sm"
-          disabled={disabled}
-          aria-pressed={mode === "puzzle"}
-          onClick={() => onModeChange("puzzle")}
-        >
-          Puzzle
-        </Button>
+        {MODES.map((option) => (
+          <Button
+            key={option.mode}
+            variant={mode === option.mode ? "primary" : "outline"}
+            size="sm"
+            disabled={disabled}
+            aria-pressed={mode === option.mode}
+            onClick={() => onModeChange(option.mode)}
+          >
+            {option.label}
+          </Button>
+        ))}
       </div>
       {mode === "puzzle" && (
         <div className="flex items-center gap-2">

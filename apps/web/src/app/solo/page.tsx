@@ -16,6 +16,7 @@ import { Basketball } from "../../components/icons/Basketball";
 import { SoloStatusCard } from "../../components/solo/SoloStatusCard";
 import { SoloPuzzleStatusCard } from "../../components/solo/SoloPuzzleStatusCard";
 import { SoloModePicker } from "../../components/solo/SoloModePicker";
+import { SoloDailyDoneCard } from "../../components/solo/SoloDailyDoneCard";
 import { SoloEndScreen } from "../../components/solo/SoloEndScreen";
 
 export default function Solo() {
@@ -40,7 +41,7 @@ function SoloPage() {
   const [playerName, setPlayerNameState] = useState<string>(() =>
     getPlayerName(),
   );
-  const [mode, setMode] = useState<SoloMode>("streak");
+  const [mode, setMode] = useState<SoloMode>("daily");
   const [maxMoves, setMaxMoves] = useState(5);
 
   const {
@@ -48,6 +49,7 @@ function SoloPage() {
     gameMessage,
     personalBest,
     endInfo,
+    dailyResult,
     isStarting,
     handleSubmitMove,
     handleEndRun,
@@ -55,7 +57,7 @@ function SoloPage() {
   } = useSoloRun(socket, socketConnected, playerName, mode, maxMoves);
 
   useEffect(() => {
-    if (runState?.puzzle) {
+    if (runState?.puzzle && !runState.puzzle.puzzleDate) {
       setMode("puzzle");
       setMaxMoves(runState.puzzle.maxMoves);
     }
@@ -93,12 +95,12 @@ function SoloPage() {
               aria-hidden="true"
             />
             <h2 className="font-title text-2xl font-bold text-gray-800 dark:text-gray-100">
-              Solo Streak
+              Solo Puzzle
             </h2>
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              Chain players who shared a team-season. No timer — but one wrong
-              guess ends the run. Or solve a puzzle: reach the target before
-              your moves run out.
+              Connect the starting player to the target before you run out of
+              moves. Or switch to Streak mode and chain players who shared a
+              team-season for as long as you can.
             </p>
           </div>
           <InlineNamePrompt
@@ -125,8 +127,10 @@ function SoloPage() {
   }
 
   const streak = runState?.moves.length ?? 0;
+  const isDaily = mode === "daily";
   const isPuzzle = Boolean(runState?.puzzle);
   const puzzle = runState?.puzzle;
+  const showStreakBadges = !isDaily && !isPuzzle;
 
   return (
     <main
@@ -151,7 +155,7 @@ function SoloPage() {
             </span>
           </Button>
           <div className="flex items-center gap-2">
-            {!isPuzzle && (
+            {showStreakBadges && (
               <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-800 px-3 py-1.5 rounded-md">
                 <span
                   className="font-bold text-gray-700 dark:text-gray-300"
@@ -161,7 +165,7 @@ function SoloPage() {
                 </span>
               </div>
             )}
-            {!isPuzzle && (
+            {showStreakBadges && (
               <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-800 px-3 py-1.5 rounded-md">
                 <Medal className="h-5 w-5 text-basketball" aria-hidden="true" />
                 <span
@@ -190,12 +194,15 @@ function SoloPage() {
             endInfo={endInfo}
             personalBest={personalBest}
             isPuzzle={isPuzzle}
+            isDaily={isDaily}
             onNewRun={() => {
               trackEvent("solo_play_again", {});
               handleNewRun();
             }}
             onLeave={onLeave}
           />
+        ) : dailyResult ? (
+          <SoloDailyDoneCard result={dailyResult} />
         ) : runState ? (
           <GameBoard
             roomState={runState}
@@ -241,9 +248,11 @@ function SoloPage() {
               aria-live="polite"
             >
               {isStarting
-                ? mode === "puzzle"
-                  ? "Building your puzzle."
-                  : "Picking your starting player."
+                ? mode === "daily"
+                  ? "Building today's puzzle."
+                  : mode === "puzzle"
+                    ? "Building your puzzle."
+                    : "Picking your starting player."
                 : "Run unavailable."}
             </p>
             {gameMessage && (

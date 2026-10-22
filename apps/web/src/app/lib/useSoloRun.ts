@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Socket } from "socket.io-client";
 import type {
+  DailyPuzzleResult,
   EndSoloRunResponse,
   Player,
   SoloEndReason,
@@ -53,6 +54,9 @@ export function useSoloRun(
   const [gameMessage, setGameMessage] = useState("");
   const [personalBest, setPersonalBest] = useState(0);
   const [endInfo, setEndInfo] = useState<SoloEndInfo | null>(null);
+  const [dailyResult, setDailyResult] = useState<DailyPuzzleResult | null>(
+    null,
+  );
   const [isStarting, setIsStarting] = useState(true);
   const [runNonce, setRunNonce] = useState(0);
 
@@ -189,6 +193,14 @@ export function useSoloRun(
         maxMoves: mode === "puzzle" ? maxMoves : undefined,
       });
       if (cancelled) return;
+      if (response.success && response.alreadyPlayed && response.dailyResult) {
+        setDailyResult(response.dailyResult);
+        setRunState(null);
+        setEndInfo(null);
+        setGameMessage(response.message);
+        setIsStarting(false);
+        return;
+      }
       if (response.success && response.runState && response.runToken) {
         activeRunRef.current = {
           runId: response.runState.roomId,
@@ -197,6 +209,7 @@ export function useSoloRun(
         runEndedRef.current = false;
         setStoredSoloRun(activeRunRef.current);
         setRunState(response.runState);
+        setDailyResult(null);
         setEndInfo(null);
         setGameMessage(response.message);
         trackEvent("solo_run_created", { mode });
@@ -228,6 +241,7 @@ export function useSoloRun(
           activeRunRef.current = stored;
           runEndedRef.current = false;
           setRunState(response.runState);
+          setDailyResult(null);
           setEndInfo(null);
           setGameMessage(response.message);
           trackEvent("solo_run_resumed", {
@@ -315,6 +329,7 @@ export function useSoloRun(
     runEndedRef.current = false;
     bootstrapKeyRef.current = "";
     setRunState(null);
+    setDailyResult(null);
     setEndInfo(null);
     setGameMessage("");
     setIsStarting(true);
@@ -326,6 +341,7 @@ export function useSoloRun(
     gameMessage,
     personalBest,
     endInfo,
+    dailyResult,
     isStarting,
     handleSubmitMove,
     handleEndRun,

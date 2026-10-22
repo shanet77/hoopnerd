@@ -18,6 +18,7 @@ export function SoloEndScreen({
   endInfo,
   personalBest,
   isPuzzle = false,
+  isDaily = false,
   onNewRun,
   onLeave,
 }: {
@@ -32,23 +33,33 @@ export function SoloEndScreen({
   };
   personalBest: number;
   isPuzzle?: boolean;
+  isDaily?: boolean;
   onNewRun: () => void;
   onLeave: () => void;
 }) {
   const solved = endInfo.solved ?? endInfo.endReason === "solved";
-  const reasonCopy =
-    isPuzzle && endInfo.endReason === "forfeit"
+  const reasonCopy = isDaily
+    ? solved
+      ? "You solved today's puzzle."
+      : endInfo.endReason
+        ? END_REASON_COPY[endInfo.endReason]
+        : endInfo.message
+    : isPuzzle && endInfo.endReason === "forfeit"
       ? "You gave up — here is one solution."
       : endInfo.endReason
         ? END_REASON_COPY[endInfo.endReason]
         : endInfo.message;
-  const title = isPuzzle
+  const title = isDaily
     ? solved
-      ? `Solved in ${endInfo.streak} ${endInfo.streak === 1 ? "move" : "moves"}!`
-      : endInfo.endReason === "out_of_moves"
-        ? "Out of Moves"
-        : "Puzzle Over"
-    : `${endInfo.streak}-Player Streak`;
+      ? "Solved!"
+      : "Puzzle Over"
+    : isPuzzle
+      ? solved
+        ? `Solved in ${endInfo.streak} ${endInfo.streak === 1 ? "move" : "moves"}!`
+        : endInfo.endReason === "out_of_moves"
+          ? "Out of Moves"
+          : "Puzzle Over"
+      : `${endInfo.streak}-Player Streak`;
 
   return (
     <div className="space-y-6">
@@ -81,23 +92,30 @@ export function SoloEndScreen({
             </p>
           </div>
         )}
-        {!isPuzzle && endInfo.isNewBest && (
+        {!isPuzzle && !isDaily && endInfo.isNewBest && (
           <div className="pt-2">
             <FeedbackBanner variant="success">
               New personal best!
             </FeedbackBanner>
           </div>
         )}
-        {!isPuzzle && !endInfo.isNewBest && (
+        {!isPuzzle && !isDaily && !endInfo.isNewBest && (
           <p className="text-sm text-gray-500 dark:text-gray-400">
             Personal best: {personalBest}
           </p>
         )}
       </div>
+      {isDaily && (
+        <p className="text-center text-sm text-gray-500 dark:text-gray-400">
+          Come back tomorrow for a new puzzle.
+        </p>
+      )}
       <div className="flex gap-3">
-        <Button variant="primary" className="flex-1" onClick={onNewRun}>
-          Play Again
-        </Button>
+        {!isDaily && (
+          <Button variant="primary" className="flex-1" onClick={onNewRun}>
+            Play Again
+          </Button>
+        )}
         <Button variant="secondary" className="flex-1" onClick={onLeave}>
           Back to Lobby
         </Button>
