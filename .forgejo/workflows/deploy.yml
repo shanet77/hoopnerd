@@ -32,6 +32,13 @@ jobs:
           git fetch --depth=1 origin "${GITHUB_SHA}"
           git checkout --detach FETCH_HEAD
 
+      - name: Verify patched Node.js version
+        run: |
+          set -euo pipefail
+          cd "${GITHUB_WORKSPACE}"
+          node --version
+          node -e 'const c=process.versions.node.split(".").map(Number);const r=[24,22,1];const older=c[0]<r[0]||(c[0]===r[0]&&(c[1]<r[1]||(c[1]===r[1]&&c[2]<r[2])));if(older){console.error(`ERROR: Node ${process.versions.node} is vulnerable to CVE-2026-111497; require >= 24.22.1`);process.exit(1)}'
+
       - name: Install dependencies
         run: |
           set -euo pipefail

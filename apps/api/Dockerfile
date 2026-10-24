@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-ARG NODE_VERSION=24
+ARG NODE_VERSION=24.22.1
 
 # Build-time version metadata — declare globally so all stages see them
 ARG APP_VERSION
