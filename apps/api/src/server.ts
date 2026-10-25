@@ -10,6 +10,7 @@ import { SoloEngine } from "./services/SoloEngine";
 import { SocketMatchEventSink } from "./socket/MatchSocketAdapter";
 import { createSocketIOServer, setupSocketIO } from "./socket";
 import { createApiRouter } from "./routes/api";
+import { createPublicApiRouter } from "./routes/publicApi";
 
 type CreateServerDependencies = {
   repositories?: Repositories;
@@ -46,6 +47,7 @@ export const createServer = (
   app.use(express.json());
 
   app.use(createApiRouter({ players, stats, solo }));
+  app.use("/api/v1", createPublicApiRouter({ players }));
 
   const io = createSocketIOServer(server, allowedOrigins);
 

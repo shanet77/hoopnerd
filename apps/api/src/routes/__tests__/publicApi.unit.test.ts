@@ -1,0 +1,272 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import supertest from "supertest";
+import express from "express";
+import { createPublicApiRouter } from "../publicApi";
+import type { PlayersRepository } from "@repo/database";
+
+const lakers = {
+  id: 14,
+  abbreviation: "LAL",
+  name: "Lakers",
+  city: "Los Angeles",
+};
+
+const samplePlayer = { id: 123, name: "Example Player", position: "SF" };
+
+function createTestApp(overrides: Partial<PlayersRepository> = {}) {
+  const players = {
+    searchPublicPlayers: vi.fn().mockResolvedValue([]),
+    getPublicPlayerDetail: vi.fn().mockResolvedValue(null),
+    listTeams: vi.fn().mockResolvedValue([]),
+    getTeamByAbbreviation: vi.fn().mockResolvedValue(null),
+    getTeamRoster: vi.fn().mockResolvedValue([]),
+    getSeasons: vi.fn().mockResolvedValue([]),
+    ...overrides,
+  } as unknown as PlayersRepository;
+
+  const app = express();
+  app.use(express.json());
+  app.use("/api/v1", createPublicApiRouter({ players }));
+  return { app, players };
+}
+
+beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("GET /api/v1/players/search", () => {
+  it("returns players with the default limit", async () => {
+    const { app, players } = createTestApp({
+      searchPublicPlayers: vi.fn().mockResolvedValue([samplePlayer]),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/players/search?q=example")
+      .expect(200);
+
+    expect(res.body).toEqual({ data: [samplePlayer] });
+    expect(players.searchPublicPlayers).toHaveBeenCalledWith("example", 20);
+  });
+
+  it("passes an explicit limit through", async () => {
+    const { app, players } = createTestApp();
+
+    await supertest(app)
+      .get("/api/v1/players/search?q=example&limit=5")
+      .expect(200);
+
+    expect(players.searchPublicPlayers).toHaveBeenCalledWith("example", 5);
+  });
+
+  it.each([[""], ["?q="], ["?q=%20"]])(
+    "returns 400 for a missing or empty query (%s)",
+    async (queryString) => {
+      const { app } = createTestApp();
+      const res = await supertest(app)
+        .get(`/api/v1/players/search${queryString}`)
+        .expect(400);
+
+      expect(res.body.error.code).toBe("INVALID_REQUEST");
+    },
+  );
+
+  it.each([["abc"], ["0"], ["51"], ["-1"]])(
+    "returns 400 for a malformed limit (%s)",
+    async (limit) => {
+      const { app } = createTestApp();
+      const res = await supertest(app)
+        .get(`/api/v1/players/search?q=example&limit=${limit}`)
+        .expect(400);
+
+      expect(res.body.error.code).toBe("INVALID_REQUEST");
+    },
+  );
+
+  it("returns 500 with the error envelope when the query fails", async () => {
+    const { app } = createTestApp({
+      searchPublicPlayers: vi.fn().mockRejectedValue(new Error("boom")),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/players/search?q=example")
+      .expect(500);
+
+    expect(res.body).toEqual({
+      error: { code: "INTERNAL_ERROR", message: "Internal server error." },
+    });
+  });
+});
+
+describe("GET /api/v1/players/:id", () => {
+  it("returns player details with roster history", async () => {
+    const detail = {
+      ...samplePlayer,
+      rosters: [{ seasonYear: 2025, team: lakers }],
+    };
+    const { app, players } = createTestApp({
+      getPublicPlayerDetail: vi.fn().mockResolvedValue(detail),
+    });
+
+    const res = await supertest(app).get("/api/v1/players/123").expect(200);
+
+    expect(res.body).toEqual({ data: detail });
+    expect(players.getPublicPlayerDetail).toHaveBeenCalledWith(123);
+  });
+
+  it.each([["abc"], ["1.5"], ["-1"], ["0"]])(
+    "returns 400 for a malformed id (%s)",
+    async (id) => {
+      const { app } = createTestApp();
+      const res = await supertest(app)
+        .get(`/api/v1/players/${id}`)
+        .expect(400);
+
+      expect(res.body.error.code).toBe("INVALID_REQUEST");
+    },
+  );
+
+  it("returns 404 for an unknown player", async () => {
+    const { app } = createTestApp();
+    const res = await supertest(app).get("/api/v1/players/999").expect(404);
+
+    expect(res.body).toEqual({
+      error: { code: "PLAYER_NOT_FOUND", message: "Player not found." },
+    });
+  });
+
+  it("returns 500 with the error envelope when the query fails", async () => {
+    const { app } = createTestApp({
+      getPublicPlayerDetail: vi.fn().mockRejectedValue(new Error("boom")),
+    });
+
+    const res = await supertest(app).get("/api/v1/players/123").expect(500);
+
+    expect(res.body.error.code).toBe("INTERNAL_ERROR");
+  });
+});
+
+describe("GET /api/v1/teams", () => {
+  it("returns teams", async () => {
+    const { app } = createTestApp({
+      listTeams: vi.fn().mockResolvedValue([lakers]),
+    });
+
+    const res = await supertest(app).get("/api/v1/teams").expect(200);
+    expect(res.body).toEqual({ data: [lakers] });
+  });
+
+  it("returns 500 with the error envelope when the query fails", async () => {
+    const { app } = createTestApp({
+      listTeams: vi.fn().mockRejectedValue(new Error("boom")),
+    });
+
+    const res = await supertest(app).get("/api/v1/teams").expect(500);
+    expect(res.body.error.code).toBe("INTERNAL_ERROR");
+  });
+});
+
+describe("GET /api/v1/teams/:abbreviation/roster", () => {
+  it("returns a team roster for a season", async () => {
+    const { app, players } = createTestApp({
+      getTeamByAbbreviation: vi.fn().mockResolvedValue(lakers),
+      getTeamRoster: vi.fn().mockResolvedValue([samplePlayer]),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/teams/lal/roster?season=2025")
+      .expect(200);
+
+    expect(res.body).toEqual({
+      data: { seasonYear: 2025, team: lakers, players: [samplePlayer] },
+    });
+    expect(players.getTeamByAbbreviation).toHaveBeenCalledWith("LAL");
+    expect(players.getTeamRoster).toHaveBeenCalledWith(14, 2025);
+  });
+
+  it("returns 200 with an empty roster for a valid team and unknown season", async () => {
+    const { app } = createTestApp({
+      getTeamByAbbreviation: vi.fn().mockResolvedValue(lakers),
+      getTeamRoster: vi.fn().mockResolvedValue([]),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/teams/LAL/roster?season=1999")
+      .expect(200);
+
+    expect(res.body.data.players).toEqual([]);
+  });
+
+  it.each([["LA"], ["LALX"], ["L1L"]])(
+    "returns 400 for a malformed abbreviation (%s)",
+    async (abbreviation) => {
+      const { app } = createTestApp();
+      const res = await supertest(app)
+        .get(`/api/v1/teams/${abbreviation}/roster?season=2025`)
+        .expect(400);
+
+      expect(res.body.error.code).toBe("INVALID_REQUEST");
+    },
+  );
+
+  it.each([["abc"], ["25"], [""]])(
+    "returns 400 for a malformed season (%s)",
+    async (season) => {
+      const { app } = createTestApp();
+      const res = await supertest(app)
+        .get(`/api/v1/teams/LAL/roster?season=${season}`)
+        .expect(400);
+
+      expect(res.body.error.code).toBe("INVALID_REQUEST");
+    },
+  );
+
+  it("returns 404 for an unknown team", async () => {
+    const { app } = createTestApp({
+      getTeamByAbbreviation: vi.fn().mockResolvedValue(null),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/teams/XXX/roster?season=2025")
+      .expect(404);
+
+    expect(res.body).toEqual({
+      error: { code: "TEAM_NOT_FOUND", message: "Team not found." },
+    });
+  });
+
+  it("returns 500 with the error envelope when the query fails", async () => {
+    const { app } = createTestApp({
+      getTeamByAbbreviation: vi.fn().mockRejectedValue(new Error("boom")),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/teams/LAL/roster?season=2025")
+      .expect(500);
+
+    expect(res.body.error.code).toBe("INTERNAL_ERROR");
+  });
+});
+
+describe("GET /api/v1/seasons", () => {
+  it("returns season years", async () => {
+    const { app } = createTestApp({
+      getSeasons: vi.fn().mockResolvedValue([2025, 2024]),
+    });
+
+    const res = await supertest(app).get("/api/v1/seasons").expect(200);
+    expect(res.body).toEqual({ data: [2025, 2024] });
+  });
+
+  it("returns 500 with the error envelope when the query fails", async () => {
+    const { app } = createTestApp({
+      getSeasons: vi.fn().mockRejectedValue(new Error("boom")),
+    });
+
+    const res = await supertest(app).get("/api/v1/seasons").expect(500);
+    expect(res.body.error.code).toBe("INTERNAL_ERROR");
+  });
+});

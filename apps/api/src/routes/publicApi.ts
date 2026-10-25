@@ -1,0 +1,174 @@
+import { Router, Request, Response } from "express";
+import type { PlayersRepository } from "@repo/database";
+import type { ApiError, PublicApiErrorCode } from "@repo/types";
+
+type PublicApiRouterDependencies = {
+  players: PlayersRepository;
+};
+
+export const DEFAULT_SEARCH_LIMIT = 20;
+export const MAX_SEARCH_LIMIT = 50;
+
+/**
+ * Creates the versioned, read-only public API router. Mount at `/api/v1`.
+ */
+export function createPublicApiRouter(
+  dependencies: PublicApiRouterDependencies,
+): Router {
+  const router = Router();
+  const { players } = dependencies;
+
+  router.get("/players/search", async (req: Request, res: Response) => {
+    const rawQuery = req.query.q;
+    if (typeof rawQuery !== "string" || rawQuery.trim() === "") {
+      return sendError(
+        res,
+        400,
+        "INVALID_REQUEST",
+        'Query parameter "q" is required and must not be empty.',
+      );
+    }
+
+    const limit = parseSearchLimit(req.query.limit);
+    if (limit === null) {
+      return sendError(
+        res,
+        400,
+        "INVALID_REQUEST",
+        `Query parameter "limit" must be an integer between 1 and ${MAX_SEARCH_LIMIT}.`,
+      );
+    }
+
+    try {
+      const data = await players.searchPublicPlayers(rawQuery.trim(), limit);
+      res.json({ data });
+    } catch (error) {
+      handleDatabaseError(res, error, "Public player search query error");
+    }
+  });
+
+  router.get("/players/:id", async (req: Request, res: Response) => {
+    const id = parsePositiveInt(req.params.id);
+    if (id === null) {
+      return sendError(
+        res,
+        400,
+        "INVALID_REQUEST",
+        'Path parameter "id" must be a positive integer.',
+      );
+    }
+
+    try {
+      const player = await players.getPublicPlayerDetail(id);
+      if (player === null) {
+        return sendError(res, 404, "PLAYER_NOT_FOUND", "Player not found.");
+      }
+      res.json({ data: player });
+    } catch (error) {
+      handleDatabaseError(res, error, "Public player detail query error");
+    }
+  });
+
+  router.get("/teams", async (_req: Request, res: Response) => {
+    try {
+      const data = await players.listTeams();
+      res.json({ data });
+    } catch (error) {
+      handleDatabaseError(res, error, "Public teams query error");
+    }
+  });
+
+  router.get(
+    "/teams/:abbreviation/roster",
+    async (req: Request, res: Response) => {
+      const abbreviation = req.params.abbreviation;
+      if (
+        typeof abbreviation !== "string" ||
+        !/^[A-Za-z]{3}$/.test(abbreviation)
+      ) {
+        return sendError(
+          res,
+          400,
+          "INVALID_REQUEST",
+          'Path parameter "abbreviation" must be a three-letter team code.',
+        );
+      }
+
+      const seasonYear = parseSeasonYear(req.query.season);
+      if (seasonYear === null) {
+        return sendError(
+          res,
+          400,
+          "INVALID_REQUEST",
+          'Query parameter "season" must be a four-digit season year.',
+        );
+      }
+
+      try {
+        const team = await players.getTeamByAbbreviation(
+          abbreviation.toUpperCase(),
+        );
+        if (team === null) {
+          return sendError(res, 404, "TEAM_NOT_FOUND", "Team not found.");
+        }
+
+        const rosterPlayers = await players.getTeamRoster(team.id, seasonYear);
+        res.json({
+          data: { seasonYear, team, players: rosterPlayers },
+        });
+      } catch (error) {
+        handleDatabaseError(res, error, "Public team roster query error");
+      }
+    },
+  );
+
+  router.get("/seasons", async (_req: Request, res: Response) => {
+    try {
+      const data = await players.getSeasons();
+      res.json({ data });
+    } catch (error) {
+      handleDatabaseError(res, error, "Public seasons query error");
+    }
+  });
+
+  return router;
+}
+
+const sendError = (
+  res: Response,
+  status: number,
+  code: PublicApiErrorCode,
+  message: string,
+): void => {
+  const body: ApiError = { error: { code, message } };
+  res.status(status).json(body);
+};
+
+const handleDatabaseError = (
+  res: Response,
+  error: unknown,
+  context: string,
+): void => {
+  console.error(`${context}:`, error);
+  sendError(res, 500, "INTERNAL_ERROR", "Internal server error.");
+};
+
+const parsePositiveInt = (value: unknown): number | null => {
+  if (typeof value !== "string" || !/^\d+$/.test(value)) return null;
+  const parsed = Number.parseInt(value, 10);
+  return parsed > 0 ? parsed : null;
+};
+
+const parseSeasonYear = (value: unknown): number | null => {
+  if (typeof value !== "string" || !/^\d{4}$/.test(value)) return null;
+  const parsed = Number.parseInt(value, 10);
+  return parsed > 0 ? parsed : null;
+};
+
+const parseSearchLimit = (value: unknown): number | null => {
+  if (value === undefined) return DEFAULT_SEARCH_LIMIT;
+  if (typeof value !== "string" || !/^\d+$/.test(value)) return null;
+  const parsed = Number.parseInt(value, 10);
+  if (parsed < 1 || parsed > MAX_SEARCH_LIMIT) return null;
+  return parsed;
+};
