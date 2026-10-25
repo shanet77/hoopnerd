@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import supertest from "supertest";
 import express from "express";
-import { createPublicApiRouter } from "../publicApi";
+import { createPublicApiRouter, PUBLIC_CACHE_CONTROL } from "../publicApi";
 import type { PlayersRepository } from "@repo/database";
 
 const lakers = {
@@ -268,5 +268,39 @@ describe("GET /api/v1/seasons", () => {
 
     const res = await supertest(app).get("/api/v1/seasons").expect(500);
     expect(res.body.error.code).toBe("INTERNAL_ERROR");
+  });
+});
+
+describe("public API caching", () => {
+  it("sets a public cache header on successful responses", async () => {
+    const { app } = createTestApp({
+      listTeams: vi.fn().mockResolvedValue([lakers]),
+    });
+
+    const res = await supertest(app).get("/api/v1/teams").expect(200);
+    expect(res.headers["cache-control"]).toBe(PUBLIC_CACHE_CONTROL);
+  });
+
+  it("does not cache error responses", async () => {
+    const { app } = createTestApp();
+
+    const notFound = await supertest(app)
+      .get("/api/v1/players/999")
+      .expect(404);
+    expect(notFound.headers["cache-control"]).toBeUndefined();
+
+    const badRequest = await supertest(app)
+      .get("/api/v1/players/abc")
+      .expect(400);
+    expect(badRequest.headers["cache-control"]).toBeUndefined();
+  });
+
+  it("does not cache server errors", async () => {
+    const { app } = createTestApp({
+      getSeasons: vi.fn().mockRejectedValue(new Error("boom")),
+    });
+
+    const res = await supertest(app).get("/api/v1/seasons").expect(500);
+    expect(res.headers["cache-control"]).toBeUndefined();
   });
 });

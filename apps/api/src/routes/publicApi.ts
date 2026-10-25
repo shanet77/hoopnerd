@@ -8,6 +8,7 @@ type PublicApiRouterDependencies = {
 
 export const DEFAULT_SEARCH_LIMIT = 20;
 export const MAX_SEARCH_LIMIT = 50;
+export const PUBLIC_CACHE_CONTROL = "public, max-age=300";
 
 /**
  * Creates the versioned, read-only public API router. Mount at `/api/v1`.
@@ -41,7 +42,7 @@ export function createPublicApiRouter(
 
     try {
       const data = await players.searchPublicPlayers(rawQuery.trim(), limit);
-      res.json({ data });
+      sendData(res, data);
     } catch (error) {
       handleDatabaseError(res, error, "Public player search query error");
     }
@@ -63,7 +64,7 @@ export function createPublicApiRouter(
       if (player === null) {
         return sendError(res, 404, "PLAYER_NOT_FOUND", "Player not found.");
       }
-      res.json({ data: player });
+      sendData(res, player);
     } catch (error) {
       handleDatabaseError(res, error, "Public player detail query error");
     }
@@ -72,7 +73,7 @@ export function createPublicApiRouter(
   router.get("/teams", async (_req: Request, res: Response) => {
     try {
       const data = await players.listTeams();
-      res.json({ data });
+      sendData(res, data);
     } catch (error) {
       handleDatabaseError(res, error, "Public teams query error");
     }
@@ -113,9 +114,7 @@ export function createPublicApiRouter(
         }
 
         const rosterPlayers = await players.getTeamRoster(team.id, seasonYear);
-        res.json({
-          data: { seasonYear, team, players: rosterPlayers },
-        });
+        sendData(res, { seasonYear, team, players: rosterPlayers });
       } catch (error) {
         handleDatabaseError(res, error, "Public team roster query error");
       }
@@ -125,7 +124,7 @@ export function createPublicApiRouter(
   router.get("/seasons", async (_req: Request, res: Response) => {
     try {
       const data = await players.getSeasons();
-      res.json({ data });
+      sendData(res, data);
     } catch (error) {
       handleDatabaseError(res, error, "Public seasons query error");
     }
@@ -133,6 +132,11 @@ export function createPublicApiRouter(
 
   return router;
 }
+
+const sendData = <T>(res: Response, data: T): void => {
+  res.set("Cache-Control", PUBLIC_CACHE_CONTROL);
+  res.json({ data });
+};
 
 const sendError = (
   res: Response,

@@ -46,6 +46,7 @@ describe("rate limiter middleware", () => {
       },
     });
     expect(blocked.headers["retry-after"]).toBeDefined();
+    expect(blocked.headers["cache-control"]).toBeUndefined();
   });
 
   it("exempts the version probe from the budget", async () => {
