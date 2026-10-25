@@ -294,4 +294,5 @@ export interface StatsResponse {
   longestStreak: number;
 }
 
+export * from "./publicApi";
 export * from "./testing";
