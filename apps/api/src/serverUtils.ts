@@ -37,6 +37,25 @@ export const isOriginAllowed = (
   return allowedOrigins.includes(origin);
 };
 
+export const PUBLIC_API_PREFIX = "/api/v1";
+
+/**
+ * True only for the public API prefix and its subpaths. Guards against
+ * false positives such as "/api/v10".
+ */
+export const isPublicApiPath = (path: string): boolean =>
+  path === PUBLIC_API_PREFIX || path.startsWith(`${PUBLIC_API_PREFIX}/`);
+
+/**
+ * CORS options for the public, read-only API. Any origin, no credentials,
+ * read-only methods.
+ */
+export const buildPublicCorsConfig = (): CorsOptions => ({
+  origin: "*",
+  credentials: false,
+  methods: ["GET", "HEAD", "OPTIONS"],
+});
+
 /**
  * Builds CORS options from the resolved allowed origins list.
  */

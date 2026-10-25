@@ -4,7 +4,7 @@ import { Server as HttpServer } from "http";
 import databasePool, { createPgRepositories } from "@repo/database";
 import type { Repositories } from "@repo/database";
 import { CpuEngine } from "./services/CpuEngine";
-import { buildAllowedOrigins, buildCorsConfig } from "./serverUtils";
+import { buildAllowedOrigins, buildCorsConfig, buildPublicCorsConfig, isPublicApiPath } from "./serverUtils";
 import { MatchEngine } from "./services/MatchEngine";
 import { SoloEngine } from "./services/SoloEngine";
 import { SocketMatchEventSink } from "./socket/MatchSocketAdapter";
@@ -43,7 +43,17 @@ export const createServer = (
     app.set("trust proxy", 1);
   }
 
-  app.use(cors(buildCorsConfig(allowedOrigins)));
+  const publicCors = cors(buildPublicCorsConfig());
+  const legacyCors = cors(buildCorsConfig(allowedOrigins));
+
+  app.use("/api/v1", publicCors);
+  app.use((req, res, next) => {
+    if (isPublicApiPath(req.path)) {
+      next();
+      return;
+    }
+    legacyCors(req, res, next);
+  });
   app.use(express.json());
 
   app.use(createApiRouter({ players, stats, solo }));

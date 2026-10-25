@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   buildAllowedOrigins,
+  buildPublicCorsConfig,
   createGameRoom,
   hasPlayerBeenUsed,
   isOriginAllowed,
+  isPublicApiPath,
   parseAllowedOrigins,
   parseTimezone,
   parseWindowDays,
@@ -34,6 +36,22 @@ describe("serverUtils", () => {
   it("restricts origin list when wildcard absent", () => {
     expect(isOriginAllowed(["https://a.com"], "https://a.com")).toBe(true);
     expect(isOriginAllowed(["https://a.com"], "https://b.com")).toBe(false);
+  });
+
+  it("identifies public API paths without matching /api/v10", () => {
+    expect(isPublicApiPath("/api/v1")).toBe(true);
+    expect(isPublicApiPath("/api/v1/players/search")).toBe(true);
+    expect(isPublicApiPath("/api/v10")).toBe(false);
+    expect(isPublicApiPath("/api/players/search")).toBe(false);
+    expect(isPublicApiPath("/socket.io/")).toBe(false);
+  });
+
+  it("builds permissive read-only CORS for the public API", () => {
+    expect(buildPublicCorsConfig()).toEqual({
+      origin: "*",
+      credentials: false,
+      methods: ["GET", "HEAD", "OPTIONS"],
+    });
   });
 
   it("parses stats window days with bounds", () => {
