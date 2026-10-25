@@ -1,0 +1,357 @@
+openapi: 3.1.0
+info:
+  title: HoopNerd Public NBA API
+  version: "1.0.0"
+  description: |
+    Read-only, versioned public API over the HoopNerd NBA dataset.
+
+    - All IDs are HoopNerd database IDs, not official NBA identifiers.
+    - `seasonYear` is the season start year (`2024` = 2023-24 season).
+    - Success responses are wrapped as `{ "data": ... }`.
+    - Error responses are wrapped as `{ "error": { "code", "message" } }`.
+    - Successful responses are cacheable for 300 seconds; errors are not.
+    - Requests under `/api` are rate limited to 60 requests/minute per IP by
+      default (configurable via `RATE_LIMIT_MAX`).
+servers:
+  - url: http://localhost:3001
+    description: Local development
+  - url: /
+    description: Production host (deployment-specific)
+tags:
+  - name: Players
+  - name: Teams
+  - name: Seasons
+paths:
+  /api/v1/players/search:
+    get:
+      tags: [Players]
+      summary: Search players by name
+      description: Case-insensitive substring match on player name. Ordered by name, then id.
+      operationId: searchPlayers
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Non-empty search string (trimmed).
+          schema:
+            type: string
+            minLength: 1
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of results.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: Matching players.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PublicPlayer"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/players/{id}:
+    get:
+      tags: [Players]
+      summary: Get a player with team-season history
+      description: |
+        Returns the player plus complete team-season history. A player traded
+        mid-season appears once per team for that season, so `rosters` may
+        contain multiple entries with the same `seasonYear`.
+      operationId: getPlayer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: HoopNerd player id (positive integer).
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Player detail.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PublicPlayerDetail"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          description: No player with the given id.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: PLAYER_NOT_FOUND
+                  message: Player not found.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/teams:
+    get:
+      tags: [Teams]
+      summary: List teams
+      description: Returns all teams ordered by name, then id.
+      operationId: listTeams
+      responses:
+        "200":
+          description: All teams.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PublicTeam"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/teams/{abbreviation}/roster:
+    get:
+      tags: [Teams]
+      summary: Get a team's roster for a season
+      description: |
+        Returns the team and its players for the given season, ordered by name,
+        then id. A valid team with no roster for that season returns `200` with
+        an empty `players` array.
+      operationId: getTeamRoster
+      parameters:
+        - name: abbreviation
+          in: path
+          required: true
+          description: Three-letter team code (case-insensitive).
+          schema:
+            type: string
+            pattern: "^[A-Za-z]{3}$"
+          example: LAL
+        - name: season
+          in: query
+          required: true
+          description: Four-digit season start year.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9999
+          example: 2024
+      responses:
+        "200":
+          description: Team roster for the season.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PublicTeamRoster"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          description: No team with the given abbreviation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: TEAM_NOT_FOUND
+                  message: Team not found.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/seasons:
+    get:
+      tags: [Seasons]
+      summary: List available seasons
+      description: Distinct season start years present in the dataset, newest first.
+      operationId: listSeasons
+      responses:
+        "200":
+          description: Season start years.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: integer
+                    example: [2025, 2024, 2023]
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+components:
+  headers:
+    CacheControl:
+      description: Cache directive for successful responses.
+      schema:
+        type: string
+      example: public, max-age=300
+  schemas:
+    PublicTeam:
+      type: object
+      required: [id, abbreviation, name, city]
+      properties:
+        id:
+          type: integer
+          description: HoopNerd team id.
+        abbreviation:
+          type: string
+          description: Three-letter team abbreviation.
+          example: LAL
+        name:
+          type: string
+          description: Team name without the city.
+          example: Lakers
+        city:
+          type: string
+          example: Los Angeles
+    PublicPlayer:
+      type: object
+      required: [id, name, position]
+      properties:
+        id:
+          type: integer
+          description: HoopNerd player id.
+        name:
+          type: string
+          example: LeBron James
+        position:
+          type: string
+          example: F
+    PublicRosterEntry:
+      type: object
+      required: [seasonYear, team]
+      properties:
+        seasonYear:
+          type: integer
+          description: Season start year (2024 = 2023-24 season).
+          example: 2024
+        team:
+          $ref: "#/components/schemas/PublicTeam"
+    PublicPlayerDetail:
+      type: object
+      required: [id, name, position, rosters]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        position:
+          type: string
+        rosters:
+          type: array
+          description: Complete team-season history; may repeat a seasonYear for trades.
+          items:
+            $ref: "#/components/schemas/PublicRosterEntry"
+    PublicTeamRoster:
+      type: object
+      required: [seasonYear, team, players]
+      properties:
+        seasonYear:
+          type: integer
+          example: 2024
+        team:
+          $ref: "#/components/schemas/PublicTeam"
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicPlayer"
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - PLAYER_NOT_FOUND
+                - TEAM_NOT_FOUND
+                - INVALID_REQUEST
+                - RATE_LIMITED
+                - INTERNAL_ERROR
+            message:
+              type: string
+  responses:
+    InvalidRequest:
+      description: A path or query parameter failed validation.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            error:
+              code: INVALID_REQUEST
+              message: 'Query parameter "q" is required and must not be empty.'
+    RateLimited:
+      description: Per-IP request budget exceeded.
+      headers:
+        Retry-After:
+          description: Seconds until the request budget resets.
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Too many requests. Please try again later.
+    InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: Internal server error.

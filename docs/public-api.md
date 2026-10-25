@@ -1,0 +1,243 @@
+# Public NBA API (v1)
+
+A small, read-only, versioned HTTP API over the HoopNerd NBA dataset. It is
+separate from the legacy game API: its routes live under `/api/v1`, its response
+envelopes are stable, and it never exposes game internals such as `socketId` or
+`isCpu`.
+
+The machine-readable contract is [`openapi.yaml`](./openapi.yaml) (OpenAPI 3.1).
+This document is the human-readable companion.
+
+## Base URL
+
+| Environment | Base URL |
+| ----------- | -------- |
+| Local dev   | `http://localhost:3001` |
+| Production  | Deployment-specific host, path prefix `/api/v1` |
+
+All paths below are relative to the host. Example:
+`GET http://localhost:3001/api/v1/teams`.
+
+There is no authentication. The API is public and read-only.
+
+## Identifiers are HoopNerd IDs, not official NBA IDs
+
+Every `id` in a response is an internal HoopNerd database identifier. These are
+**not** official NBA player or team identifiers and should not be correlated with
+any external dataset. Treat them as opaque, stable-within-HoopNerd keys.
+
+## Season semantics
+
+`seasonYear` is the **starting calendar year** of the season, not the ending year.
+
+- `2024` means the **2023-24** season.
+- `2025` means the **2024-25** season.
+
+This applies everywhere a season appears: `PublicRosterEntry.seasonYear`,
+`PublicTeamRoster.seasonYear`, and the `season` query parameter.
+
+## Response envelopes
+
+Every response uses one of two envelopes.
+
+Success — HTTP 2xx:
+
+```json
+{ "data": <payload> }
+```
+
+Error — HTTP 4xx/5xx:
+
+```json
+{ "error": { "code": "PLAYER_NOT_FOUND", "message": "Player not found." } }
+```
+
+### Error codes
+
+| Code               | Status | Meaning |
+| ------------------ | ------ | ------- |
+| `INVALID_REQUEST`  | 400    | A path or query parameter failed validation. |
+| `PLAYER_NOT_FOUND` | 404    | No player with the given id. |
+| `TEAM_NOT_FOUND`   | 404    | No team with the given abbreviation. |
+| `RATE_LIMITED`     | 429    | Per-IP request budget exceeded. |
+| `INTERNAL_ERROR`   | 500    | Unexpected server error. |
+
+A valid team with no roster for the requested season is **not** an error: it
+returns `200` with an empty `players` array.
+
+## Caching
+
+Successful (`200`) `/api/v1` responses carry:
+
+```
+Cache-Control: public, max-age=300
+```
+
+Errors (4xx/5xx, including `429`) are never cached. Standard Express `ETag`
+behavior is preserved, so conditional requests with `If-None-Match` can receive
+`304 Not Modified`.
+
+## CORS
+
+The public API allows **any origin** for `GET`, `HEAD`, and `OPTIONS`, with
+`credentials: false`. Browser clients can call it directly. The legacy API keeps
+its own origin allowlist.
+
+## Rate limits
+
+Requests under `/api` are limited to **60 requests per minute per IP** by
+default, configurable with the `RATE_LIMIT_MAX` environment variable.
+
+- Standard `RateLimit-*` headers (IETF draft-8) are returned on limited routes.
+- On exhaustion the API returns `429` with a `Retry-After` header and the
+  `RATE_LIMITED` error envelope.
+- Exempt from the budget: `GET /health`, `GET /api/version`, and all `OPTIONS`
+  preflight requests.
+- Invalid requests and 404s **do** count against the budget.
+
+Behind a proxy, client IPs are resolved via `trust proxy = 1` in production.
+
+---
+
+## Endpoints
+
+### Search players
+
+```
+GET /api/v1/players/search?q=<query>&limit=<n>
+```
+
+Case-insensitive substring match on player name.
+
+| Param   | Required | Rules |
+| ------- | -------- | ----- |
+| `q`     | yes      | Non-empty string (trimmed). |
+| `limit` | no       | Integer `1`–`50`. Default `20`. |
+
+Results are ordered by name, then id.
+
+```bash
+curl "http://localhost:3001/api/v1/players/search?q=james&limit=2"
+```
+
+```json
+{
+  "data": [
+    { "id": 42, "name": "LeBron James", "position": "F" },
+    { "id": 77, "name": "James Harden", "position": "G" }
+  ]
+}
+```
+
+Errors: `400 INVALID_REQUEST` for a missing/empty `q` or an out-of-range or
+non-integer `limit`.
+
+### Player detail
+
+```
+GET /api/v1/players/:id
+```
+
+Returns the player plus complete team-season history. A player traded mid-season
+appears once per team for that season, so `rosters` may contain multiple entries
+with the same `seasonYear`.
+
+```bash
+curl "http://localhost:3001/api/v1/players/42"
+```
+
+```json
+{
+  "data": {
+    "id": 42,
+    "name": "LeBron James",
+    "position": "F",
+    "rosters": [
+      {
+        "seasonYear": 2024,
+        "team": { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles" }
+      }
+    ]
+  }
+}
+```
+
+Errors: `400 INVALID_REQUEST` for a non-positive/non-integer id;
+`404 PLAYER_NOT_FOUND` for an unknown id.
+
+### List teams
+
+```
+GET /api/v1/teams
+```
+
+Returns all teams ordered by name, then id.
+
+```bash
+curl "http://localhost:3001/api/v1/teams"
+```
+
+```json
+{
+  "data": [
+    { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles" }
+  ]
+}
+```
+
+### Team roster
+
+```
+GET /api/v1/teams/:abbreviation/roster?season=<year>
+```
+
+| Param          | Required | Rules |
+| -------------- | -------- | ----- |
+| `abbreviation` | yes      | Three letters, case-insensitive. |
+| `season`       | yes      | Four-digit season start year, e.g. `2024`. |
+
+Players are ordered by name, then id. A valid team with no roster for that
+season returns `200` with an empty `players` array.
+
+```bash
+curl "http://localhost:3001/api/v1/teams/LAL/roster?season=2024"
+```
+
+```json
+{
+  "data": {
+    "seasonYear": 2024,
+    "team": { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles" },
+    "players": [{ "id": 42, "name": "LeBron James", "position": "F" }]
+  }
+}
+```
+
+Errors: `400 INVALID_REQUEST` for a non-three-letter abbreviation or a
+non-four-digit season; `404 TEAM_NOT_FOUND` for an unknown abbreviation.
+
+### List seasons
+
+```
+GET /api/v1/seasons
+```
+
+Returns the distinct season start years present in the dataset, newest first.
+Useful for building season pickers.
+
+```bash
+curl "http://localhost:3001/api/v1/seasons"
+```
+
+```json
+{ "data": [2025, 2024, 2023] }
+```
+
+---
+
+## Not provided
+
+This API is deliberately small. It does not offer: live or real-time data,
+official NBA identifiers, statistics, biographies, bulk exports, write
+operations, or authentication. There is no unfiltered "all players" endpoint;
+use player search with a query.
