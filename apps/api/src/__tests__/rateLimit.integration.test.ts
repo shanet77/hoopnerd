@@ -3,7 +3,7 @@ import express from "express";
 import supertest from "supertest";
 import { createInMemoryRepositories } from "@repo/database";
 import { createServer } from "../server";
-import { createRateLimiter } from "../middleware/rateLimit";
+import { createRateLimiter, parseRateLimitMax, RATE_LIMIT_MAX } from "../middleware/rateLimit";
 
 const buildLimitedApp = (limit: number) => {
   const app = express();
@@ -15,6 +15,19 @@ const buildLimitedApp = (limit: number) => {
 
 const buildServerApp = () =>
   createServer({ repositories: createInMemoryRepositories() }).app;
+
+describe("parseRateLimitMax", () => {
+  it("defaults when unset or invalid", () => {
+    expect(parseRateLimitMax(undefined)).toBe(RATE_LIMIT_MAX);
+    expect(parseRateLimitMax("abc")).toBe(RATE_LIMIT_MAX);
+    expect(parseRateLimitMax("0")).toBe(RATE_LIMIT_MAX);
+    expect(parseRateLimitMax("-5")).toBe(RATE_LIMIT_MAX);
+  });
+
+  it("accepts a positive integer", () => {
+    expect(parseRateLimitMax("120")).toBe(120);
+  });
+});
 
 describe("rate limiter middleware", () => {
   it("allows up to the limit, then returns 429 with Retry-After", async () => {
@@ -94,6 +107,23 @@ describe("rate limiter wiring", () => {
 
     for (let i = 0; i < 65; i += 1) {
       await supertest(app).get("/api/version").expect(200);
+    }
+  });
+
+  it("honors RATE_LIMIT_MAX from the environment", async () => {
+    const original = process.env.RATE_LIMIT_MAX;
+    process.env.RATE_LIMIT_MAX = "2";
+    try {
+      const app = buildServerApp();
+      await supertest(app).get("/api/v1/seasons").expect(200);
+      await supertest(app).get("/api/v1/seasons").expect(200);
+      await supertest(app).get("/api/v1/seasons").expect(429);
+    } finally {
+      if (original === undefined) {
+        delete process.env.RATE_LIMIT_MAX;
+      } else {
+        process.env.RATE_LIMIT_MAX = original;
+      }
     }
   });
 });

@@ -4,7 +4,8 @@
     "SOCKET_SESSION_SECRET",
     "TURN_TIMEOUT_MS",
     "DISCONNECT_GRACE_MS",
-    "ENABLE_CPU_MODE"
+    "ENABLE_CPU_MODE",
+    "RATE_LIMIT_MAX"
   ],
   "tasks": {
     "build": {

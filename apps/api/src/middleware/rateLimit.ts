@@ -5,6 +5,17 @@ import type { ApiError } from "@repo/types";
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 export const RATE_LIMIT_MAX = 60;
 
+/**
+ * Resolves the per-IP request budget from the `RATE_LIMIT_MAX` environment
+ * variable, falling back to the default for unset or invalid values.
+ */
+export const parseRateLimitMax = (raw: string | undefined): number => {
+  if (raw === undefined) return RATE_LIMIT_MAX;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 1) return RATE_LIMIT_MAX;
+  return parsed;
+};
+
 const EXEMPT_PATHS = new Set(["/health", "/api/version"]);
 
 /**

@@ -34,6 +34,7 @@ services:
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       CORS_ORIGIN: ${CORS_ORIGIN:-https://hoopnerd.xyz,https://www.hoopnerd.xyz}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-60}
     expose:
       - "3001"
     volumes:

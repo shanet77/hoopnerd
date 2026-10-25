@@ -11,7 +11,7 @@ import { SocketMatchEventSink } from "./socket/MatchSocketAdapter";
 import { createSocketIOServer, setupSocketIO } from "./socket";
 import { createApiRouter } from "./routes/api";
 import { createPublicApiRouter } from "./routes/publicApi";
-import { createRateLimiter } from "./middleware/rateLimit";
+import { createRateLimiter, parseRateLimitMax } from "./middleware/rateLimit";
 
 type CreateServerDependencies = {
   repositories?: Repositories;
@@ -57,7 +57,10 @@ export const createServer = (
   });
   app.use(express.json());
 
-  app.use("/api", createRateLimiter());
+  app.use(
+    "/api",
+    createRateLimiter({ limit: parseRateLimitMax(process.env.RATE_LIMIT_MAX) }),
+  );
   app.use(createApiRouter({ players, stats, solo }));
   app.use("/api/v1", createPublicApiRouter({ players }));
 
