@@ -36,6 +36,11 @@ export async function runMigrations(): Promise<void> {
   `);
 
   await pool.query(`
+    CREATE INDEX IF NOT EXISTS rosters_team_season_player_idx
+    ON rosters (team_id, season_year, player_id);
+  `);
+
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS stats_events (
       id SERIAL PRIMARY KEY,
       event_type VARCHAR(30) NOT NULL,
