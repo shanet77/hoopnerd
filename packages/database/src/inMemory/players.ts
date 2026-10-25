@@ -1,8 +1,16 @@
-import type { Player, PlayerConnection } from "@repo/types";
+import type {
+  Player,
+  PlayerConnection,
+  PublicPlayer,
+  PublicPlayerDetail,
+  PublicRosterEntry,
+  PublicTeam,
+} from "@repo/types";
 import type { PlayersRepository } from "../repository";
 
 export class InMemoryPlayersRepository implements PlayersRepository {
   private players: Map<number, Player> = new Map();
+  private teams: Map<number, PublicTeam> = new Map();
   private rosters: Array<{
     playerId: number;
     teammateId: number;
@@ -29,6 +37,10 @@ export class InMemoryPlayersRepository implements PlayersRepository {
       teamId,
       teamName,
     });
+  }
+
+  seedTeams(teams: PublicTeam[]) {
+    for (const team of teams) this.teams.set(team.id, team);
   }
 
   async searchPlayers(query: string): Promise<Player[]> {
@@ -182,5 +194,89 @@ export class InMemoryPlayersRepository implements PlayersRepository {
   async getSeasons(): Promise<number[]> {
     const years = new Set(this.rosters.map((r) => r.seasonYear));
     return Array.from(years).sort((a, b) => b - a);
+  }
+
+  async searchPublicPlayers(
+    query: string,
+    limit: number,
+  ): Promise<PublicPlayer[]> {
+    const q = query.trim().toLowerCase();
+    return Array.from(this.players.values())
+      .filter((p) => p.name.toLowerCase().includes(q))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
+      .slice(0, limit)
+      .map((p) => ({ id: p.id, name: p.name, position: p.position }));
+  }
+
+  async getPublicPlayerDetail(
+    id: number,
+  ): Promise<PublicPlayerDetail | null> {
+    const player = this.players.get(id);
+    if (!player) return null;
+
+    const seen = new Set<string>();
+    const rosters: PublicRosterEntry[] = [];
+    for (const r of this.rosters) {
+      if (r.playerId !== id) continue;
+      const key = `${r.seasonYear}:${r.teamId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rosters.push({
+        seasonYear: r.seasonYear,
+        team: this.teams.get(r.teamId) ?? {
+          id: r.teamId,
+          abbreviation: "",
+          name: r.teamName,
+          city: "",
+        },
+      });
+    }
+    rosters.sort(
+      (a, b) =>
+        b.seasonYear - a.seasonYear ||
+        a.team.name.localeCompare(b.team.name) ||
+        a.team.id - b.team.id,
+    );
+
+    return {
+      id: player.id,
+      name: player.name,
+      position: player.position,
+      rosters,
+    };
+  }
+
+  async listTeams(): Promise<PublicTeam[]> {
+    return Array.from(this.teams.values()).sort(
+      (a, b) => a.name.localeCompare(b.name) || a.id - b.id,
+    );
+  }
+
+  async getTeamByAbbreviation(
+    abbreviation: string,
+  ): Promise<PublicTeam | null> {
+    const target = abbreviation.toUpperCase();
+    return (
+      Array.from(this.teams.values()).find(
+        (team) => team.abbreviation.toUpperCase() === target,
+      ) ?? null
+    );
+  }
+
+  async getTeamRoster(
+    teamId: number,
+    seasonYear: number,
+  ): Promise<PublicPlayer[]> {
+    const ids = new Set<number>();
+    for (const r of this.rosters) {
+      if (r.teamId !== teamId || r.seasonYear !== seasonYear) continue;
+      ids.add(r.playerId);
+      ids.add(r.teammateId);
+    }
+    return Array.from(ids)
+      .map((id) => this.players.get(id))
+      .filter((p): p is Player => p !== undefined)
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
+      .map((p) => ({ id: p.id, name: p.name, position: p.position }));
   }
 }

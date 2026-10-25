@@ -8,6 +8,9 @@ import type {
   SoloMode,
   PersistedGameKind,
   PersistedGameRecord,
+  PublicPlayer,
+  PublicPlayerDetail,
+  PublicTeam,
 } from "@repo/types";
 
 export interface SoloRunRecord {
@@ -78,6 +81,11 @@ export interface PlayersRepository {
     seasonYearMax?: number,
   ): Promise<boolean>;
   getSeasons(): Promise<number[]>;
+  searchPublicPlayers(query: string, limit: number): Promise<PublicPlayer[]>;
+  getPublicPlayerDetail(id: number): Promise<PublicPlayerDetail | null>;
+  listTeams(): Promise<PublicTeam[]>;
+  getTeamByAbbreviation(abbreviation: string): Promise<PublicTeam | null>;
+  getTeamRoster(teamId: number, seasonYear: number): Promise<PublicPlayer[]>;
 }
 
 export interface GameStateRepository {

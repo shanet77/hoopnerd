@@ -1,5 +1,11 @@
 import type { Pool } from "pg";
-import type { Player, PlayerConnection } from "@repo/types";
+import type {
+  Player,
+  PlayerConnection,
+  PublicPlayer,
+  PublicPlayerDetail,
+  PublicTeam,
+} from "@repo/types";
 import type { PlayersRepository } from "../repository";
 import { DEFAULT_TOP_SCORERS_LIMIT, loadTopScorerNames } from "../topScorers";
 
@@ -286,5 +292,103 @@ export class PgPlayersRepository implements PlayersRepository {
       `SELECT DISTINCT season_year FROM rosters ORDER BY season_year DESC`,
     );
     return result.rows.map((row: { season_year: number }) => row.season_year);
+  }
+
+  async searchPublicPlayers(
+    query: string,
+    limit: number,
+  ): Promise<PublicPlayer[]> {
+    const result = await this.pool.query(
+      `
+      SELECT id, player_name AS name, position
+      FROM players
+      WHERE player_name ILIKE $1
+      ORDER BY player_name, id
+      LIMIT $2
+    `,
+      [`%${query.trim()}%`, limit],
+    );
+    return result.rows;
+  }
+
+  async getPublicPlayerDetail(
+    id: number,
+  ): Promise<PublicPlayerDetail | null> {
+    const result = await this.pool.query(
+      `
+      SELECT p.id, p.player_name AS name, p.position,
+             r.season_year, t.id AS team_id, t.abbreviation,
+             t.team_name, t.city
+      FROM players p
+      LEFT JOIN rosters r ON r.player_id = p.id
+      LEFT JOIN teams t ON t.id = r.team_id
+      WHERE p.id = $1
+      ORDER BY r.season_year DESC NULLS LAST, t.team_name, t.id
+    `,
+      [id],
+    );
+    if (result.rows.length === 0) return null;
+
+    const first = result.rows[0];
+    const rosters = result.rows
+      .filter((row) => row.team_id !== null)
+      .map((row) => ({
+        seasonYear: row.season_year,
+        team: {
+          id: row.team_id,
+          abbreviation: row.abbreviation,
+          name: row.team_name,
+          city: row.city,
+        },
+      }));
+
+    return {
+      id: first.id,
+      name: first.name,
+      position: first.position,
+      rosters,
+    };
+  }
+
+  async listTeams(): Promise<PublicTeam[]> {
+    const result = await this.pool.query(
+      `
+      SELECT id, abbreviation, team_name AS name, city
+      FROM teams
+      ORDER BY team_name, id
+    `,
+    );
+    return result.rows;
+  }
+
+  async getTeamByAbbreviation(
+    abbreviation: string,
+  ): Promise<PublicTeam | null> {
+    const result = await this.pool.query(
+      `
+      SELECT id, abbreviation, team_name AS name, city
+      FROM teams
+      WHERE abbreviation = $1
+    `,
+      [abbreviation],
+    );
+    return result.rows[0] ?? null;
+  }
+
+  async getTeamRoster(
+    teamId: number,
+    seasonYear: number,
+  ): Promise<PublicPlayer[]> {
+    const result = await this.pool.query(
+      `
+      SELECT p.id, p.player_name AS name, p.position
+      FROM rosters r
+      JOIN players p ON p.id = r.player_id
+      WHERE r.team_id = $1 AND r.season_year = $2
+      ORDER BY p.player_name, p.id
+    `,
+      [teamId, seasonYear],
+    );
+    return result.rows;
   }
 }

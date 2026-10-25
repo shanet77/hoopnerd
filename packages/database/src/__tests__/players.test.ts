@@ -34,6 +34,89 @@ describe("InMemoryPlayersRepository.getTeammateIds", () => {
   });
 });
 
+describe("InMemoryPlayersRepository public queries", () => {
+  const build = () => {
+    const repo = new InMemoryPlayersRepository();
+    repo.seedPlayers([
+      { id: 1, name: "Bravo", position: "G" },
+      { id: 2, name: "Alpha", position: "F" },
+      { id: 3, name: "Charlie", position: "C" },
+      { id: 4, name: "Delta", position: "G" },
+    ]);
+    repo.seedTeams([
+      { id: 10, abbreviation: "LAL", name: "Lakers", city: "Los Angeles" },
+      { id: 20, abbreviation: "BOS", name: "Celtics", city: "Boston" },
+    ]);
+    repo.seedRoster(1, 2, 2020, 10, "Lakers");
+    repo.seedRoster(1, 4, 2020, 20, "Celtics");
+    repo.seedRoster(1, 2, 2010, 20, "Celtics");
+    return repo;
+  };
+
+  it("searches by substring, ordered by name then id", async () => {
+    const repo = build();
+    const all = await repo.searchPublicPlayers("a", 20);
+    expect(all.map((p) => p.id)).toEqual([2, 1, 3, 4]);
+  });
+
+  it("caps search results at the requested limit", async () => {
+    const repo = build();
+    const limited = await repo.searchPublicPlayers("a", 2);
+    expect(limited.map((p) => p.id)).toEqual([2, 1]);
+  });
+
+  it("keeps every team for a traded player in one season", async () => {
+    const detail = await build().getPublicPlayerDetail(1);
+    expect(detail).not.toBeNull();
+    expect(
+      detail!.rosters.map((r) => [r.seasonYear, r.team.name]),
+    ).toEqual([
+      [2020, "Celtics"],
+      [2020, "Lakers"],
+      [2010, "Celtics"],
+    ]);
+  });
+
+  it("returns null for an unknown player", async () => {
+    await expect(build().getPublicPlayerDetail(99)).resolves.toBeNull();
+  });
+
+  it("returns a player with no roster history", async () => {
+    const detail = await build().getPublicPlayerDetail(3);
+    expect(detail).toEqual({
+      id: 3,
+      name: "Charlie",
+      position: "C",
+      rosters: [],
+    });
+  });
+
+  it("lists teams ordered by name", async () => {
+    const teams = await build().listTeams();
+    expect(teams.map((t) => t.abbreviation)).toEqual(["BOS", "LAL"]);
+  });
+
+  it("resolves a team abbreviation case-insensitively", async () => {
+    const repo = build();
+    await expect(repo.getTeamByAbbreviation("lal")).resolves.toEqual({
+      id: 10,
+      abbreviation: "LAL",
+      name: "Lakers",
+      city: "Los Angeles",
+    });
+    await expect(repo.getTeamByAbbreviation("XXX")).resolves.toBeNull();
+  });
+
+  it("returns a sorted roster for a team and season", async () => {
+    const players = await build().getTeamRoster(10, 2020);
+    expect(players.map((p) => p.name)).toEqual(["Alpha", "Bravo"]);
+  });
+
+  it("returns an empty roster for a valid team and unknown season", async () => {
+    await expect(build().getTeamRoster(10, 1999)).resolves.toEqual([]);
+  });
+});
+
 describe("InMemorySoloRepository modes", () => {
   const record = (repo: InMemorySoloRepository, streakCount: number) =>
     repo.recordSoloRun({
