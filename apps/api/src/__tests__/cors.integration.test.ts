@@ -68,10 +68,13 @@ describe("legacy CORS in production", () => {
   it("rejects a disallowed origin on a legacy route", async () => {
     const res = await supertest(app)
       .get("/api/version")
-      .set("Origin", "https://evil.example");
+      .set("Origin", "https://evil.example")
+      .expect(403);
 
     expect(res.headers["access-control-allow-origin"]).toBeUndefined();
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.body).toEqual({
+      error: { code: "FORBIDDEN", message: "Origin not allowed." },
+    });
   });
 
   it("allows the configured origin on a legacy route", async () => {

@@ -1,10 +1,10 @@
-import express, { type Express } from "express";
+import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import { Server as HttpServer } from "http";
 import databasePool, { createPgRepositories } from "@repo/database";
 import type { Repositories } from "@repo/database";
 import { CpuEngine } from "./services/CpuEngine";
-import { buildAllowedOrigins, buildCorsConfig, buildPublicCorsConfig, isPublicApiPath } from "./serverUtils";
+import { buildAllowedOrigins, buildCorsConfig, buildPublicCorsConfig, DisallowedOriginError, isPublicApiPath } from "./serverUtils";
 import { MatchEngine } from "./services/MatchEngine";
 import { SoloEngine } from "./services/SoloEngine";
 import { SocketMatchEventSink } from "./socket/MatchSocketAdapter";
@@ -63,6 +63,18 @@ export const createServer = (
   );
   app.use(createApiRouter({ players, stats, solo }));
   app.use("/api/v1", createPublicApiRouter({ players }));
+
+  app.use(
+    (error: unknown, _req: Request, res: Response, next: NextFunction) => {
+      if (error instanceof DisallowedOriginError) {
+        res.status(403).json({
+          error: { code: "FORBIDDEN", message: "Origin not allowed." },
+        });
+        return;
+      }
+      next(error);
+    },
+  );
 
   const io = createSocketIOServer(server, allowedOrigins);
 

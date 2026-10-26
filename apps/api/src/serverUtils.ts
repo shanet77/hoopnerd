@@ -57,6 +57,17 @@ export const buildPublicCorsConfig = (): CorsOptions => ({
 });
 
 /**
+ * Raised by the legacy CORS middleware when a browser origin is not allowed.
+ * Carries no response details so the error handler decides the status and body.
+ */
+export class DisallowedOriginError extends Error {
+  constructor(origin: string) {
+    super(`Origin not allowed: ${origin}`);
+    this.name = "DisallowedOriginError";
+  }
+}
+
+/**
  * Builds CORS options from the resolved allowed origins list.
  */
 export const buildCorsConfig = (allowedOrigins: string[]): CorsOptions => ({
@@ -65,7 +76,7 @@ export const buildCorsConfig = (allowedOrigins: string[]): CorsOptions => ({
       callback(null, true);
       return;
     }
-    callback(new Error("Not allowed by CORS"));
+    callback(new DisallowedOriginError(origin ?? "null"));
   },
   methods: ["GET", "POST", "OPTIONS"],
 });
