@@ -72,6 +72,13 @@ Expected: the burst ends in `429` with a `Retry-After` header and
 `{"error":{"code":"RATE_LIMITED",...}}`; `health`, `version`, and `options`
 return `200`/`204`, never `429`.
 
+Then confirm the budget is per client and not shared by everyone: while the
+bursting machine is still throttled, send one request from a machine on a
+different network. It should return `200` with a fresh budget
+(`ratelimit: ... r=59`), while the throttled machine keeps getting `429`. If
+both are throttled, every caller is sharing one counter and per-IP limiting is
+not actually in effect.
+
 ## 3. Inspect database latency
 
 The API image has no `psql`; query the Postgres container on the VPS.

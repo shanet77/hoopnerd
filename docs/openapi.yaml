@@ -10,13 +10,13 @@ info:
     - Success responses are wrapped as `{ "data": ... }`.
     - Error responses are wrapped as `{ "error": { "code", "message" } }`.
     - Successful responses are cacheable for 300 seconds; errors are not.
-    - Requests under `/api` are rate limited to 60 requests/minute per IP by
-      default (configurable via `RATE_LIMIT_MAX`).
+    - Requests under `/api` are rate limited to 60 requests/minute per client IP
+      by default.
 servers:
+  - url: https://api.hoopnerd.xyz
+    description: Production
   - url: http://localhost:3001
     description: Local development
-  - url: /
-    description: Production host (deployment-specific)
 tags:
   - name: Players
   - name: Teams

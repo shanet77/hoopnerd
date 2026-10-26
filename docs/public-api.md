@@ -1,21 +1,17 @@
 # Public NBA API (v1)
 
-A small, read-only, versioned HTTP API over the HoopNerd NBA dataset. It is
-separate from the legacy game API: its routes live under `/api/v1`, its response
-envelopes are stable, and it never exposes game internals such as `socketId` or
-`isCpu`.
-
+A small, read-only, versioned HTTP API over the HoopNerd NBA dataset.
 The machine-readable contract is [`openapi.yaml`](./openapi.yaml) (OpenAPI 3.1).
-This document is the human-readable companion.
 
 ## Base URL
 
 | Environment | Base URL |
 | ----------- | -------- |
 | Local dev   | `http://localhost:3001` |
-| Production  | Deployment-specific host, path prefix `/api/v1` |
+| Production  | `https://api.hoopnerd.xyz` |
 
-All paths below are relative to the host. Example:
+All paths below are relative to the host. Examples:
+`GET https://api.hoopnerd.xyz/api/v1/teams`,
 `GET http://localhost:3001/api/v1/teams`.
 
 There is no authentication. The API is public and read-only.
@@ -40,13 +36,13 @@ This applies everywhere a season appears: `PublicRosterEntry.seasonYear`,
 
 Every response uses one of two envelopes.
 
-Success — HTTP 2xx:
+Success - HTTP 2xx:
 
 ```json
 { "data": <payload> }
 ```
 
-Error — HTTP 4xx/5xx:
+Error - HTTP 4xx/5xx:
 
 ```json
 { "error": { "code": "PLAYER_NOT_FOUND", "message": "Player not found." } }
@@ -85,8 +81,8 @@ its own origin allowlist.
 
 ## Rate limits
 
-Requests under `/api` are limited to **60 requests per minute per IP** by
-default, configurable with the `RATE_LIMIT_MAX` environment variable.
+Requests under `/api` are limited to **60 requests per minute per client IP**
+by default. The exact budget may change.
 
 - Standard `RateLimit-*` headers (IETF draft-8) are returned on limited routes.
 - On exhaustion the API returns `429` with a `Retry-After` header and the
@@ -94,8 +90,9 @@ default, configurable with the `RATE_LIMIT_MAX` environment variable.
 - Exempt from the budget: `GET /health`, `GET /api/version`, and all `OPTIONS`
   preflight requests.
 - Invalid requests and 404s **do** count against the budget.
-
-Behind a proxy, client IPs are resolved via `trust proxy = 1` in production.
+- Clients sharing one public IP address — an office network, carrier-grade NAT,
+  or a shared container host — share a single budget. Cache responses and
+  honour `Retry-After` instead of retrying immediately.
 
 ---
 
