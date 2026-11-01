@@ -117,7 +117,7 @@ describe("GET /api/v1/players/:id", () => {
     expect(players.getPublicPlayerDetail).toHaveBeenCalledWith(123);
   });
 
-  it.each([["abc"], ["1.5"], ["-1"], ["0"]])(
+  it.each([["abc"], ["1.5"], ["-1"], ["0"], ["2147483648"], ["99999999999999999999"]])(
     "returns 400 for a malformed id (%s)",
     async (id) => {
       const { app } = createTestApp();
@@ -128,6 +128,11 @@ describe("GET /api/v1/players/:id", () => {
       expect(res.body.error.code).toBe("INVALID_REQUEST");
     },
   );
+
+  it("returns 404 for the largest accepted id", async () => {
+    const { app } = createTestApp();
+    await supertest(app).get("/api/v1/players/2147483647").expect(404);
+  });
 
   it("returns 404 for an unknown player", async () => {
     const { app } = createTestApp();

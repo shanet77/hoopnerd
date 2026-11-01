@@ -10,6 +10,8 @@ export const DEFAULT_SEARCH_LIMIT = 20;
 export const MAX_SEARCH_LIMIT = 50;
 export const PUBLIC_CACHE_CONTROL = "public, max-age=300";
 
+export const INT4_MAX = 2_147_483_647;
+
 /**
  * Creates the versioned, read-only public API router. Mount at `/api/v1`.
  */
@@ -160,7 +162,7 @@ const handleDatabaseError = (
 const parsePositiveInt = (value: unknown): number | null => {
   if (typeof value !== "string" || !/^\d+$/.test(value)) return null;
   const parsed = Number.parseInt(value, 10);
-  return parsed > 0 ? parsed : null;
+  return parsed > 0 && parsed <= INT4_MAX ? parsed : null;
 };
 
 const parseSeasonYear = (value: unknown): number | null => {
