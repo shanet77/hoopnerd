@@ -2,8 +2,10 @@ import "./globals.css";
 import type { Metadata } from "next";
 import Script from "next/script";
 import { Oswald } from "next/font/google";
+import GoatCounterPageviewTracker from "./lib/GoatCounterPageviewTracker";
 import UmamiPageviewTracker from "./lib/UmamiPageviewTracker";
 import { isUmamiEnabled, umamiWebsiteId } from "./lib/analytics";
+import { isGoatCounterEnabled } from "./lib/goatcounter";
 import { ThemeProvider } from "./lib/theme";
 
 const oswald = Oswald({
@@ -42,6 +44,17 @@ export default function RootLayout({
                 strategy="afterInteractive"
               />
               <UmamiPageviewTracker />
+            </>
+          ) : null}
+          {isGoatCounterEnabled ? (
+            <>
+              <Script
+                src="/_gc/count.js"
+                data-goatcounter="/_gc/count"
+                data-goatcounter-settings='{"no_onload":true}'
+                strategy="afterInteractive"
+              />
+              <GoatCounterPageviewTracker />
             </>
           ) : null}
           {children}
