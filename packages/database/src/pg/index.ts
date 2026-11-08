@@ -5,7 +5,11 @@ import { PgStatsRepository } from "./stats";
 import { PgGameStateRepository } from "./gameState";
 import { PgSoloRepository } from "./solo";
 
-export const createPgRepositories = (pool: Pool): Repositories => ({
+export interface PgRepositories extends Repositories {
+  players: PgPlayersRepository;
+}
+
+export const createPgRepositories = (pool: Pool): PgRepositories => ({
   players: new PgPlayersRepository(pool),
   stats: new PgStatsRepository(pool),
   gameStates: new PgGameStateRepository(pool),

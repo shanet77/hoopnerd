@@ -6,8 +6,12 @@ const port = process.env.PORT || 3001;
 runMigrations()
   .then(async () => {
     console.log("Migrations complete.");
-    const { server, matchEngine, soloEngine } = createServer();
-    await Promise.all([matchEngine.restore(), soloEngine.restore()]);
+    const { server, matchEngine, soloEngine, warmUp } = createServer();
+    await Promise.all([
+      warmUp(),
+      matchEngine.restore(),
+      soloEngine.restore(),
+    ]);
     server.listen(port, () => {
       console.log(`api running on ${port}`);
     });

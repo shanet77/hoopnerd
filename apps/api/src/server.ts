@@ -1,7 +1,10 @@
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import { Server as HttpServer } from "http";
-import databasePool, { createPgRepositories } from "@repo/database";
+import databasePool, {
+  createPgRepositories,
+  RosterGraphPlayersRepository,
+} from "@repo/database";
 import type { Repositories } from "@repo/database";
 import { CpuEngine } from "./services/CpuEngine";
 import { buildAllowedOrigins, buildCorsConfig, buildPublicCorsConfig, DisallowedOriginError, isPublicApiPath } from "./serverUtils";
@@ -27,11 +30,14 @@ export const createServer = (
   server: HttpServer;
   matchEngine: MatchEngine;
   soloEngine: SoloEngine;
+  /** Preloads in-memory caches so the first game doesn't pay for them. */
+  warmUp: () => Promise<void>;
 } => {
   const app = express();
   const server = new HttpServer(app);
-  const repositories =
-    dependencies.repositories ?? createPgRepositories(databasePool);
+  const { repositories, warmUp } = dependencies.repositories
+    ? { repositories: dependencies.repositories, warmUp: async () => {} }
+    : createProductionRepositories();
   const { players, stats, gameStates, solo } = repositories;
 
   const allowedOrigins = buildAllowedOrigins(
@@ -92,5 +98,21 @@ export const createServer = (
 
   setupSocketIO(io, matchEngine, enableCpuMode, soloEngine);
 
-  return { app, server, matchEngine, soloEngine };
+  return { app, server, matchEngine, soloEngine, warmUp };
 };
+
+/**
+ * Postgres-backed repositories, with teammate/connection queries served from
+ * an in-memory roster graph (roster data only changes when the seed runs).
+ */
+function createProductionRepositories(): {
+  repositories: Repositories;
+  warmUp: () => Promise<void>;
+} {
+  const pg = createPgRepositories(databasePool);
+  const players = new RosterGraphPlayersRepository(pg.players, pg.players);
+  return {
+    repositories: { ...pg, players },
+    warmUp: () => players.warm(),
+  };
+}

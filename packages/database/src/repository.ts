@@ -12,6 +12,7 @@ import type {
   PublicPlayerDetail,
   PublicTeam,
 } from "@repo/types";
+import type { RosterSnapshot } from "./rosterGraph/RosterGraph";
 
 export interface SoloRunRecord {
   userId: string;
@@ -86,6 +87,11 @@ export interface PlayersRepository {
   listTeams(): Promise<PublicTeam[]>;
   getTeamByAbbreviation(abbreviation: string): Promise<PublicTeam | null>;
   getTeamRoster(teamId: number, seasonYear: number): Promise<PublicPlayer[]>;
+}
+
+/** Bulk read of the roster graph, for building in-memory indexes. */
+export interface RosterSnapshotSource {
+  loadRosterSnapshot(): Promise<RosterSnapshot>;
 }
 
 export interface GameStateRepository {

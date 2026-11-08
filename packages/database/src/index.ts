@@ -29,6 +29,10 @@ const pool = process.env.DATABASE_URL
 
 export { runMigrations } from "./migrate";
 export { createPgRepositories } from "./pg";
+export type { PgRepositories } from "./pg";
+export { RosterGraph } from "./rosterGraph/RosterGraph";
+export type { RosterSnapshot } from "./rosterGraph/RosterGraph";
+export { RosterGraphPlayersRepository } from "./rosterGraph/RosterGraphPlayersRepository";
 export { createInMemoryRepositories } from "./inMemory";
 export type { InMemoryRepositories } from "./inMemory";
 export type {
@@ -37,6 +41,7 @@ export type {
   GameStateRepository,
   StatsRepository,
   SoloRepository,
+  RosterSnapshotSource,
   SoloRunRecord,
   SoloRunRecordResult,
   DailyPuzzleRecord,

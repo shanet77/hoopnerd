@@ -6,11 +6,25 @@ import type {
   PublicPlayerDetail,
   PublicTeam,
 } from "@repo/types";
-import type { PlayersRepository } from "../repository";
+import type { PlayersRepository, RosterSnapshotSource } from "../repository";
+import type { RosterSnapshot } from "../rosterGraph/RosterGraph";
 import { DEFAULT_TOP_SCORERS_LIMIT } from "../topScorers";
 
-export class PgPlayersRepository implements PlayersRepository {
+export class PgPlayersRepository
+  implements PlayersRepository, RosterSnapshotSource
+{
   constructor(private pool: Pool) {}
+
+  async loadRosterSnapshot(): Promise<RosterSnapshot> {
+    const [players, teams, stints] = await Promise.all([
+      this.pool.query(`SELECT id, player_name AS name, position FROM players`),
+      this.pool.query(`SELECT id, team_name AS name FROM teams`),
+      this.pool.query(
+        `SELECT player_id AS "playerId", team_id AS "teamId", season_year AS "seasonYear" FROM rosters`,
+      ),
+    ]);
+    return { players: players.rows, teams: teams.rows, stints: stints.rows };
+  }
 
   async searchPlayers(query: string): Promise<Player[]> {
     const sql = `
