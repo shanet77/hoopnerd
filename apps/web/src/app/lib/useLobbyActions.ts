@@ -19,9 +19,10 @@ import {
 export function useLobbyActions() {
   const { socket, isConnected } = useSocket();
   const router = useRouter();
-  const [playerName, setPlayerNameState] = useState<string>(() =>
-    getPlayerName(),
-  );
+  // Start empty so the server-rendered HTML matches the first client render;
+  // the saved name is loaded from localStorage after mount.
+  const [playerName, setPlayerNameState] = useState<string>("");
+  const [nameLoaded, setNameLoaded] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string>("");
   const [isMatchmaking, setIsMatchmaking] = useState(false);
   const [isCpuQueuing, setIsCpuQueuing] = useState(false);
@@ -34,8 +35,14 @@ export function useLobbyActions() {
   );
 
   useEffect(() => {
+    setPlayerNameState(getPlayerName());
+    setNameLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!nameLoaded) return;
     persistPlayerName(playerName);
-  }, [playerName]);
+  }, [playerName, nameLoaded]);
 
   const handleNameChange = (value: string) => {
     setPlayerNameState(value);

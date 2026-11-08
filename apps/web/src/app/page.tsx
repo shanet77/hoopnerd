@@ -7,7 +7,6 @@ import { SocketProvider } from "./lib/socket";
 import { useLobbyActions } from "./lib/useLobbyActions";
 import { useLobbyStats } from "./lib/useLobbyStats";
 import { useSoloLeaderboard } from "./lib/useSoloLeaderboard";
-import ClientOnly from "../components/ClientOnly";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { InlineNamePrompt } from "../components/lobby/InlineNamePrompt";
 import { CpuSeasonPicker } from "../components/lobby/CpuSeasonPicker";
@@ -18,9 +17,7 @@ const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "unknown";
 
 export default function Web() {
 	return (
-		<ClientOnly>
-			<SocketProviderWrapper />
-		</ClientOnly>
+		<SocketProviderWrapper />
 	);
 }
 
@@ -60,7 +57,7 @@ function LobbyPage() {
 			id="main-content"
 			className="min-h-screen bg-gray-50 dark:bg-gray-900 py-10 px-4"
 		>
-			<div className="max-w-md mx-auto slide-up">
+			<div className="max-w-md mx-auto">
 				<div className="flex items-center justify-center gap-4 mb-8">
 					<h1 className="font-title text-4xl font-bold text-gray-800 dark:text-gray-100 tracking-tight uppercase">
 						HoopNerd
@@ -118,9 +115,9 @@ function LobbyPage() {
 					<section className="py-5 space-y-4">
 						<div className="flex items-center gap-2">
 							<Bot className="h-4 w-4 text-basketball" aria-hidden="true" />
-							<h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+							<h2 className="text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
 								Play vs CPU
-							</h3>
+							</h2>
 						</div>
 						<CpuSeasonPicker
 							minYear={minYear}
@@ -167,11 +164,11 @@ function LobbyPage() {
 					</section>
 
 					<section className="pt-5">
-						<p className="text-center text-xs text-gray-400 dark:text-gray-500 font-medium">
+						<p className="text-center text-xs text-gray-600 dark:text-gray-400 font-medium">
 							How to play: Connect players who played together on the
 							same team in the same season.
 						</p>
-						<p className="mt-4 text-center text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+						<p className="mt-4 text-center text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">
 							v{APP_VERSION}
 						</p>
 					</section>

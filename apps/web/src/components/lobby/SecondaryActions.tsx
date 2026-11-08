@@ -27,9 +27,9 @@ export function SecondaryActions({
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <Users className="h-4 w-4 text-basketball" aria-hidden="true" />
-        <h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+        <h2 className="text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
           Private Rooms
-        </h3>
+        </h2>
       </div>
 
       <Button

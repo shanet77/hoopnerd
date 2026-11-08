@@ -1,6 +1,6 @@
 "use client";
 
-import { io, Socket } from "socket.io-client";
+import type { Socket } from "socket.io-client";
 import { createContext, useContext, useEffect, useState } from "react";
 import {
   WebSocketEvents,
@@ -50,15 +50,19 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const [isConnected, setIsConnected] = useState<boolean>(false);
 
   useEffect(() => {
-    // Only run on the client side
-    if (typeof window !== "undefined") {
-      // Connect to the socket server
-      const newSocket = io(
+    // socket.io-client is loaded lazily so it stays out of the initial bundle.
+    let cancelled = false;
+    let activeSocket: Socket<WebSocketEvents, WebSocketEvents> | null = null;
+
+    import("socket.io-client").then(({ io }) => {
+      if (cancelled) return;
+      const newSocket: Socket<WebSocketEvents, WebSocketEvents> = io(
         process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001",
         {
           transports: ["websocket"],
         },
       );
+      activeSocket = newSocket;
 
       newSocket.on("connect", () => {
         console.log("Connected to server:", newSocket.id);
@@ -71,12 +75,12 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       });
 
       setSocket(newSocket);
+    });
 
-      // Cleanup on unmount
-      return () => {
-        newSocket.disconnect();
-      };
-    }
+    return () => {
+      cancelled = true;
+      activeSocket?.disconnect();
+    };
   }, []);
 
   return (

@@ -36,7 +36,7 @@ export function LeaderboardPanel({
 
       {!stats && !statsError && (
         <p
-          className="text-center text-gray-400 dark:text-gray-500"
+          className="text-center text-gray-600 dark:text-gray-400"
           role="status"
           aria-live="polite"
         >
@@ -52,7 +52,7 @@ export function LeaderboardPanel({
       {stats && (
         <div className="space-y-4">
           <div className="flex items-center justify-between px-1">
-            <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+            <span className="text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
               Longest Streak
             </span>
             <span className="font-title text-lg font-bold text-gray-800 dark:text-gray-100 tabular-nums">
@@ -102,7 +102,7 @@ export function LeaderboardPanel({
                   </p>
                 ) : !Array.isArray(solo) || solo.length === 0 ? (
                   <p
-                    className="text-center text-gray-400 dark:text-gray-500"
+                    className="text-center text-gray-600 dark:text-gray-400"
                     role="status"
                   >
                     No streaks yet this week — be the first!
