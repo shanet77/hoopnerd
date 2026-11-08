@@ -44,6 +44,28 @@ describe("MatchEngine persistence", () => {
       );
     });
 
+    it("persists a CPU game once, after it starts", async () => {
+      mockRepo.getRandomTopScorer.mockResolvedValue({
+        id: 500,
+        name: "Start Player",
+        position: "F",
+      });
+      engine.createCpuGame("CPU1", "Human", "easy", "sock-1");
+      expect(mockRepo.saveGameState).not.toHaveBeenCalled();
+
+      await engine.start("CPU1");
+
+      expect(mockRepo.saveGameState).toHaveBeenCalledTimes(1);
+      expect(mockRepo.saveGameState).toHaveBeenCalledWith(
+        "match",
+        "CPU1",
+        expect.objectContaining({
+          cpuDifficulty: "easy",
+          room: expect.objectContaining({ gameStarted: true }),
+        }),
+      );
+    });
+
     it("restores a started room and restarts its turn timer", async () => {
       mockRepo.loadGameStates.mockResolvedValue([
         {

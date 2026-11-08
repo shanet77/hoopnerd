@@ -163,7 +163,9 @@ export class MatchEngine {
 
   /**
    * Creates a human-vs-CPU room and registers the bot's difficulty so the
-   * engine can drive its turns internally.
+   * engine can drive its turns internally. Not persisted until `start()`:
+   * callers start CPU games immediately, so a pre-start snapshot would be
+   * overwritten right away.
    */
   createCpuGame(
     roomId: string,
@@ -181,7 +183,6 @@ export class MatchEngine {
       seasonYearMin,
       seasonYearMax,
     );
-    void this.persistRoom(roomId);
     return created;
   }
 
