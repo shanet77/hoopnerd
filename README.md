@@ -4,46 +4,99 @@ A real-time, multiplayer basketball trivia game where players connect athletes b
 ## High-Level Architecture
 - **Monorepo:** Managed via Turborepo.
 - **Frontend (`apps/web`):** Next.js (App Router), Tailwind CSS, Socket.io-client.
-- **Backend (`apps/server`):** Node.js/Express, Socket.io, PostgreSQL.
+- **Backend (`apps/api`):** Node.js/Express, Socket.io, PostgreSQL.
 - **Shared (`packages/types`):** Single source of truth for TypeScript interfaces.
-
-## Key Logic & Domain Concepts
-1. **The Graph:** Players are nodes. A "shared season" (same team, same year) is the edge.
-2. **Move Validation:** Must happen server-side. A move is valid if `Player B` played with `Player A` in any year.
-3. **No Auth:** Games are session-based. Multiplayer uses unique Room IDs in the URL.
-4. **No Coaches:** The current scope is strictly NBA players.
-5. **Persistence:** In-progress rooms and solo runs are snapshotted to Postgres
-   (`active_games`) and rehydrated on API startup, so a deploy or restart does
-   not end active games. Idle lobbies expire after `ROOM_IDLE_TTL_MS` (2h) and
-   idle solo runs after `SOLO_RUN_IDLE_TTL_MS` (2h).
+- **Data (`packages/database`):** Migrations, queries, and seed scripts.
 
 ## Database Schema
-CREATE TABLE teams (
-    id SERIAL PRIMARY KEY,
-    team_name VARCHAR(100) NOT NULL,
-    city VARCHAR(100) NOT NULL,
-    abbreviation CHAR(3) UNIQUE -- Useful for searching/filtering (e.g., 'LAL', 'GSW')
-);
+`runMigrations()` in `packages/database/src/migrate.ts` is the source of truth.
+It is idempotent and runs on API startup and in the `db-seed` container.
 
-CREATE TABLE players (
-    id SERIAL PRIMARY KEY,
-    player_name VARCHAR(150) NOT NULL,
-    -- Using a flat string for now, but consider an ENUM later
-    position VARCHAR(50), 
-);
+```mermaid
+erDiagram
+    teams ||--o{ rosters : "team-season"
+    players ||--o{ rosters : "team-season"
+    players ||--o{ daily_puzzles : "start player"
+    players ||--o{ daily_puzzles : "target player"
 
-CREATE TABLE rosters (
-    player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
-    team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-    season_year INTEGER NOT NULL, -- e.g., 2024 for the 2023-24 season
-    
-    PRIMARY KEY (player_id, team_id, season_year)
-);
+    teams {
+        serial id PK
+        varchar team_name
+        varchar city
+        char abbreviation UK
+    }
 
-## Tech Stack Guidelines
-- **Strict Typing:** Always use the shared `@repo/types` for WebSocket events.
-- **State:** Server is the source of truth for game state (timers, move history).
-- **Communication:** Use WebSockets for real-time play; REST for initial data/search.
+    players {
+        serial id PK
+        varchar bref_id UK "null for name-only sources"
+        varchar player_name
+        varchar position
+        smallint top_scorer_rank "NULL unless a top scorer"
+    }
+
+    rosters {
+        int player_id PK,FK
+        int team_id PK,FK
+        int season_year PK
+    }
+
+    daily_puzzles {
+        date puzzle_date PK
+        int start_player_id FK
+        int target_player_id FK
+        int par
+        int max_moves
+        timestamptz created_at
+    }
+
+    daily_results {
+        uuid user_id PK
+        date puzzle_date PK
+        boolean solved
+        int moves_used
+        timestamptz completed_at
+    }
+
+    solo_runs {
+        serial id PK
+        uuid user_id
+        varchar display_name
+        int streak_count
+        varchar end_reason
+        varchar mode
+        timestamptz started_at
+        timestamptz ended_at
+    }
+
+    solo_bests {
+        uuid user_id PK
+        varchar display_name
+        int best_streak
+        timestamptz updated_at
+    }
+
+    stats_events {
+        serial id PK
+        varchar event_type
+        varchar player_name
+        varchar team_name
+        int season_year
+        int streak_count
+        timestamptz created_at
+    }
+
+    active_games {
+        text id PK
+        varchar kind PK
+        jsonb state "snapshot, rehydrated on startup"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+```
+
+`rosters` is the only real join: its primary key *is* an edge in the player graph,
+so "did these two connect?" is a single index lookup. Everything else is
+per-user history (`solo_*`, `daily_*`) or an append-only log (`stats_events`).
 
 ## Development Commands
 - `pnpm dev`: Starts both frontend and backend in parallel.
@@ -84,21 +137,17 @@ allows all origins (see `buildAllowedOrigins` in
 
 ### Required Forgejo Actions Secrets
 - `DEPLOY_HOST` (Racknerd host/IP)
-- `DEPLOY_USER` (example: `<deploy-user>`)
+- `DEPLOY_USER`
 - `DEPLOY_SSH_KEY` (private key with access to `DEPLOY_USER@DEPLOY_HOST`)
-- `DEPLOY_PATH` (preferred) or `PATH_ON_VPS` (legacy alias)
-- `DOCKERNODE_HOST`
-- `DOCKERNODE_USER`
-- `DOCKERNODE_SSH_KEY`
-- `DOCKERNODE_PATH`
-- `REGISTRY_URL` (registry host, stored as a CI secret)
+- `DEPLOY_PATH` (repo checkout path on the VPS)
+- `IMAGE_BASE` (image prefix, e.g. `registry.example.com/hoopnerd`)
+- `REGISTRY_URL` (registry host)
 - `REGISTRY_USERNAME`
 - `REGISTRY_PASSWORD`
+- `REGISTRY_NAMESPACE` (secret or repo/org variable of the same name)
 
-### Secrets/Vars for Image Namespace
-- `REGISTRY_NAMESPACE` can be provided as either:
-  - Forgejo Secret: `REGISTRY_NAMESPACE`
-  - Forgejo Variable (`vars`): `REGISTRY_NAMESPACE`
+`DEPLOY_KNOWN_HOSTS` is optional but recommended: it pins the SSH host key.
+When unset the workflow trusts the host key on first use and prints a warning.
 
 ### Optional Forgejo Actions Variables (repo/org `vars`)
 - `NEXT_PUBLIC_API_URL`
@@ -111,39 +160,3 @@ allows all origins (see `buildAllowedOrigins` in
 - Racknerd deploy then pulls tagged images from the registry and restarts services via Podman Quadlets (systemd units). No docker-compose on the VPS.
 - The Caddy reverse proxy lives in the separate `edge-proxy` repo; this deploy never touches it.
 - `workflow_dispatch` supports optional `image_tag` to redeploy an existing tag without rebuilding.
-
-## Boundaries
-- Never modify the database schema without updating `@repo/types`.
-- Avoid hardcoding player data; everything must be queried from the `db` package.
-
-## Directory Structure
-Connectaball/
-├── apps/
-│   ├── web/
-│   │   ├── Dockerfile             # Multi-stage build for Next.js
-│   │   ├── next.config.js
-│   │   └── src/
-│   └── server/
-│       ├── Dockerfile             # Multi-stage build for Node/Express
-│       └── src/
-├── packages/
-│   ├── database/                  # seed scripts for postgres
-│   ├── types/                     # Shared TS interfaces
-│   ├── ui/                        # Shared React components
-│   └── typescript-config/         # Shared tsconfig presets
-├── scripts/                       # Optional: CI/CD or database migration scripts
-├── .dockerignore                  # Prevents sending node_modules to Docker daemon
-├── quadlet/                        # Podman Quadlet unit files (postgres, api, web, db-seed; edge proxy lives in edge-proxy)
-├── docker-compose.yaml            # Local & VPS orchestration (legacy — see quadlet/)
-├── turbo.json
-├── package.json
-├── pnpm-workspace.yaml
-└── AGENTS.md
-
-
-### Apps and Packages
-
-- `web`: a [Next.js](https://nextjs.org/) app
-- `api`: an [Express](https://expressjs.com/) server
-- `@repo/ui`: a React component library
-- `@repo/typescript-config`: tsconfig.json's used throughout the monorepo
