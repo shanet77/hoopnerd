@@ -206,7 +206,7 @@ export const TabsTrigger = ({
         ${
           isActive
             ? "border-basketball text-gray-800 dark:text-gray-100 font-bold"
-            : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+            : "border-transparent text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-300"
         }
         ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}
         ${className}

@@ -15,7 +15,7 @@ export const LeaderboardList = ({
   emptyText = "No data yet",
 }: LeaderboardListProps) => {
   if (!items.length) {
-    return <p className="text-sm text-gray-400 dark:text-gray-500">{emptyText}</p>;
+    return <p className="text-sm text-gray-600 dark:text-gray-400">{emptyText}</p>;
   }
 
   return (
@@ -25,7 +25,7 @@ export const LeaderboardList = ({
           key={`${item.label}-${index}`}
           className="flex items-center gap-3 py-2.5"
         >
-          <span className="w-5 text-right text-sm font-bold tabular-nums text-gray-400 dark:text-gray-500">
+          <span className="w-5 text-right text-sm font-bold tabular-nums text-gray-600 dark:text-gray-400">
             {index + 1}
           </span>
           <span className="flex-1 font-semibold text-gray-700 dark:text-gray-300 truncate">
