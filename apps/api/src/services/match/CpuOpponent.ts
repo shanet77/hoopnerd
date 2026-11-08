@@ -2,7 +2,18 @@ import type { CpuDifficulty, GameRoomState, Player } from "@repo/types";
 import type { CpuEngine } from "../CpuEngine";
 import type { MatchEvent, MoveOutcome } from "./events";
 
-const CPU_THINKING_DELAY_MS = { min: 800, max: 2000 };
+export interface DelayRange {
+  min: number;
+  max: number;
+}
+
+/** Simulated "thinking" time so CPU moves don't land instantly. */
+export const CPU_THINKING_DELAY_MS: DelayRange = { min: 800, max: 2000 };
+/**
+ * The opening move gets a short delay: when the CPU starts, the human is
+ * waiting to play, and the board has only just appeared.
+ */
+export const CPU_OPENING_DELAY_MS: DelayRange = { min: 200, max: 400 };
 
 export interface CpuOpponentDependencies {
   cpuEngine?: CpuEngine;
@@ -17,6 +28,8 @@ export interface CpuOpponentDependencies {
   ) => Promise<MoveOutcome>;
   forfeit: (roomId: string, winner: Player | null, reason: string) => void;
   publish: (event: MatchEvent) => void;
+  thinkingDelayMs?: DelayRange;
+  openingDelayMs?: DelayRange;
 }
 
 export class CpuOpponent {
@@ -48,10 +61,11 @@ export class CpuOpponent {
         usedPlayerIds.add(move.playerId);
       }
 
-      const delay =
-        Math.random() *
-          (CPU_THINKING_DELAY_MS.max - CPU_THINKING_DELAY_MS.min) +
-        CPU_THINKING_DELAY_MS.min;
+      const range =
+        roomState.moves.length === 0
+          ? (this.deps.openingDelayMs ?? CPU_OPENING_DELAY_MS)
+          : (this.deps.thinkingDelayMs ?? CPU_THINKING_DELAY_MS);
+      const delay = Math.random() * (range.max - range.min) + range.min;
 
       const [chosenPlayer] = await Promise.all([
         this.deps.cpuEngine.getBestMove(

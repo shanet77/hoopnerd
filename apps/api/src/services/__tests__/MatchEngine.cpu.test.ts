@@ -71,6 +71,42 @@ describe("MatchEngine CPU turns", () => {
       expect(room.currentPlayerIndex).toBe(0);
     });
 
+    it("plays its opening move quickly", async () => {
+      cpuEngine.getBestMove.mockResolvedValue({
+        id: 777,
+        name: "BotPick",
+        position: "C",
+      });
+      const { created } = await setupCpuGame();
+
+      // random 0.9 → 200 + 0.9 * 200 = 380ms
+      await vi.advanceTimersByTimeAsync(400);
+
+      expect(created.room.moves).toHaveLength(1);
+    });
+
+    it("keeps the longer thinking delay after the opening move", async () => {
+      cpuEngine.getBestMove
+        .mockResolvedValueOnce({ id: 777, name: "BotPick", position: "C" })
+        .mockResolvedValueOnce({ id: 779, name: "BotPick2", position: "C" });
+      const { cpuMatchEngine, created } = await setupCpuGame();
+      const { room, humanPlayer } = created;
+      await vi.advanceTimersByTimeAsync(400);
+
+      await cpuMatchEngine.applyMove("CPUROOM", humanPlayer.id, {
+        id: 778,
+        name: "HumanPick",
+        position: "G",
+      });
+      expect(room.moves).toHaveLength(2);
+
+      // random 0.9 → 800 + 0.9 * 1200 = 1880ms
+      await vi.advanceTimersByTimeAsync(400);
+      expect(room.moves).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(room.moves).toHaveLength(3);
+    });
+
     it("forfeits to the human when the CPU has no valid moves", async () => {
       cpuEngine.getBestMove.mockResolvedValue(null);
       const { created } = await setupCpuGame();
