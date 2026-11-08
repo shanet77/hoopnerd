@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import type { Pool, PoolClient } from "pg";
 
 // ---------------------------------------------------------------------------
 // Top-scorers CSV helpers (moved from @repo/types)
@@ -63,4 +64,39 @@ export const loadTopScorerNames = async (limit: number): Promise<string[]> => {
   );
   topScorerNamesCache = [];
   return [];
+};
+
+/**
+ * Stores each top scorer's rank on `players.top_scorer_rank` so the API never
+ * reads the CSV at runtime. Names are matched to the namesake with the
+ * longest career (top scorers are long-tenured). Idempotent: ranks are
+ * rewritten from scratch on each call.
+ */
+export const applyTopScorerRanks = async (
+  db: Pool | PoolClient,
+): Promise<number> => {
+  const names = await loadTopScorerNames(Number.MAX_SAFE_INTEGER);
+  if (names.length === 0) return 0;
+
+  await db.query(
+    `UPDATE players SET top_scorer_rank = NULL WHERE top_scorer_rank IS NOT NULL`,
+  );
+  const result = await db.query(
+    `
+    UPDATE players p
+    SET top_scorer_rank = t.rank
+    FROM unnest($1::text[]) WITH ORDINALITY AS t(name, rank)
+    WHERE p.id = (
+      SELECT p2.id
+      FROM players p2
+      LEFT JOIN rosters r ON r.player_id = p2.id
+      WHERE p2.player_name = t.name
+      GROUP BY p2.id
+      ORDER BY COUNT(r.player_id) DESC, p2.id
+      LIMIT 1
+    )
+  `,
+    [names],
+  );
+  return result.rowCount ?? 0;
 };

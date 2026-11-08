@@ -7,7 +7,7 @@ import type {
   PublicTeam,
 } from "@repo/types";
 import type { PlayersRepository } from "../repository";
-import { DEFAULT_TOP_SCORERS_LIMIT, loadTopScorerNames } from "../topScorers";
+import { DEFAULT_TOP_SCORERS_LIMIT } from "../topScorers";
 
 export class PgPlayersRepository implements PlayersRepository {
   constructor(private pool: Pool) {}
@@ -46,67 +46,46 @@ export class PgPlayersRepository implements PlayersRepository {
     seasonYearMin?: number,
     seasonYearMax?: number,
   ): Promise<Player | null> {
-    const topScorerNames = await loadTopScorerNames(limit);
+    const hasSeasonRange =
+      seasonYearMin !== undefined && seasonYearMax !== undefined;
+    const seasonFilter = hasSeasonRange
+      ? `AND EXISTS (
+           SELECT 1 FROM rosters r
+           WHERE r.player_id = p.id AND r.season_year BETWEEN $2 AND $3
+         )`
+      : "";
+    const seasonParams = hasSeasonRange ? [seasonYearMin, seasonYearMax] : [];
 
-    if (seasonYearMin !== undefined && seasonYearMax !== undefined) {
-      if (topScorerNames.length > 0) {
-        const result = await this.pool.query(
-          `
-          SELECT id, player_name AS name, position
-          FROM players
-          WHERE player_name = ANY($1)
-            AND id IN (
-              SELECT DISTINCT player_id FROM rosters
-              WHERE season_year >= $2 AND season_year <= $3
-            )
-          ORDER BY RANDOM()
-          LIMIT 1
-        `,
-          [topScorerNames, seasonYearMin, seasonYearMax],
-        );
-        if (result.rows.length > 0) return result.rows[0];
-      }
-
-      const fallback = await this.pool.query(
-        `
-        SELECT p.id, p.player_name AS name, p.position
-        FROM players p
-        WHERE p.id IN (
-          SELECT DISTINCT player_id FROM rosters
-          WHERE season_year >= $1 AND season_year <= $2
-        )
-        ORDER BY RANDOM()
-        LIMIT 1
-      `,
-        [seasonYearMin, seasonYearMax],
-      );
-      return fallback.rows.length > 0 ? fallback.rows[0] : null;
-    }
-
-    if (topScorerNames.length > 0) {
-      const result = await this.pool.query(
-        `
-        SELECT id, player_name AS name, position
-        FROM players
-        WHERE player_name = ANY($1)
-        ORDER BY RANDOM()
-        LIMIT 1
-      `,
-        [topScorerNames],
-      );
-      if (result.rows.length > 0) return result.rows[0];
-    }
-
-    console.warn(
-      "getRandomTopScorer: top-scorers list unavailable or unmatched, falling back to any rostered player",
-    );
-    const fallback = await this.pool.query(`
+    const topScorer = await this.pool.query(
+      `
       SELECT p.id, p.player_name AS name, p.position
       FROM players p
-      WHERE EXISTS (SELECT 1 FROM rosters r WHERE r.player_id = p.id)
+      WHERE p.top_scorer_rank <= $1 ${seasonFilter}
       ORDER BY RANDOM()
       LIMIT 1
-    `);
+    `,
+      [limit, ...seasonParams],
+    );
+    if (topScorer.rows.length > 0) return topScorer.rows[0];
+
+    if (!hasSeasonRange) {
+      console.warn(
+        "getRandomTopScorer: no ranked top scorers (has the seed run?), falling back to any rostered player",
+      );
+    }
+    const fallback = await this.pool.query(
+      `
+      SELECT p.id, p.player_name AS name, p.position
+      FROM players p
+      WHERE EXISTS (
+        SELECT 1 FROM rosters r
+        WHERE r.player_id = p.id ${hasSeasonRange ? "AND r.season_year BETWEEN $1 AND $2" : ""}
+      )
+      ORDER BY RANDOM()
+      LIMIT 1
+    `,
+      seasonParams,
+    );
     return fallback.rows.length > 0 ? fallback.rows[0] : null;
   }
 

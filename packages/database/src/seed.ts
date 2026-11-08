@@ -5,6 +5,7 @@ import pool from './index';
 import { ingestTransactions, ingestOffseasonTransactions } from './ingestTransactions';
 import { splitTeamName } from './teamName';
 import { runMigrations } from './migrate';
+import { applyTopScorerRanks } from './topScorers';
 import {
   planPlayerSeed,
   upsertSeededPlayer,
@@ -139,6 +140,9 @@ async function seedDatabase() {
 
     console.log('Starting 2026 offseason ingestion...');
     await ingestOffseasonTransactions(2027);
+
+    const ranked = await applyTopScorerRanks(pool);
+    console.log(`Applied top-scorer ranks to ${ranked} players.`);
   } catch (error) {
     console.error('Error during seeding:', error);
     process.exit(1);

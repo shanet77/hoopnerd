@@ -43,6 +43,17 @@ export async function runMigrations(): Promise<void> {
     CREATE INDEX IF NOT EXISTS players_player_name_idx ON players (player_name);
   `);
 
+  // All-time scoring rank (1 = most points); NULL for non-top scorers.
+  // Written by the seed from datasets/top_scorers.csv.
+  await pool.query(`
+    ALTER TABLE players ADD COLUMN IF NOT EXISTS top_scorer_rank SMALLINT;
+  `);
+
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS players_top_scorer_rank_idx
+    ON players (top_scorer_rank) WHERE top_scorer_rank IS NOT NULL;
+  `);
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS rosters (
       player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
