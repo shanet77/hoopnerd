@@ -133,7 +133,7 @@ export function GameBoard({
       <div className="flex flex-col @4xl/board:grid @4xl/board:grid-cols-[minmax(0,1fr)_22rem] @4xl/board:gap-x-10 @4xl/board:items-start">
         <div className="contents @4xl/board:block @4xl/board:col-start-2 @4xl/board:row-start-1 @4xl/board:sticky @4xl/board:top-6">
           <Section
-            padding="py-3 sm:py-5"
+            padding="py-3 roomy:py-5"
             className="order-1 sticky top-0 z-10 bg-gray-50 dark:bg-gray-900 shadow-[0_1px_0] shadow-gray-200 dark:shadow-gray-700 @4xl/board:static @4xl/board:pt-0"
           >
             {statusSlot ?? (
@@ -155,7 +155,7 @@ export function GameBoard({
           ) : null}
 
           {isInfoMessage ? (
-            <div className="order-1">
+            <div className="order-1 short:hidden">
               <FeedbackBanner variant="info">{gameMessage}</FeedbackBanner>
             </div>
           ) : null}
@@ -248,13 +248,13 @@ export function GameBoard({
         <section
           ref={chainScroll.ref}
           onScroll={chainScroll.onScroll}
-          className="order-2 py-5 @4xl/board:col-start-1 @4xl/board:row-start-1 @4xl/board:pt-0 @4xl/board:sticky @4xl/board:top-6 @4xl/board:max-h-[calc(100dvh-9rem)] @4xl/board:overflow-y-auto @4xl/board:overscroll-contain"
+          className="order-2 py-5 short:py-3 @4xl/board:col-start-1 @4xl/board:row-start-1 @4xl/board:pt-0 @4xl/board:sticky @4xl/board:top-6 @4xl/board:max-h-[calc(100dvh-9rem)] @4xl/board:overflow-y-auto @4xl/board:overscroll-contain"
         >
           <h2 className="font-title text-xl font-bold text-gray-800 dark:text-gray-100 mb-1">
             Player Chain
           </h2>
           {chainSubtitle ? (
-            <p className="text-gray-500 dark:text-gray-400 text-sm mb-4">
+            <p className="text-gray-500 dark:text-gray-400 text-sm mb-4 short:hidden">
               {chainSubtitle}
             </p>
           ) : null}

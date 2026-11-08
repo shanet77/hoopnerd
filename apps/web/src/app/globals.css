@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant short (@media (max-height: 500px));
+@custom-variant roomy (@media (min-width: 40rem) and (min-height: 501px));
 
 @source '../../../../packages/ui/src/**/*.{js,ts,jsx,tsx,mdx}';
 

@@ -21,13 +21,13 @@ export function GameStatusBanner({
 
   return (
     <div>
-      <div className="flex items-center sm:items-end justify-between gap-3 mb-2">
+      <div className="flex items-center roomy:items-end justify-between gap-3 mb-2">
         <div className="min-w-0">
-          <p className="hidden sm:block text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+          <p className="hidden roomy:block text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
             Current Turn
           </p>
           <p
-            className="font-title text-lg sm:text-2xl font-bold text-gray-800 dark:text-gray-100 leading-tight truncate"
+            className="font-title text-lg roomy:text-2xl font-bold text-gray-800 dark:text-gray-100 leading-tight truncate"
             aria-live="polite"
           >
             {isMyTurn ? "Your turn" : activePlayer?.name}
@@ -35,11 +35,11 @@ export function GameStatusBanner({
           </p>
         </div>
         <div className="flex items-center gap-3 shrink-0">
-          <span className="sm:hidden text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+          <span className="roomy:hidden text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
             {moveCount} moves
           </span>
           <span
-            className={`font-title text-2xl sm:text-3xl font-bold tabular-nums ${
+            className={`font-title text-2xl roomy:text-3xl font-bold tabular-nums ${
               isUrgent ? "text-error countdown-pulse" : "text-gray-700 dark:text-gray-300"
             }`}
           >
@@ -48,7 +48,7 @@ export function GameStatusBanner({
         </div>
       </div>
       <TimerBar value={timeRemaining} max={25} urgentThreshold={5} />
-      <p className="hidden sm:block mt-2 text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+      <p className="hidden roomy:block mt-2 text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
         {moveCount} moves made
       </p>
     </div>
