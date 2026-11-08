@@ -9,6 +9,7 @@ import { GameStatusBanner } from "./GameStatusBanner";
 import { ChainBoard } from "./ChainBoard";
 import { PlayerList } from "./PlayerList";
 import { PlayerSearch } from "./PlayerSearch";
+import { useStickToBottom } from "./useStickToBottom";
 import type { PlayerSearchFilter } from "../../app/lib/usePlayerSearch";
 
 /**
@@ -123,139 +124,154 @@ export function GameBoard({
   };
 
   const chainStarted = roomState.gameStarted && roomState.startingPlayer;
+  const chainScroll = useStickToBottom<HTMLElement>(roomState.connections.length);
+
+  const divider = "border-t border-gray-200 dark:border-gray-700";
 
   return (
-    <div className="divide-y divide-gray-200 dark:divide-gray-700">
-      <Section
-        padding="py-3 sm:py-5"
-        className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-900 shadow-[0_1px_0] shadow-gray-200 dark:shadow-gray-700"
-      >
-        {statusSlot ?? (
-          <GameStatusBanner
-            roomState={roomState}
-            activePlayer={activePlayer}
-            isMyTurn={isMyTurn}
-            timeRemaining={timeRemaining}
-          />
-        )}
-      </Section>
+    <div className="@container/board">
+      <div className="flex flex-col @4xl/board:grid @4xl/board:grid-cols-[minmax(0,1fr)_22rem] @4xl/board:gap-x-10 @4xl/board:items-start">
+        <div className="contents @4xl/board:block @4xl/board:col-start-2 @4xl/board:row-start-1 @4xl/board:sticky @4xl/board:top-6">
+          <Section
+            padding="py-3 sm:py-5"
+            className="order-1 sticky top-0 z-10 bg-gray-50 dark:bg-gray-900 shadow-[0_1px_0] shadow-gray-200 dark:shadow-gray-700 @4xl/board:static @4xl/board:pt-0"
+          >
+            {statusSlot ?? (
+              <GameStatusBanner
+                roomState={roomState}
+                activePlayer={activePlayer}
+                isMyTurn={isMyTurn}
+                timeRemaining={timeRemaining}
+              />
+            )}
+          </Section>
 
-      {isErrorMessage ? (
-        <FeedbackBanner variant="error" icon={<CircleX className="h-5 w-5" />}>
-          {gameMessage}
-        </FeedbackBanner>
-      ) : null}
+          {isErrorMessage ? (
+            <div className="order-1">
+              <FeedbackBanner variant="error" icon={<CircleX className="h-5 w-5" />}>
+                {gameMessage}
+              </FeedbackBanner>
+            </div>
+          ) : null}
 
-      {isInfoMessage ? (
-        <FeedbackBanner variant="info">{gameMessage}</FeedbackBanner>
-      ) : null}
+          {isInfoMessage ? (
+            <div className="order-1">
+              <FeedbackBanner variant="info">{gameMessage}</FeedbackBanner>
+            </div>
+          ) : null}
 
-      <Section>
-        <h2 className="font-title text-xl font-bold text-gray-800 dark:text-gray-100 mb-1">
-          Player Chain
-        </h2>
-        {chainSubtitle ? (
-          <p className="text-gray-500 dark:text-gray-400 text-sm mb-4">
-            {chainSubtitle}
-          </p>
-        ) : null}
-        {chainStarted ? (
-          <ChainBoard
-            startingPlayer={roomState.startingPlayer!}
-            connections={roomState.connections}
-            visibleTail={visibleChainTail}
-          />
-        ) : (
-          <div className="flex items-center justify-center gap-2 py-8 text-gray-500 dark:text-gray-400">
-            <Hourglass className="h-5 w-5" aria-hidden="true" />
-            Waiting for the game to start...
-          </div>
-        )}
-      </Section>
+          {isMyTurn && roomState.gameStarted ? (
+            <Section className={`order-3 ${divider}`}>
+              <h2 className="text-xs font-bold uppercase tracking-widest text-success-dark dark:text-success-light mb-3">
+                Make Your Move
+              </h2>
+              {showMovePrompt ? (
+                <p className="text-gray-500 dark:text-gray-400 text-sm mb-4">
+                  Connect a player to{" "}
+                  <strong className="text-gray-800 dark:text-gray-100">
+                    {roomState.lastConnectedPlayer?.name ||
+                      roomState.startingPlayer?.name}
+                  </strong>{" "}
+                  who shared a team{describeSeasonWindow(roomState)}.
+                </p>
+              ) : null}
+              <form onSubmit={onSubmit} className="space-y-3">
+                <PlayerSearch
+                  apiHost={apiHost}
+                  selectedPlayer={connectedPlayer}
+                  onSelect={setConnectedPlayer}
+                  searchFilter={searchFilter}
+                />
+                <Button
+                  type="submit"
+                  disabled={!connectedPlayer}
+                  variant="success"
+                  className="w-full text-lg py-4"
+                >
+                  {connectedPlayer ? (
+                    <span className="inline-flex items-center justify-center gap-2">
+                      Submit Move <ArrowRight className="h-5 w-5" />
+                    </span>
+                  ) : (
+                    "Select a Player"
+                  )}
+                </Button>
+              </form>
+            </Section>
+          ) : null}
 
-      {showPlayerList ? (
-        <Section>
-          <PlayerList players={roomState.players} activePlayer={activePlayer} />
-        </Section>
-      ) : null}
+          {!isMyTurn && roomState.gameStarted ? (
+            <Section className={`order-3 ${divider}`}>
+              <div
+                className={`px-4 py-4 rounded-md text-center font-bold text-gray-600 dark:text-gray-300 ${
+                  cpuThinking
+                    ? "bg-brand-50 dark:bg-brand-900/40"
+                    : "bg-gray-100 dark:bg-gray-700"
+                }`}
+              >
+                <span className={`inline-flex items-center gap-2 ${cpuThinking ? "animate-pulse" : ""}`}>
+                  {cpuThinking ? (
+                    <>
+                      <Brain className="h-5 w-5 text-brand-600 dark:text-brand-300" aria-hidden="true" />
+                      <Bot className="h-4 w-4" aria-hidden="true" />
+                      CPU is thinking...
+                    </>
+                  ) : (
+                    `Waiting for ${activePlayer?.name}'s move...`
+                  )}
+                </span>
+              </div>
+            </Section>
+          ) : null}
 
-      {isMyTurn && roomState.gameStarted ? (
-        <Section>
-          <h2 className="text-xs font-bold uppercase tracking-widest text-success-dark dark:text-success-light mb-3">
-            Make Your Move
+          {!roomState.gameStarted && !isCpuOpponent ? (
+            <Section className={`order-3 ${divider}`}>
+              <div className="px-4 py-6 rounded-md bg-warning-light/50 dark:bg-warning-dark/20 text-center">
+                <Users className="h-6 w-6 mx-auto mb-2 text-warning-dark dark:text-warning-light" aria-hidden="true" />
+                <p className="font-bold text-warning-dark dark:text-warning-light">
+                  Waiting for more players...
+                </p>
+                <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
+                  Share the code to invite players.
+                </p>
+              </div>
+            </Section>
+          ) : null}
+
+          {showPlayerList ? (
+            <Section className={`order-4 ${divider}`}>
+              <PlayerList players={roomState.players} activePlayer={activePlayer} />
+            </Section>
+          ) : null}
+        </div>
+
+        <section
+          ref={chainScroll.ref}
+          onScroll={chainScroll.onScroll}
+          className="order-2 py-5 @4xl/board:col-start-1 @4xl/board:row-start-1 @4xl/board:pt-0 @4xl/board:sticky @4xl/board:top-6 @4xl/board:max-h-[calc(100dvh-9rem)] @4xl/board:overflow-y-auto @4xl/board:overscroll-contain"
+        >
+          <h2 className="font-title text-xl font-bold text-gray-800 dark:text-gray-100 mb-1">
+            Player Chain
           </h2>
-          {showMovePrompt ? (
+          {chainSubtitle ? (
             <p className="text-gray-500 dark:text-gray-400 text-sm mb-4">
-              Connect a player to{" "}
-              <strong className="text-gray-800 dark:text-gray-100">
-                {roomState.lastConnectedPlayer?.name ||
-                  roomState.startingPlayer?.name}
-              </strong>{" "}
-              who shared a team{describeSeasonWindow(roomState)}.
+              {chainSubtitle}
             </p>
           ) : null}
-          <form onSubmit={onSubmit} className="space-y-3">
-            <PlayerSearch
-              apiHost={apiHost}
-              selectedPlayer={connectedPlayer}
-              onSelect={setConnectedPlayer}
-              searchFilter={searchFilter}
+          {chainStarted ? (
+            <ChainBoard
+              startingPlayer={roomState.startingPlayer!}
+              connections={roomState.connections}
+              visibleTail={visibleChainTail}
             />
-            <Button
-              type="submit"
-              disabled={!connectedPlayer}
-              variant="success"
-              className="w-full text-lg py-4"
-            >
-              {connectedPlayer ? (
-                <span className="inline-flex items-center justify-center gap-2">
-                  Submit Move <ArrowRight className="h-5 w-5" />
-                </span>
-              ) : (
-                "Select a Player"
-              )}
-            </Button>
-          </form>
-        </Section>
-      ) : null}
-
-      {!isMyTurn && roomState.gameStarted ? (
-        <Section>
-          <div
-            className={`px-4 py-4 rounded-md text-center font-bold text-gray-600 dark:text-gray-300 ${
-              cpuThinking
-                ? "bg-brand-50 dark:bg-brand-900/40"
-                : "bg-gray-100 dark:bg-gray-700"
-            }`}
-          >
-            <span className={`inline-flex items-center gap-2 ${cpuThinking ? "animate-pulse" : ""}`}>
-              {cpuThinking ? (
-                <>
-                  <Brain className="h-5 w-5 text-brand-600 dark:text-brand-300" aria-hidden="true" />
-                  <Bot className="h-4 w-4" aria-hidden="true" />
-                  CPU is thinking...
-                </>
-              ) : (
-                `Waiting for ${activePlayer?.name}'s move...`
-              )}
-            </span>
-          </div>
-        </Section>
-      ) : null}
-
-      {!roomState.gameStarted && !isCpuOpponent ? (
-        <Section>
-          <div className="px-4 py-6 rounded-md bg-warning-light/50 dark:bg-warning-dark/20 text-center">
-            <Users className="h-6 w-6 mx-auto mb-2 text-warning-dark dark:text-warning-light" aria-hidden="true" />
-            <p className="font-bold text-warning-dark dark:text-warning-light">
-              Waiting for more players...
-            </p>
-            <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
-              Share the code to invite players.
-            </p>
-          </div>
-        </Section>
-      ) : null}
+          ) : (
+            <div className="flex items-center justify-center gap-2 py-8 text-gray-500 dark:text-gray-400">
+              <Hourglass className="h-5 w-5" aria-hidden="true" />
+              Waiting for the game to start...
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

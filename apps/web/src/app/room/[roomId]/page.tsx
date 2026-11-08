@@ -79,7 +79,7 @@ function GamePage() {
 
   return (
     <main id="main-content" className="min-h-screen bg-gray-50 dark:bg-gray-900 py-6 px-4">
-      <div className="max-w-2xl mx-auto space-y-4">
+      <div className="max-w-2xl lg:max-w-5xl mx-auto space-y-4">
         <p className="sr-only" role="status" aria-live="polite">
           {gameMessage}
         </p>

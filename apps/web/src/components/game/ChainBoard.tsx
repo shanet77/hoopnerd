@@ -60,7 +60,7 @@ export function ChainBoard({
   const isHidden = (index: number) => collapsed && index >= 1 && index <= hiddenCount;
 
   const toggle = hiddenCount > 0 ? (
-    <li className="flex flex-col items-center w-full">
+    <li className="flex flex-col items-center w-full @4xl/board:hidden">
       <button
         type="button"
         onClick={() => setExpandedAtLength(expanded ? null : rows.length)}
@@ -95,7 +95,7 @@ export function ChainBoard({
         return (
           <React.Fragment key={`${row.player.id}-${index}`}>
             <li
-              className={`flex-col items-center w-full ${isHidden(index) ? "hidden" : "flex"}`}
+              className={`flex-col items-center w-full ${isHidden(index) ? "hidden @4xl/board:flex" : "flex"}`}
             >
               {index > 0 && (
                 <p
