@@ -166,22 +166,9 @@ export async function runMigrations(): Promise<void> {
     ON active_games (kind, updated_at);
   `);
 
-  // Materialized view for player connection counts (used by CPU engine)
+  // Previously created for a CPU difficulty that was never built; unused.
   await pool.query(`
-    CREATE MATERIALIZED VIEW IF NOT EXISTS player_connection_counts AS
-    SELECT player_id, COUNT(DISTINCT teammate_id)::int AS connection_count
-    FROM (
-      SELECT r1.player_id, r2.player_id AS teammate_id
-      FROM rosters r1
-      JOIN rosters r2 ON r1.team_id = r2.team_id AND r1.season_year = r2.season_year
-      WHERE r1.player_id != r2.player_id
-    ) sub
-    GROUP BY player_id;
-  `);
-
-  await pool.query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS player_connection_counts_player_id_idx
-    ON player_connection_counts (player_id);
+    DROP MATERIALIZED VIEW IF EXISTS player_connection_counts;
   `);
 
   console.log("Database schema ensured (runMigrations).");
