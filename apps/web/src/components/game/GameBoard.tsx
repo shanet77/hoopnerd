@@ -49,11 +49,13 @@ export interface GameBoardProps {
 const Section = ({
   children,
   className = "",
+  padding = "py-5",
 }: {
   children: React.ReactNode;
   className?: string;
+  padding?: string;
 }) => (
-  <section className={`py-5 ${className}`}>{children}</section>
+  <section className={`${padding} ${className}`}>{children}</section>
 );
 
 /**
@@ -122,7 +124,10 @@ export function GameBoard({
 
   return (
     <div className="divide-y divide-gray-200 dark:divide-gray-700">
-      <Section className="pb-5">
+      <Section
+        padding="py-3 sm:py-5"
+        className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-900 shadow-[0_1px_0] shadow-gray-200 dark:shadow-gray-700"
+      >
         {statusSlot ?? (
           <GameStatusBanner
             roomState={roomState}

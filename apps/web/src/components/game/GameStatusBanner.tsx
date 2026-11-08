@@ -17,33 +17,39 @@ export function GameStatusBanner({
 }: GameStatusBannerProps) {
   const isUrgent = timeRemaining <= 5;
   const isCpuTurn = activePlayer?.isCpu ?? false;
+  const moveCount = roomState.moves.length;
 
   return (
     <div>
-      <div className="flex items-end justify-between mb-2">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+      <div className="flex items-center sm:items-end justify-between gap-3 mb-2">
+        <div className="min-w-0">
+          <p className="hidden sm:block text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
             Current Turn
           </p>
           <p
-            className="font-title text-2xl font-bold text-gray-800 dark:text-gray-100 leading-tight"
+            className="font-title text-lg sm:text-2xl font-bold text-gray-800 dark:text-gray-100 leading-tight truncate"
             aria-live="polite"
           >
             {isMyTurn ? "Your turn" : activePlayer?.name}
             {isCpuTurn && !isMyTurn ? " (CPU)" : ""}
           </p>
         </div>
-        <span
-          className={`font-title text-3xl font-bold tabular-nums ${
-            isUrgent ? "text-error countdown-pulse" : "text-gray-700 dark:text-gray-300"
-          }`}
-        >
-          {timeRemaining}s
-        </span>
+        <div className="flex items-center gap-3 shrink-0">
+          <span className="sm:hidden text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+            {moveCount} moves
+          </span>
+          <span
+            className={`font-title text-2xl sm:text-3xl font-bold tabular-nums ${
+              isUrgent ? "text-error countdown-pulse" : "text-gray-700 dark:text-gray-300"
+            }`}
+          >
+            {timeRemaining}s
+          </span>
+        </div>
       </div>
       <TimerBar value={timeRemaining} max={25} urgentThreshold={5} />
-      <p className="mt-2 text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
-        {roomState.moves.length} moves made
+      <p className="hidden sm:block mt-2 text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+        {moveCount} moves made
       </p>
     </div>
   );
