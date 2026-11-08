@@ -1,18 +1,31 @@
-FROM node:24.22.1-alpine AS base
-ENV PNPM_HOME=/pnpm
-ENV PATH=/pnpm:$PATH
-RUN corepack enable
+# syntax=docker/dockerfile:1.7
+ARG NODE_VERSION=24.22.1
+# Keep in sync with the turbo devDependency in the root package.json
+ARG TURBO_VERSION=2.11.7
+
+FROM node:${NODE_VERSION}-alpine AS base
+ARG TURBO_VERSION
+RUN corepack enable && npm i -g turbo@${TURBO_VERSION}
 
 FROM base AS prepare
 WORKDIR /app
 COPY . .
-RUN pnpm --filter "@repo/database..." build \
-    && pnpm --filter "@repo/database" deploy --prod --legacy /out
+RUN turbo prune @repo/database --docker
 
-FROM base AS runner
+FROM base AS builder
+WORKDIR /app
+COPY --from=prepare /app/out/json/ .
+RUN --mount=type=cache,target=/pnpm/store pnpm config set store-dir /pnpm/store && pnpm install --frozen-lockfile
+COPY --from=prepare /app/out/full/ .
+RUN pnpm turbo run build --filter=@repo/database...
+# --legacy: portable, self-contained node_modules (see apps/api/Dockerfile)
+RUN pnpm --filter=@repo/database deploy --prod --legacy /out
+
+FROM node:${NODE_VERSION}-alpine AS runner
+# Datasets are mounted at /app/datasets; dist/seed.js resolves ../../../datasets
 WORKDIR /app/packages/database
 RUN addgroup --system --gid 1001 seed && adduser --system --uid 1001 seed
 USER seed
-COPY --from=prepare --chown=seed:seed /out ./
+COPY --from=builder --chown=seed:seed /out ./
 
 CMD ["node", "dist/seed.js"]

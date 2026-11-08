@@ -2,9 +2,10 @@
 
 Rootless, systemd-native container management. Replaces docker-compose.
 
-**Podman version:** 4.9.3+ (Ubuntu 24.04). Some newer quadlet keys (`Expose=`,
-`SecurityOpt=`, `NetworkAlias=`) are not available — we use `PodmanArgs=` as a
-fallback for those.
+**Podman version:** written for 4.9.3+ (Ubuntu 24.04), hence the `PodmanArgs=`
+fallbacks for `Expose=`, `SecurityOpt=`, `NetworkAlias=`. The VPS now runs podman
+5.x, so those native keys (and `.network` quadlets with `NetworkName=`) are
+available if you want to modernize the units.
 
 ## Directory layout
 
@@ -56,7 +57,18 @@ podman logs hoopnerd-postgres-dev
 ## Production (VPS)
 
 Deployment is handled by CI (`.forgejo/workflows/deploy.yml`) which runs
-`scripts/deploy-quadlet.sh` on the VPS.
+`scripts/deploy-quadlet.sh` on the VPS. Each deploy:
+
+1. Syncs the repo to the deployed commit and pulls `hoopnerd-{api,web}:<sha>` from zot.
+2. Starts postgres if it's down (restarts it only if its quadlet files changed).
+3. Runs `hoopnerd-db-seed` only if `datasets/`, `packages/database/` or the seed
+   quadlet changed since the last deploy (or `run_seed` was ticked on a manual run).
+   A failed seed aborts the deploy before the app is touched.
+4. Restarts api + web, then waits for the API healthcheck. If the new release isn't
+   healthy within ~90s, the previous images are re-tagged and restarted.
+
+To roll back to an earlier build, run the workflow manually with `image_tag` set to
+that build's full commit SHA.
 
 ### First-time VPS setup
 ```bash
@@ -81,9 +93,10 @@ cd ~/project/hoopnerd
 export IMAGE_TAG=<git-sha>
 export REGISTRY_URL=<registry-host>
 export REGISTRY_USERNAME=<registry-user>
-export REGISTRY_PASSWORD_B64=$(printf 'password' | base64)
+# Registry credentials are optional if you've already run `podman login` as this user
 export REGISTRY_NAMESPACE=<registry-namespace>
 export DEPLOY_PATH=$HOME/project/hoopnerd
+# export RUN_SEED=true   # force the seed step
 
 ./scripts/deploy-quadlet.sh
 ```

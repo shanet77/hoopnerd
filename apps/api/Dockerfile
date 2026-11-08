@@ -1,5 +1,7 @@
 # syntax=docker/dockerfile:1.7
 ARG NODE_VERSION=24.22.1
+# Keep in sync with the turbo devDependency in the root package.json
+ARG TURBO_VERSION=2.11.7
 
 # Build-time version metadata — declare globally so all stages see them
 ARG APP_VERSION
@@ -13,7 +15,8 @@ FROM node:${NODE_VERSION}-slim AS base
 
 # Shared toolchain for all stages
 # corepack picks up the pnpm version from packageManager in package.json
-RUN corepack enable && npm i -g turbo
+ARG TURBO_VERSION
+RUN corepack enable && npm i -g turbo@${TURBO_VERSION}
 
 FROM base AS prepare
 WORKDIR /app

@@ -25,6 +25,14 @@ PodmanArgs=--read-only
 PodmanArgs=--tmpfs=/tmp
 PodmanArgs=--init
 
+# Used by scripts/deploy-quadlet.sh to gate deploys (and roll back on failure).
+# busybox wget ships in the node:alpine runtime image.
+HealthCmd=wget -q -O /dev/null http://127.0.0.1:3001/health
+HealthInterval=30s
+HealthTimeout=5s
+HealthRetries=3
+HealthStartPeriod=20s
+
 [Service]
 Restart=always
 
