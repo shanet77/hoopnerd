@@ -9,7 +9,9 @@ import {
   useSocket,
 } from "./socket";
 import { useAvailableSeasons } from "./useAvailableSeasons";
+import type { SoloMode } from "@repo/types";
 import { trackEvent } from "./analytics";
+import { soloHref } from "./soloRoute";
 import {
   getPlayerName,
   setPlayerName as persistPlayerName,
@@ -216,10 +218,13 @@ export function useLobbyActions() {
     }
   };
 
-  const handleSoloStreak = () => {
+  const handleSoloMode = (mode: SoloMode, maxMoves?: number) => {
     if (!requireName()) return;
-    trackEvent("solo_streak_started", {});
-    router.push("/solo");
+    trackEvent("solo_mode_selected", {
+      mode,
+      ...(mode === "puzzle" && maxMoves ? { max_moves: maxMoves } : {}),
+    });
+    router.push(soloHref(mode, maxMoves));
   };
 
   const handleJoinRoom = (roomId: string) => {
@@ -255,7 +260,7 @@ export function useLobbyActions() {
     handleCreateRoom,
     handleJoinMatchmaking,
     handleCpuGame,
-    handleSoloStreak,
+    handleSoloMode,
     handleJoinRoom,
   };
 }

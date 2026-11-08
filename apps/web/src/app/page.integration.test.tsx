@@ -228,4 +228,46 @@ async function waitForStats() {
       expect(pushMock).toHaveBeenCalledWith("/room/JOIN12?playerName=Tim");
     });
   });
+
+  it("routes directly to each solo mode", async () => {
+    render(<Web />);
+    await waitForStats();
+    fireEvent.change(screen.getByLabelText(/your name/i), {
+      target: { value: "Tim" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /play today's puzzle/i }));
+    expect(pushMock).toHaveBeenLastCalledWith("/solo?mode=daily");
+
+    fireEvent.click(screen.getByRole("button", { name: /play streak/i }));
+    expect(pushMock).toHaveBeenLastCalledWith("/solo?mode=streak");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /play puzzle with 3 moves/i }),
+    );
+    expect(pushMock).toHaveBeenLastCalledWith("/solo?mode=puzzle&moves=3");
+    expect(trackEventMock).toHaveBeenCalledWith("solo_mode_selected", {
+      mode: "puzzle",
+      max_moves: 3,
+    });
+  });
+
+  it("shows today's daily result from this device", async () => {
+    const { getTodayPuzzleDate } = await import("./lib/userIdentity");
+    localStorage.setItem(
+      "hoopnerd_daily_result",
+      JSON.stringify({
+        puzzleDate: getTodayPuzzleDate(),
+        solved: true,
+        movesUsed: 3,
+      }),
+    );
+
+    render(<Web />);
+    await waitForStats();
+
+    expect(await screen.findByText("Solved in 3 moves")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /view result/i })).toBeInTheDocument();
+    localStorage.removeItem("hoopnerd_daily_result");
+  });
 });

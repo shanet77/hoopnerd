@@ -1,17 +1,20 @@
 "use client";
 
-import { LoaderCircle, Zap, Bot, Flame } from "lucide-react";
+import { LoaderCircle, Zap, Bot, User } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { FeedbackBanner } from "@repo/ui/feedback-banner";
 import { SocketProvider } from "./lib/socket";
 import { useLobbyActions } from "./lib/useLobbyActions";
 import { useLobbyStats } from "./lib/useLobbyStats";
 import { useSoloLeaderboard } from "./lib/useSoloLeaderboard";
+import { useLocalSoloStatus } from "./lib/useLocalSoloStatus";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { InlineNamePrompt } from "../components/lobby/InlineNamePrompt";
 import { CpuSeasonPicker } from "../components/lobby/CpuSeasonPicker";
 import { SecondaryActions } from "../components/lobby/SecondaryActions";
 import { LeaderboardPanel } from "../components/lobby/LeaderboardPanel";
+import { DailyPuzzleCard } from "../components/lobby/DailyPuzzleCard";
+import { SoloModeTiles } from "../components/lobby/SoloModeTiles";
 
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "unknown";
 
@@ -32,6 +35,7 @@ function SocketProviderWrapper() {
 function LobbyPage() {
 	const { stats, error: statsError } = useLobbyStats();
 	const { entries: soloEntries, error: soloError } = useSoloLeaderboard();
+	const { puzzleDate, dailyResult, personalBest } = useLocalSoloStatus();
 	const {
 		playerName,
 		feedbackMessage,
@@ -48,7 +52,7 @@ function LobbyPage() {
 		handleCreateRoom,
 		handleJoinMatchmaking,
 		handleCpuGame,
-		handleSoloStreak,
+		handleSoloMode,
 		handleJoinRoom,
 	} = useLobbyActions();
 
@@ -72,12 +76,42 @@ function LobbyPage() {
 				)}
 
 				<div className="divide-y divide-gray-200 dark:divide-gray-700">
-					<section className="py-5 space-y-3">
+					<section className="py-5">
 						<InlineNamePrompt
 							value={playerName}
 							onChange={handleNameChange}
 						/>
+					</section>
 
+					<section className="py-5 space-y-3" aria-label="Solo games">
+						<DailyPuzzleCard
+							puzzleDate={puzzleDate}
+							result={dailyResult}
+							disabled={actionsDisabled}
+							onPlay={() => handleSoloMode("daily")}
+						/>
+
+						<div className="flex items-center gap-2 pt-2">
+							<User className="h-4 w-4 text-basketball" aria-hidden="true" />
+							<h2 className="text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
+								Solo
+							</h2>
+						</div>
+						<SoloModeTiles
+							personalBest={personalBest}
+							disabled={actionsDisabled}
+							onStreak={() => handleSoloMode("streak")}
+							onPuzzle={(maxMoves) => handleSoloMode("puzzle", maxMoves)}
+						/>
+					</section>
+
+					<section className="py-5 space-y-3">
+						<div className="flex items-center gap-2">
+							<Zap className="h-4 w-4 text-basketball" aria-hidden="true" />
+							<h2 className="text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
+								Play Online
+							</h2>
+						</div>
 						<Button
 							onClick={handleJoinMatchmaking}
 							disabled={actionsDisabled || isMatchmaking}
@@ -96,19 +130,6 @@ function LobbyPage() {
 									Quick Play
 								</span>
 							)}
-						</Button>
-
-						<Button
-							onClick={handleSoloStreak}
-							disabled={actionsDisabled}
-							variant="outline"
-							size="lg"
-							className="w-full"
-						>
-							<span className="inline-flex items-center justify-center gap-2">
-								<Flame className="h-5 w-5 text-basketball" />
-								Solo Streak
-							</span>
 						</Button>
 					</section>
 
