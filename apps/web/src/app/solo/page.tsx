@@ -7,6 +7,7 @@ import { Button } from "@repo/ui/button";
 import type { SoloMode } from "@repo/types";
 import { SocketProvider, useSocket } from "../lib/socket";
 import { useSoloRun } from "../lib/useSoloRun";
+import { useVisibleChainTail } from "../lib/useVisibleChainTail";
 import { getPlayerName, setPlayerName } from "../lib/playerSession";
 import { trackEvent } from "../lib/analytics";
 import { parseSoloRoute, soloHref } from "../lib/soloRoute";
@@ -70,6 +71,7 @@ function SoloPage() {
     handleEndRun,
     handleNewRun,
   } = useSoloRun(socket, socketConnected, playerName, mode, maxMoves);
+  const visibleChainTail = useVisibleChainTail();
 
   useEffect(() => {
     if (!runState) return;
@@ -232,6 +234,7 @@ function SoloPage() {
             showPlayerList={false}
             showMovePrompt={false}
             onSubmitMove={handleSubmitMove}
+            visibleChainTail={visibleChainTail}
             statusSlot={
               puzzle ? (
                 <SoloPuzzleStatusCard

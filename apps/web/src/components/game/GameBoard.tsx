@@ -44,6 +44,7 @@ export interface GameBoardProps {
   showPlayerList?: boolean;
   /** Hides the "Make Your Move" prompt line; solo surfaces show their own. */
   showMovePrompt?: boolean;
+  visibleChainTail?: number;
 }
 
 const Section = ({
@@ -80,6 +81,7 @@ export function GameBoard({
   statusSlot,
   showPlayerList = true,
   showMovePrompt = true,
+  visibleChainTail,
 }: GameBoardProps) {
   const [connectedPlayer, setConnectedPlayer] = useState<Player | null>(null);
   const apiHost = process.env.NEXT_PUBLIC_API_HOST || "http://localhost:3001";
@@ -161,6 +163,7 @@ export function GameBoard({
           <ChainBoard
             startingPlayer={roomState.startingPlayer!}
             connections={roomState.connections}
+            visibleTail={visibleChainTail}
           />
         ) : (
           <div className="flex items-center justify-center gap-2 py-8 text-gray-500 dark:text-gray-400">

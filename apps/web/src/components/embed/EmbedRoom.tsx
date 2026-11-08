@@ -8,6 +8,7 @@ import { Basketball } from "../icons/Basketball";
 import { GameBoard, describeSeasonWindow } from "../game/GameBoard";
 import { useSocket } from "../../app/lib/socket";
 import { useGameRoom } from "../../app/lib/gameRoom/useGameRoom";
+import { useVisibleChainTail } from "../../app/lib/useVisibleChainTail";
 import { trackEvent } from "../../app/lib/analytics";
 import {
   buildGameOverPayload,
@@ -41,6 +42,7 @@ export function EmbedRoom({
     handleSubmitMove,
     handleLeaveRoom,
   } = useGameRoom(socket, socketConnected, roomId, playerName);
+  const visibleChainTail = useVisibleChainTail();
 
   const handleNewGame = useCallback(() => {
     handleLeaveRoom();
@@ -148,6 +150,7 @@ export function EmbedRoom({
               roomState,
             )}.`}
             onSubmitMove={handleSubmitMove}
+            visibleChainTail={visibleChainTail}
           />
 
           <Button

@@ -11,6 +11,7 @@ import { useGameRoom } from "../../lib/gameRoom/useGameRoom";
 import { Player } from "@repo/types";
 import ClientOnly from "../../../components/ClientOnly";
 import { GameBoard } from "../../../components/game/GameBoard";
+import { useVisibleChainTail } from "../../lib/useVisibleChainTail";
 
 export default function Room() {
   return (
@@ -50,6 +51,7 @@ function GamePage() {
     handleSubmitMove,
     handleLeaveRoom,
   } = useGameRoom(socket, socketConnected, roomId, playerName);
+  const visibleChainTail = useVisibleChainTail();
 
   const onLeave = () => {
     handleLeaveRoom();
@@ -107,6 +109,7 @@ function GamePage() {
             isCpuOpponent={isCpuOpponent}
             chainSubtitle="Build the longest chain of connected players."
             onSubmitMove={handleSubmitMove}
+            visibleChainTail={visibleChainTail}
           />
         ) : (
           <div className="text-center py-10 space-y-3">
