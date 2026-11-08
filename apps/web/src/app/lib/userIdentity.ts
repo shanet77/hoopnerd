@@ -1,3 +1,5 @@
+import type { DailyPuzzleResult } from "@repo/types";
+
 type StoredSoloRun = {
   runId: string;
   runToken: string;
@@ -57,4 +59,58 @@ export const setStoredSoloRun = (run: StoredSoloRun): void => {
 export const clearStoredSoloRun = (): void => {
   if (typeof window === "undefined") return;
   localStorage.removeItem(SOLO_RUN_KEY);
+};
+
+export const DAILY_PUZZLE_TIMEZONE = "America/New_York";
+
+export const getTodayPuzzleDate = (now: Date = new Date()): string =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: DAILY_PUZZLE_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+
+const DAILY_RESULT_KEY = "hoopnerd_daily_result";
+
+export const getStoredDailyResult = (): DailyPuzzleResult | null => {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(DAILY_RESULT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DailyPuzzleResult;
+    if (
+      typeof parsed.puzzleDate !== "string" ||
+      typeof parsed.solved !== "boolean" ||
+      typeof parsed.movesUsed !== "number"
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+
+export const getTodaysDailyResult = (
+  now: Date = new Date(),
+): DailyPuzzleResult | null => {
+  const stored = getStoredDailyResult();
+  return stored && stored.puzzleDate === getTodayPuzzleDate(now)
+    ? stored
+    : null;
+};
+
+export const setStoredDailyResult = (result: DailyPuzzleResult): void => {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(
+      DAILY_RESULT_KEY,
+      JSON.stringify({
+        puzzleDate: result.puzzleDate,
+        solved: result.solved,
+        movesUsed: result.movesUsed,
+      }),
+    );
+  } catch {}
 };

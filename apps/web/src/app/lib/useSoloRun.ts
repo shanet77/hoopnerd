@@ -24,6 +24,7 @@ import {
   getStoredSoloRun,
   getUserId,
   setSoloBest,
+  setStoredDailyResult,
   setStoredSoloRun,
 } from "./userIdentity";
 
@@ -64,6 +65,11 @@ export function useSoloRun(
   const activeRunRef = useRef<ActiveSoloRun | null>(null);
   const runEndedRef = useRef(false);
   const bootstrapKeyRef = useRef("");
+  const dailyPuzzleDateRef = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    dailyPuzzleDateRef.current = runState?.puzzle?.puzzleDate;
+  }, [runState?.puzzle?.puzzleDate]);
 
   useEffect(() => {
     userIdRef.current = getUserId();
@@ -90,6 +96,14 @@ export function useSoloRun(
   const applyEnd = useCallback((info: SoloEndInfo) => {
     runEndedRef.current = true;
     clearStoredSoloRun();
+    const puzzleDate = dailyPuzzleDateRef.current;
+    if (puzzleDate) {
+      setStoredDailyResult({
+        puzzleDate,
+        solved: info.solved === true,
+        movesUsed: info.streak,
+      });
+    }
     setEndInfo(info);
     setPersonalBest((previous) => {
       const next = Math.max(previous, info.personalBest);
@@ -195,6 +209,7 @@ export function useSoloRun(
       if (cancelled) return;
       if (response.success && response.alreadyPlayed && response.dailyResult) {
         setDailyResult(response.dailyResult);
+        setStoredDailyResult(response.dailyResult);
         setRunState(null);
         setEndInfo(null);
         setGameMessage(response.message);
