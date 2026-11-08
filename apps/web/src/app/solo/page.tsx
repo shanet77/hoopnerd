@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Flame, Medal } from "lucide-react";
+import { ArrowLeft, CalendarDays, Flame, Medal, Puzzle } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import type { SoloMode } from "@repo/types";
 import { SocketProvider, useSocket } from "../lib/socket";
 import { useSoloRun } from "../lib/useSoloRun";
 import { getPlayerName, setPlayerName } from "../lib/playerSession";
 import { trackEvent } from "../lib/analytics";
+import { parseSoloRoute, soloHref } from "../lib/soloRoute";
 import ClientOnly from "../../components/ClientOnly";
 import { InlineNamePrompt } from "../../components/lobby/InlineNamePrompt";
 import { GameBoard } from "../../components/game/GameBoard";
@@ -18,6 +19,12 @@ import { SoloPuzzleStatusCard } from "../../components/solo/SoloPuzzleStatusCard
 import { SoloModePicker } from "../../components/solo/SoloModePicker";
 import { SoloDailyDoneCard } from "../../components/solo/SoloDailyDoneCard";
 import { SoloEndScreen } from "../../components/solo/SoloEndScreen";
+
+const MODE_INTRO: Record<SoloMode, { title: string; Icon: typeof Flame }> = {
+  daily: { title: "Daily Puzzle", Icon: CalendarDays },
+  streak: { title: "Streak", Icon: Flame },
+  puzzle: { title: "Puzzle", Icon: Puzzle },
+};
 
 export default function Solo() {
   return (
@@ -41,8 +48,16 @@ function SoloPage() {
   const [playerName, setPlayerNameState] = useState<string>(() =>
     getPlayerName(),
   );
-  const [mode, setMode] = useState<SoloMode>("daily");
-  const [maxMoves, setMaxMoves] = useState(5);
+  const [initialRoute] = useState(() => parseSoloRoute(window.location.search));
+  const [mode, setMode] = useState<SoloMode>(initialRoute.mode);
+  const [maxMoves, setMaxMoves] = useState(initialRoute.maxMoves);
+
+  useEffect(() => {
+    const href = soloHref(mode, maxMoves);
+    if (`${window.location.pathname}${window.location.search}` !== href) {
+      window.history.replaceState(null, "", href);
+    }
+  }, [mode, maxMoves]);
 
   const {
     runState,
@@ -57,11 +72,17 @@ function SoloPage() {
   } = useSoloRun(socket, socketConnected, playerName, mode, maxMoves);
 
   useEffect(() => {
-    if (runState?.puzzle && !runState.puzzle.puzzleDate) {
+    if (!runState) return;
+    const puzzle = runState.puzzle;
+    if (puzzle?.puzzleDate) {
+      setMode("daily");
+    } else if (puzzle) {
       setMode("puzzle");
-      setMaxMoves(runState.puzzle.maxMoves);
+      setMaxMoves(puzzle.maxMoves);
+    } else {
+      setMode("streak");
     }
-  }, [runState?.puzzle]);
+  }, [runState?.roomId, runState?.puzzle]);
 
   const canSwitchMode =
     !runState || runState.gameCompleted || runState.moves.length === 0;
@@ -83,6 +104,7 @@ function SoloPage() {
   };
 
   if (!playerName) {
+    const intro = MODE_INTRO[mode];
     return (
       <main
         id="main-content"
@@ -90,18 +112,13 @@ function SoloPage() {
       >
         <div className="max-w-md w-full space-y-6">
           <div className="text-center space-y-2">
-            <Flame
+            <intro.Icon
               className="h-10 w-10 text-basketball mx-auto"
               aria-hidden="true"
             />
             <h2 className="font-title text-2xl font-bold text-gray-800 dark:text-gray-100">
-              Solo Puzzle
+              {intro.title}
             </h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              Connect the starting player to the target before you run out of
-              moves. Or switch to Streak mode and chain players who shared a
-              team-season for as long as you can.
-            </p>
           </div>
           <InlineNamePrompt
             value={playerName}
