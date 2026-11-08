@@ -69,6 +69,12 @@ export async function runMigrations(): Promise<void> {
     ON rosters (team_id, season_year, player_id);
   `);
 
+  // Season-range filters (CPU season presets, starting-player selection).
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS rosters_season_player_idx
+    ON rosters (season_year, player_id);
+  `);
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS stats_events (
       id SERIAL PRIMARY KEY,
