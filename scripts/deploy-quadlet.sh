@@ -137,12 +137,14 @@ fi
 
 echo "Waiting for postgres to be healthy..."
 for i in $(seq 1 30); do
-  if podman healthcheck run hoopnerd-postgres >/dev/null 2>&1; then
+  if pg_out="$(podman exec hoopnerd-postgres pg_isready -U hoopnerd -d hoopnerd 2>&1)"; then
     echo "Postgres healthy"
     break
   fi
   if [ "${i}" = 30 ]; then
     echo "ERROR: postgres not healthy after 60s; app left untouched" >&2
+    echo "  last pg_isready output: ${pg_out}" >&2
+    systemctl --user status hoopnerd-postgres.service --no-pager --lines=20 >&2 || true
     exit 1
   fi
   sleep 2

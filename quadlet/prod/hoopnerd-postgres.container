@@ -18,7 +18,7 @@ PodmanArgs=--security-opt=no-new-privileges:true
 PodmanArgs=--init
 
 # Health check values must match POSTGRES_USER / POSTGRES_DB in .env.prod
-HealthCmd=/bin/sh -c "pg_isready -U hoopnerd -d hoopnerd"
+HealthCmd=pg_isready -U hoopnerd -d hoopnerd
 HealthInterval=10s
 HealthTimeout=5s
 HealthRetries=5
