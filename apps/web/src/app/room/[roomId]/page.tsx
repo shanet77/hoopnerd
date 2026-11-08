@@ -107,7 +107,6 @@ function GamePage() {
             cpuThinking={cpuThinking}
             gameMessage={gameMessage}
             isCpuOpponent={isCpuOpponent}
-            chainSubtitle="Build the longest chain of connected players."
             onSubmitMove={handleSubmitMove}
             visibleChainTail={visibleChainTail}
           />

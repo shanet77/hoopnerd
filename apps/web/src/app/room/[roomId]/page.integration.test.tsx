@@ -126,20 +126,11 @@ describe("Room page game board", () => {
   it("renders the turn banner, chain, roster and move form", () => {
     render(<Room />);
 
-    expect(screen.getByText("Current Turn")).toBeInTheDocument();
     expect(screen.getByText("Player Chain")).toBeInTheDocument();
     expect(screen.getByText("Players in Room")).toBeInTheDocument();
-    expect(screen.getByText("Make Your Move")).toBeInTheDocument();
     expect(screen.getByText("Tim")).toBeInTheDocument();
     expect(screen.getByText("BronBot")).toBeInTheDocument();
     expect(screen.getByText("Your turn")).toBeInTheDocument();
-  });
-
-  it("states the season window in the move prompt", () => {
-    render(<Room />);
-    expect(
-      screen.getByText(/who shared a team during the 2019–2024 seasons/),
-    ).toBeInTheDocument();
   });
 
   it("disables submission until a player is selected", () => {
@@ -173,7 +164,6 @@ describe("Room page game board", () => {
     );
     render(<Room />);
     expect(screen.getByText("Waiting for BronBot's move...")).toBeInTheDocument();
-    expect(screen.queryByText("Make Your Move")).not.toBeInTheDocument();
   });
 
   it("shows the CPU thinking state", () => {

@@ -43,8 +43,6 @@ export interface GameBoardProps {
   statusSlot?: React.ReactNode;
   /** Hides the room roster; solo runs have no room players to list. */
   showPlayerList?: boolean;
-  /** Hides the "Make Your Move" prompt line; solo surfaces show their own. */
-  showMovePrompt?: boolean;
   visibleChainTail?: number;
 }
 
@@ -81,7 +79,6 @@ export function GameBoard({
   onSubmitMove,
   statusSlot,
   showPlayerList = true,
-  showMovePrompt = true,
   visibleChainTail,
 }: GameBoardProps) {
   const [connectedPlayer, setConnectedPlayer] = useState<Player | null>(null);
@@ -162,19 +159,6 @@ export function GameBoard({
 
           {isMyTurn && roomState.gameStarted ? (
             <Section className={`order-3 ${divider}`}>
-              <h2 className="text-xs font-bold uppercase tracking-widest text-success-dark dark:text-success-light mb-3">
-                Make Your Move
-              </h2>
-              {showMovePrompt ? (
-                <p className="text-gray-500 dark:text-gray-400 text-sm mb-4">
-                  Connect a player to{" "}
-                  <strong className="text-gray-800 dark:text-gray-100">
-                    {roomState.lastConnectedPlayer?.name ||
-                      roomState.startingPlayer?.name}
-                  </strong>{" "}
-                  who shared a team{describeSeasonWindow(roomState)}.
-                </p>
-              ) : null}
               <form onSubmit={onSubmit} className="space-y-3">
                 <PlayerSearch
                   apiHost={apiHost}

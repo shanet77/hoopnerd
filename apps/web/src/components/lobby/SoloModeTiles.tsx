@@ -33,9 +33,6 @@ export function SoloModeTiles({
           <Flame className="h-4 w-4 text-basketball" aria-hidden="true" />
           Streak
         </span>
-        <span className="mt-1 block text-xs text-gray-600 dark:text-gray-400">
-          Chain as long as you can
-        </span>
         <span className="mt-2 block text-sm font-semibold text-gray-700 dark:text-gray-300">
           PB {personalBest}
         </span>
@@ -49,9 +46,6 @@ export function SoloModeTiles({
         <span id="puzzle-tile-label" className={tileLabelClass}>
           <Puzzle className="h-4 w-4 text-basketball" aria-hidden="true" />
           Puzzle
-        </span>
-        <span className="mt-1 block text-xs text-gray-600 dark:text-gray-400">
-          Pick a move limit
         </span>
         <div className="mt-2 flex gap-1.5">
           {PUZZLE_MOVE_OPTIONS.map((moves) => (

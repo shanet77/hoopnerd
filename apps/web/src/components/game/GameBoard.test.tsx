@@ -213,24 +213,6 @@ describe("GameBoard feedback and copy", () => {
     );
   });
 
-  it("constrains the move prompt to the room season range", () => {
-    renderBoard({
-      roomState: buildRoom({ seasonYearMin: 1991, seasonYearMax: 1998 }),
-    });
-
-    expect(
-      screen.getByText(/who shared a team during the 1991–1998 seasons/i),
-    ).toBeInTheDocument();
-  });
-
-  it("uses same-season wording when the room has no range", () => {
-    renderBoard();
-
-    expect(
-      screen.getByText(/who shared a team in the same season/i),
-    ).toBeInTheDocument();
-  });
-
   it("renders the chain heading with the supplied subtitle", () => {
     renderBoard({
       chainSubtitle:
@@ -275,12 +257,5 @@ describe("GameBoard feedback and copy", () => {
 
     expect(screen.queryByText("Players in Room")).toBeNull();
     expect(screen.queryByText("No players yet...")).toBeNull();
-  });
-
-  it("hides the move prompt for solo runs", () => {
-    renderBoard({ showMovePrompt: false });
-
-    expect(screen.getByText("Make Your Move")).toBeInTheDocument();
-    expect(screen.queryByText(/connect a player to/i)).toBeNull();
   });
 });

@@ -209,21 +209,11 @@ describe("Embed CPU game board", () => {
   it("renders the turn banner, chain, roster and move form", async () => {
     await mountEmbedBoard();
 
-    expect(screen.getByText("Current Turn")).toBeInTheDocument();
     expect(screen.getByText("Player Chain")).toBeInTheDocument();
     expect(screen.getByText("Players in Room")).toBeInTheDocument();
-    expect(screen.getByText("Make Your Move")).toBeInTheDocument();
     expect(screen.getByText("Tim")).toBeInTheDocument();
     expect(screen.getByText("BronBot")).toBeInTheDocument();
     expect(screen.getByText("Your turn")).toBeInTheDocument();
-  });
-
-  it("constrains the move prompt to the room season range", async () => {
-    await mountEmbedBoard();
-
-    const movePrompt = screen.getByText(/connect a player to/i);
-
-    expect(movePrompt).toHaveTextContent("during the 2019–2024 seasons");
   });
 
   it("disables submission until a player is selected", async () => {
@@ -272,7 +262,6 @@ describe("Embed CPU game board", () => {
         screen.getByText("Waiting for BronBot's move..."),
       ).toBeInTheDocument(),
     );
-    expect(screen.queryByText("Make Your Move")).not.toBeInTheDocument();
   });
 
   it("shows the CPU thinking state", async () => {

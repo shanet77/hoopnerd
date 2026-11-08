@@ -23,9 +23,6 @@ export function GameStatusBanner({
     <div>
       <div className="flex items-center roomy:items-end justify-between gap-3 mb-2">
         <div className="min-w-0">
-          <p className="hidden roomy:block text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
-            Current Turn
-          </p>
           <p
             className="font-title text-lg roomy:text-2xl font-bold text-gray-800 dark:text-gray-100 leading-tight truncate"
             aria-live="polite"

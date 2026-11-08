@@ -232,7 +232,6 @@ function SoloPage() {
             gameMessage={gameMessage}
             isCpuOpponent={false}
             showPlayerList={false}
-            showMovePrompt={false}
             onSubmitMove={handleSubmitMove}
             visibleChainTail={visibleChainTail}
             statusSlot={

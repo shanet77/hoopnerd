@@ -1,7 +1,7 @@
 import "./globals.css";
 import type { Metadata } from "next";
 import Script from "next/script";
-import { Oswald } from "next/font/google";
+import { Barlow, Oswald } from "next/font/google";
 import GoatCounterPageviewTracker from "./lib/GoatCounterPageviewTracker";
 import UmamiPageviewTracker from "./lib/UmamiPageviewTracker";
 import { isUmamiEnabled, umamiWebsiteId } from "./lib/analytics";
@@ -12,6 +12,13 @@ const oswald = Oswald({
 	subsets: ["latin"],
 	weight: ["400", "500", "600", "700"],
 	variable: "--font-oswald",
+	display: "swap",
+});
+
+const barlow = Barlow({
+	subsets: ["latin"],
+	weight: ["400", "500", "600", "700"],
+	variable: "--font-barlow",
 	display: "swap",
 });
 
@@ -40,7 +47,7 @@ export default function RootLayout({
 					<link rel="preconnect" href={apiHost} crossOrigin="anonymous" />
 				) : null}
 			</head>
-			<body className={oswald.variable}>
+			<body className={`${oswald.variable} ${barlow.variable}`}>
 				<ThemeProvider>
 					<a href="#main-content" className="skip-link">
 						Skip to main content
