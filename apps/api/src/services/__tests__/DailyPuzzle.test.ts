@@ -88,11 +88,36 @@ describe("DailyPuzzleService", () => {
       targetPlayer: target,
       par: 2,
       maxMoves: 5,
+      seasonYearMin: 2010,
+      seasonYearMax: 2026,
     });
     expect(solo.puzzles.get("2026-01-01")).toMatchObject({
       startPlayerId: 1,
       targetPlayerId: 2,
       maxMoves: 5,
+    });
+  });
+
+  it("generates within the 2010s-onwards season range", async () => {
+    const solo = new FakeSolo();
+    const generateCalls: unknown[] = [];
+    const capturing = {
+      generate: async (options: unknown) => {
+        generateCalls.push(options);
+        return { startPlayer: start, targetPlayer: target, par: 2 };
+      },
+    };
+    const service = new DailyPuzzleService(
+      new FakePlayers().asRepo(),
+      solo.asRepo(),
+      capturing as never,
+    );
+
+    await service.getOrCreate("2026-01-01");
+
+    expect(generateCalls[0]).toMatchObject({
+      seasonYearMin: 2010,
+      seasonYearMax: 2026,
     });
   });
 

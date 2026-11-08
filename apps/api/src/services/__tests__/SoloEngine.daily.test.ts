@@ -91,6 +91,8 @@ describe("SoloEngine daily mode", () => {
       maxMoves: 5,
     });
     expect(creation.run.puzzle?.puzzleDate).toBeDefined();
+    expect(creation.run.seasonYearMin).toBe(2010);
+    expect(creation.run.seasonYearMax).toBe(2026);
   });
 
   it("gives every player the same puzzle for the day", async () => {

@@ -102,8 +102,8 @@ export class SoloRunLifecycle {
       userId,
       displayName,
       puzzle.startPlayer,
-      undefined,
-      undefined,
+      puzzle.seasonYearMin,
+      puzzle.seasonYearMax,
       {
         targetPlayer: puzzle.targetPlayer,
         maxMoves: puzzle.maxMoves,

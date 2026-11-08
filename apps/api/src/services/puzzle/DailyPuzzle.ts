@@ -8,6 +8,8 @@ import { normalizeMaxMoves, type PuzzleGenerator } from "./PuzzleGenerator";
 
 export const DEFAULT_DAILY_TIMEZONE = "America/New_York";
 export const DEFAULT_DAILY_MAX_MOVES = 5;
+export const DEFAULT_DAILY_SEASON_MIN = 2010;
+export const DEFAULT_DAILY_SEASON_MAX = 2026;
 
 export const getDailyPuzzleDate = (now: Date, timeZone: string): string => {
   return new Intl.DateTimeFormat("en-CA", {
@@ -24,16 +26,22 @@ export interface DailyPuzzle {
   targetPlayer: Player;
   par: number;
   maxMoves: number;
+  seasonYearMin: number;
+  seasonYearMax: number;
 }
 
 export interface DailyPuzzleServiceOptions {
   timeZone?: string;
   maxMoves?: number;
+  seasonYearMin?: number;
+  seasonYearMax?: number;
 }
 
 export class DailyPuzzleService {
   private readonly timeZone: string;
   private readonly maxMoves: number;
+  private readonly seasonYearMin: number;
+  private readonly seasonYearMax: number;
 
   constructor(
     private readonly players: PlayersRepository,
@@ -45,6 +53,8 @@ export class DailyPuzzleService {
     this.maxMoves = normalizeMaxMoves(
       options.maxMoves ?? DEFAULT_DAILY_MAX_MOVES,
     );
+    this.seasonYearMin = options.seasonYearMin ?? DEFAULT_DAILY_SEASON_MIN;
+    this.seasonYearMax = options.seasonYearMax ?? DEFAULT_DAILY_SEASON_MAX;
   }
 
   getToday(now: Date = new Date()): string {
@@ -60,6 +70,8 @@ export class DailyPuzzleService {
 
     const generated = await this.generator.generate({
       maxMoves: this.maxMoves,
+      seasonYearMin: this.seasonYearMin,
+      seasonYearMax: this.seasonYearMax,
     });
     if (!generated) return null;
 
@@ -88,6 +100,8 @@ export class DailyPuzzleService {
       targetPlayer,
       par: record.par,
       maxMoves: record.maxMoves,
+      seasonYearMin: this.seasonYearMin,
+      seasonYearMax: this.seasonYearMax,
     };
   }
 }
