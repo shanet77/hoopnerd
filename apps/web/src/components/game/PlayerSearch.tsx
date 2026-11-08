@@ -119,7 +119,9 @@ export function PlayerSearch({
                 }`}
                 onClick={() => handleSelect(player)}
                 onMouseEnter={() => setHighlightedIndex(index)}
-                aria-label={`Select ${player.name}${player.position ? `, ${player.position}` : ""}`}
+                aria-label={`Select ${[player.name, player.position, formatCareerSpan(player.seasons)]
+                  .filter(Boolean)
+                  .join(", ")}`}
               >
                 <div className="w-10 h-10 bg-brand-100 dark:bg-brand-900/40 rounded-full flex items-center justify-center font-bold text-brand-700 dark:text-brand-300">
                   {player.name.charAt(0).toUpperCase()}
@@ -129,7 +131,9 @@ export function PlayerSearch({
                     {player.name}
                   </span>
                   <span className="text-sm text-gray-500 dark:text-gray-400">
-                    {player.position}
+                    {[player.position, formatCareerSpan(player.seasons)]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
                 </div>
               </button>
@@ -145,4 +149,12 @@ export function PlayerSearch({
       </div>
     </div>
   );
+}
+
+/** "1977–1986" from roster seasons; distinguishes players who share a name. */
+export function formatCareerSpan(seasons?: number[]): string {
+  if (!seasons || seasons.length === 0) return "";
+  const first = Math.min(...seasons);
+  const last = Math.max(...seasons);
+  return first === last ? String(first) : `${first}–${last}`;
 }
