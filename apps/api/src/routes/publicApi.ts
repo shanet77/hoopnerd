@@ -132,6 +132,10 @@ export function createPublicApiRouter(
     }
   });
 
+  router.use((_req: Request, res: Response) => {
+    sendError(res, 404, "INVALID_REQUEST", "Unknown endpoint.");
+  });
+
   return router;
 }
 

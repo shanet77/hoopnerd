@@ -61,6 +61,10 @@ Error - HTTP 4xx/5xx:
 A valid team with no roster for the requested season is **not** an error: it
 returns `200` with an empty `players` array.
 
+A request to an unknown `/api/v1` path (or an unsupported method on a known
+one) returns the same envelope with status `404`, code `INVALID_REQUEST`, and
+the message `Unknown endpoint.`
+
 ## Caching
 
 Successful (`200`) `/api/v1` responses carry:

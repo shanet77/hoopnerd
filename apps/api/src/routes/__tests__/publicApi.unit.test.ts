@@ -276,6 +276,27 @@ describe("GET /api/v1/seasons", () => {
   });
 });
 
+describe("unknown public API paths", () => {
+  it("returns the JSON error envelope for an unknown path", async () => {
+    const { app } = createTestApp();
+
+    const res = await supertest(app).get("/api/v1/nope").expect(404);
+
+    expect(res.body).toEqual({
+      error: { code: "INVALID_REQUEST", message: "Unknown endpoint." },
+    });
+    expect(res.headers["cache-control"]).toBeUndefined();
+  });
+
+  it("returns the envelope for unmatched methods on known paths", async () => {
+    const { app } = createTestApp();
+
+    const res = await supertest(app).post("/api/v1/teams").expect(404);
+
+    expect(res.body.error.code).toBe("INVALID_REQUEST");
+  });
+});
+
 describe("public API caching", () => {
   it("sets a public cache header on successful responses", async () => {
     const { app } = createTestApp({
