@@ -4,6 +4,13 @@ import * as csv from 'csv-parser';
 import pool from './index';
 import { ingestTransactions, ingestOffseasonTransactions } from './ingestTransactions';
 import { splitTeamName } from './teamName';
+import { runMigrations } from './migrate';
+import {
+  planPlayerSeed,
+  upsertSeededPlayer,
+  writeSeededRosters,
+  type SeasonRow,
+} from './playerIdentity';
 
 const waitForDatabase = async (retries = 10, delayMs = 3000) => {
   for (let attempt = 1; attempt <= retries; attempt += 1) {
@@ -18,116 +25,16 @@ const waitForDatabase = async (retries = 10, delayMs = 3000) => {
   }
 };
 
+/**
+ * Seeded means players already carry Basketball-Reference ids. A database
+ * seeded before ids existed (players merged by name) is re-reconciled.
+ */
 const hasSeededData = async (): Promise<boolean> => {
-  const tableResult = await pool.query(`SELECT to_regclass('public.players') AS table_name`);
-  if (!tableResult.rows[0]?.table_name) return false;
-
-  const countResult = await pool.query(`SELECT COUNT(*)::int AS count FROM players`);
-  return (countResult.rows[0]?.count ?? 0) > 0;
+  const result = await pool.query(
+    `SELECT EXISTS (SELECT 1 FROM players WHERE bref_id IS NOT NULL) AS seeded`
+  );
+  return result.rows[0]?.seeded === true;
 };
-
-// Function to ensure schema exists
-async function ensureSchema() {
-  try {
-    // Create tables as defined in README with proper constraints
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS teams (
-        id SERIAL PRIMARY KEY,
-        team_name VARCHAR(100) NOT NULL,
-        city VARCHAR(100) NOT NULL,
-        abbreviation CHAR(3) UNIQUE
-      );
-    `);
-
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS players (
-        id SERIAL PRIMARY KEY,
-        player_name VARCHAR(150) NOT NULL,
-        position VARCHAR(50),
-        UNIQUE (player_name)
-      );
-    `);
-
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS rosters (
-        player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
-        team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-        season_year INTEGER NOT NULL,
-
-        PRIMARY KEY (player_id, team_id, season_year)
-      );
-    `);
-
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS stats_events (
-        id SERIAL PRIMARY KEY,
-        event_type VARCHAR(30) NOT NULL,
-        player_name VARCHAR(150),
-        team_name VARCHAR(120),
-        season_year INTEGER,
-        streak_count INTEGER,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-    `);
-
-    await pool.query(`
-      CREATE INDEX IF NOT EXISTS stats_events_type_created_at_idx
-      ON stats_events (event_type, created_at DESC);
-    `);
-
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS solo_runs (
-        id SERIAL PRIMARY KEY,
-        user_id UUID NOT NULL,
-        display_name VARCHAR(150) NOT NULL,
-        streak_count INTEGER NOT NULL,
-        end_reason VARCHAR(20) NOT NULL,
-        started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        ended_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-    `);
-
-    await pool.query(`
-      CREATE INDEX IF NOT EXISTS solo_runs_streak_idx
-      ON solo_runs (streak_count DESC);
-    `);
-
-    await pool.query(`
-      CREATE INDEX IF NOT EXISTS solo_runs_user_idx
-      ON solo_runs (user_id, streak_count DESC);
-    `);
-
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS solo_bests (
-        user_id UUID PRIMARY KEY,
-        display_name VARCHAR(150) NOT NULL,
-        best_streak INTEGER NOT NULL,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-    `);
-
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS active_games (
-        id TEXT NOT NULL,
-        kind VARCHAR(10) NOT NULL,
-        state JSONB NOT NULL,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        PRIMARY KEY (id, kind)
-      );
-    `);
-
-    await pool.query(`
-      CREATE INDEX IF NOT EXISTS active_games_kind_updated_at_idx
-      ON active_games (kind, updated_at);
-    `);
-
-    console.log('Database schema ensured successfully!');
-  } catch (error) {
-    console.error('Error during migration:', error);
-    throw error;
-  }
-}
 
 const datasetsDir = path.resolve(__dirname, '../../../datasets');
 const { getTeamName } = require(path.join(datasetsDir, 'team_abbreviation_map.js'));
@@ -136,7 +43,7 @@ const { getTeamName } = require(path.join(datasetsDir, 'team_abbreviation_map.js
 async function seedDatabase() {
   try {
     await waitForDatabase();
-    await ensureSchema();
+    await runMigrations();
 
     const alreadySeeded = await hasSeededData();
     if (alreadySeeded) {
@@ -159,6 +66,9 @@ async function seedDatabase() {
           .on('error', reject);
       });
 
+      const seasonRows: SeasonRow[] = [];
+      const teamsByAbbreviation = new Map<string, { teamName: string; city: string }>();
+
       for (const row of results) {
         if (row.lg !== 'NBA') continue;
 
@@ -169,10 +79,9 @@ async function seedDatabase() {
         const { city, teamName } = splitTeamName(fullTeamName);
         const resolvedTeamName = teamName || fullTeamName;
         const resolvedCity = city || fullTeamName;
-        const seasonYear = Number.parseInt(row.season, 10);
 
-        if (!resolvedTeamName || !resolvedCity) {
-          console.warn('Skipping row due to missing team info:', {
+        if (!resolvedTeamName || !resolvedCity || !row.player_id) {
+          console.warn('Skipping row due to missing team or player info:', {
             season: row.season,
             lg: row.lg,
             team: row.team,
@@ -184,24 +93,42 @@ async function seedDatabase() {
           continue;
         }
 
-        const teamResult = await pool.query(
-          'INSERT INTO teams (team_name, city, abbreviation) VALUES ($1, $2, $3) ON CONFLICT (abbreviation) DO UPDATE SET team_name = EXCLUDED.team_name, city = EXCLUDED.city RETURNING id',
-          [resolvedTeamName, resolvedCity, teamAbbreviation]
-        );
+        teamsByAbbreviation.set(teamAbbreviation, { teamName: resolvedTeamName, city: resolvedCity });
+        seasonRows.push({
+          brefId: row.player_id,
+          name: row.player,
+          position: row.pos || null,
+          teamAbbreviation,
+          seasonYear: Number.parseInt(row.season, 10),
+        });
+      }
 
-        const teamId = teamResult.rows[0].id;
+      const plans = planPlayerSeed(seasonRows);
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
 
-        const playerResult = await pool.query(
-          'INSERT INTO players (player_name, position) VALUES ($1, $2) ON CONFLICT (player_name) DO UPDATE SET position = EXCLUDED.position RETURNING id',
-          [row.player, row.pos]
-        );
+        const teamIds = new Map<string, number>();
+        for (const [abbreviation, team] of teamsByAbbreviation) {
+          const teamResult = await client.query(
+            'INSERT INTO teams (team_name, city, abbreviation) VALUES ($1, $2, $3) ON CONFLICT (abbreviation) DO UPDATE SET team_name = EXCLUDED.team_name, city = EXCLUDED.city RETURNING id',
+            [team.teamName, team.city, abbreviation]
+          );
+          teamIds.set(abbreviation, teamResult.rows[0].id);
+        }
 
-        const playerId = playerResult.rows[0].id;
+        for (const plan of plans) {
+          const playerId = await upsertSeededPlayer(client, plan);
+          await writeSeededRosters(client, playerId, plan, teamIds);
+        }
 
-        await pool.query(
-          'INSERT INTO rosters (player_id, team_id, season_year) VALUES ($1, $2, $3) ON CONFLICT (player_id, team_id, season_year) DO UPDATE SET season_year = EXCLUDED.season_year',
-          [playerId, teamId, seasonYear]
-        );
+        await client.query('COMMIT');
+        console.log(`Seeded ${plans.length} players across ${teamIds.size} teams.`);
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
       }
 
       console.log('CSV seeding completed successfully!');

@@ -19,10 +19,28 @@ export async function runMigrations(): Promise<void> {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS players (
       id SERIAL PRIMARY KEY,
+      bref_id VARCHAR(16),
       player_name VARCHAR(150) NOT NULL,
-      position VARCHAR(50),
-      UNIQUE (player_name)
+      position VARCHAR(50)
     );
+  `);
+
+  // Players are identified by Basketball-Reference id, not by name: distinct
+  // players share names. Rows from name-only sources keep a NULL bref_id.
+  await pool.query(`
+    ALTER TABLE players ADD COLUMN IF NOT EXISTS bref_id VARCHAR(16);
+  `);
+
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS players_bref_id_key ON players (bref_id);
+  `);
+
+  await pool.query(`
+    ALTER TABLE players DROP CONSTRAINT IF EXISTS players_player_name_key;
+  `);
+
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS players_player_name_idx ON players (player_name);
   `);
 
   await pool.query(`

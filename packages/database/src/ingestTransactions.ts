@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import pool from './index';
 import { splitTeamName } from './teamName';
+import { resolvePlayerByName } from './playerIdentity';
 
 const datasetsDir = path.resolve(__dirname, '../../../datasets');
 const { getTeamAbbreviation, getTeamName } = require(path.join(datasetsDir, 'team_abbreviation_map.js'));
@@ -102,21 +103,6 @@ async function upsertTeamId(abbreviation: string): Promise<number> {
   return result.rows[0].id;
 }
 
-async function upsertPlayerId(
-  name: string,
-  position?: string
-): Promise<{ id: number; isNew: boolean }> {
-  const result = await pool.query(
-    `INSERT INTO players (player_name, position)
-     VALUES ($1, $2)
-     ON CONFLICT (player_name) DO UPDATE
-       SET position = COALESCE(EXCLUDED.position, players.position)
-     RETURNING id, (xmax = 0) AS is_new`,
-    [name, position ?? null]
-  );
-  return { id: result.rows[0].id, isNew: result.rows[0].is_new };
-}
-
 async function ingestTransactions(seasonYear: number = 2026): Promise<void> {
   const filePath = path.join(datasetsDir, 'transactions_2025-26.txt');
   if (!fs.existsSync(filePath)) {
@@ -186,16 +172,9 @@ async function ingestTransactions(seasonYear: number = 2026): Promise<void> {
     );
     const teamId: number = teamResult.rows[0].id;
 
-    const playerResult = await pool.query(
-      `INSERT INTO players (player_name, position)
-       VALUES ($1, $2)
-       ON CONFLICT (player_name) DO UPDATE
-         SET position = EXCLUDED.position
-       RETURNING id, (xmax = 0) AS is_new`,
-      [parsed.player, parsed.position]
-    );
-    const playerId: number = playerResult.rows[0].id;
-    if (playerResult.rows[0].is_new) {
+    const player = await resolvePlayerByName(pool, parsed.player, parsed.position);
+    const playerId = player.id;
+    if (player.isNew) {
       playersAdded += 1;
     }
 
@@ -246,7 +225,7 @@ async function ingestOffseasonTransactions(seasonYear?: number): Promise<void> {
     seenPlayers.add(key);
 
     const teamId = await upsertTeamId(move.team);
-    const player = await upsertPlayerId(move.player, move.position);
+    const player = await resolvePlayerByName(pool, move.player, move.position);
     if (player.isNew) playersAdded += 1;
 
     const rosterResult = await pool.query(
