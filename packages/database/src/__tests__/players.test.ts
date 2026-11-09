@@ -69,11 +69,11 @@ describe("InMemoryPlayersRepository public queries", () => {
     const detail = await build().getPublicPlayerDetail(1);
     expect(detail).not.toBeNull();
     expect(
-      detail!.rosters.map((r) => [r.seasonYear, r.team.name]),
+      detail!.rosters.map((r) => [r.seasonYear, r.seasonLabel, r.team.name]),
     ).toEqual([
-      [2020, "Celtics"],
-      [2020, "Lakers"],
-      [2010, "Celtics"],
+      [2020, "2019-20", "Celtics"],
+      [2020, "2019-20", "Lakers"],
+      [2010, "2009-10", "Celtics"],
     ]);
   });
 

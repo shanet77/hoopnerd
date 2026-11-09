@@ -105,7 +105,7 @@ describe("GET /api/v1/players/:id", () => {
   it("returns player details with roster history", async () => {
     const detail = {
       ...samplePlayer,
-      rosters: [{ seasonYear: 2025, team: lakers }],
+      rosters: [{ seasonYear: 2025, seasonLabel: "2024-25", team: lakers }],
     };
     const { app, players } = createTestApp({
       getPublicPlayerDetail: vi.fn().mockResolvedValue(detail),
@@ -186,7 +186,12 @@ describe("GET /api/v1/teams/:abbreviation/roster", () => {
       .expect(200);
 
     expect(res.body).toEqual({
-      data: { seasonYear: 2025, team: lakers, players: [samplePlayer] },
+      data: {
+        seasonYear: 2025,
+        seasonLabel: "2024-25",
+        team: lakers,
+        players: [samplePlayer],
+      },
     });
     expect(players.getTeamByAbbreviation).toHaveBeenCalledWith("LAL");
     expect(players.getTeamRoster).toHaveBeenCalledWith(14, 2025);
@@ -257,13 +262,18 @@ describe("GET /api/v1/teams/:abbreviation/roster", () => {
 });
 
 describe("GET /api/v1/seasons", () => {
-  it("returns season years", async () => {
+  it("returns season years with labels", async () => {
     const { app } = createTestApp({
       getSeasons: vi.fn().mockResolvedValue([2025, 2024]),
     });
 
     const res = await supertest(app).get("/api/v1/seasons").expect(200);
-    expect(res.body).toEqual({ data: [2025, 2024] });
+    expect(res.body).toEqual({
+      data: [
+        { seasonYear: 2025, seasonLabel: "2024-25" },
+        { seasonYear: 2024, seasonLabel: "2023-24" },
+      ],
+    });
   });
 
   it("returns 500 with the error envelope when the query fails", async () => {

@@ -1,6 +1,12 @@
 import { Router, Request, Response } from "express";
 import type { PlayersRepository } from "@repo/database";
-import type { ApiError, PublicApiErrorCode } from "@repo/types";
+import { formatSeasonLabel } from "@repo/types";
+import type {
+  ApiError,
+  PublicApiErrorCode,
+  PublicSeason,
+  PublicTeamRoster,
+} from "@repo/types";
 
 type PublicApiRouterDependencies = {
   players: PlayersRepository;
@@ -116,7 +122,13 @@ export function createPublicApiRouter(
         }
 
         const rosterPlayers = await players.getTeamRoster(team.id, seasonYear);
-        sendData(res, { seasonYear, team, players: rosterPlayers });
+        const roster: PublicTeamRoster = {
+          seasonYear,
+          seasonLabel: formatSeasonLabel(seasonYear),
+          team,
+          players: rosterPlayers,
+        };
+        sendData(res, roster);
       } catch (error) {
         handleDatabaseError(res, error, "Public team roster query error");
       }
@@ -125,7 +137,11 @@ export function createPublicApiRouter(
 
   router.get("/seasons", async (_req: Request, res: Response) => {
     try {
-      const data = await players.getSeasons();
+      const seasonYears = await players.getSeasons();
+      const data: PublicSeason[] = seasonYears.map((seasonYear) => ({
+        seasonYear,
+        seasonLabel: formatSeasonLabel(seasonYear),
+      }));
       sendData(res, data);
     } catch (error) {
       handleDatabaseError(res, error, "Public seasons query error");

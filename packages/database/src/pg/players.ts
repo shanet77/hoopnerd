@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { formatSeasonLabel } from "@repo/types";
 import type {
   Player,
   PlayerConnection,
@@ -327,6 +328,7 @@ export class PgPlayersRepository
       .filter((row) => row.team_id !== null)
       .map((row) => ({
         seasonYear: row.season_year,
+        seasonLabel: formatSeasonLabel(row.season_year),
         team: {
           id: row.team_id,
           abbreviation: row.abbreviation,

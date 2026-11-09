@@ -296,3 +296,4 @@ export interface StatsResponse {
 
 export * from "./publicApi";
 export * from "./testing";
+export * from "./seasonLabel";

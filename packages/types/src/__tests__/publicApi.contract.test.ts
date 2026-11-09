@@ -4,6 +4,8 @@ import type {
   ApiResponse,
   PublicPlayer,
   PublicPlayerDetail,
+  PublicRosterEntry,
+  PublicSeason,
   PublicTeam,
   PublicTeamRoster,
 } from "..";
@@ -41,9 +43,10 @@ describe("@repo/types public API contracts", () => {
       name: "Example Player",
       position: "SF",
       rosters: [
-        { seasonYear: 2025, team: buildTeam() },
+        { seasonYear: 2025, seasonLabel: "2024-25", team: buildTeam() },
         {
           seasonYear: 2025,
+          seasonLabel: "2024-25",
           team: buildTeam({
             id: 2,
             abbreviation: "BOS",
@@ -63,6 +66,7 @@ describe("@repo/types public API contracts", () => {
   it("wraps a team roster in the success envelope", () => {
     const roster: PublicTeamRoster = {
       seasonYear: 2025,
+      seasonLabel: "2024-25",
       team: buildTeam(),
       players: [{ id: 123, name: "Example Player", position: "SF" }],
     };
@@ -70,6 +74,26 @@ describe("@repo/types public API contracts", () => {
 
     expect(response.data.team.abbreviation).toBe("LAL");
     expect(response.data.players).toHaveLength(1);
+  });
+
+  it("pairs every roster season year with its label", () => {
+    const entry: PublicRosterEntry = {
+      seasonYear: 2000,
+      seasonLabel: "1999-00",
+      team: buildTeam(),
+    };
+
+    expect(Object.keys(entry).sort()).toEqual([
+      "seasonLabel",
+      "seasonYear",
+      "team",
+    ]);
+  });
+
+  it("models a season with its year and label", () => {
+    const season: PublicSeason = { seasonYear: 2024, seasonLabel: "2023-24" };
+
+    expect(Object.keys(season).sort()).toEqual(["seasonLabel", "seasonYear"]);
   });
 
   it("wraps errors in the documented error envelope", () => {

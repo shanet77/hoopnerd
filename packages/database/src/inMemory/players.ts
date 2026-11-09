@@ -1,3 +1,4 @@
+import { formatSeasonLabel } from "@repo/types";
 import type {
   Player,
   PlayerConnection,
@@ -223,6 +224,7 @@ export class InMemoryPlayersRepository implements PlayersRepository {
       seen.add(key);
       rosters.push({
         seasonYear: r.seasonYear,
+        seasonLabel: formatSeasonLabel(r.seasonYear),
         team: this.teams.get(r.teamId) ?? {
           id: r.teamId,
           abbreviation: "",

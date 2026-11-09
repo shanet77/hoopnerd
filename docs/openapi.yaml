@@ -7,6 +7,8 @@ info:
 
     - All IDs are HoopNerd database IDs, not official NBA identifiers.
     - `seasonYear` is the season ending year (`2024` = 2023-24 season).
+    - `seasonLabel` accompanies every `seasonYear` (`"2023-24"`), so clients
+      never need to apply the year convention themselves.
     - Success responses are wrapped as `{ "data": ... }`.
     - Error responses are wrapped as `{ "error": { "code", "message" } }`.
     - Successful responses are cacheable for 300 seconds; errors are not.
@@ -205,7 +207,7 @@ paths:
       operationId: listSeasons
       responses:
         "200":
-          description: Season ending years.
+          description: Seasons present in the dataset, newest first.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -218,8 +220,7 @@ paths:
                   data:
                     type: array
                     items:
-                      type: integer
-                    example: [2025, 2024, 2023]
+                      $ref: "#/components/schemas/PublicSeason"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
@@ -263,14 +264,30 @@ components:
         position:
           type: string
           example: F
-    PublicRosterEntry:
+    PublicSeason:
       type: object
-      required: [seasonYear, team]
+      required: [seasonYear, seasonLabel]
       properties:
         seasonYear:
           type: integer
           description: Season ending year (2024 = 2023-24 season).
           example: 2024
+        seasonLabel:
+          type: string
+          description: Display label for the season.
+          example: 2023-24
+    PublicRosterEntry:
+      type: object
+      required: [seasonYear, seasonLabel, team]
+      properties:
+        seasonYear:
+          type: integer
+          description: Season ending year (2024 = 2023-24 season).
+          example: 2024
+        seasonLabel:
+          type: string
+          description: Display label for the season.
+          example: 2023-24
         team:
           $ref: "#/components/schemas/PublicTeam"
     PublicPlayerDetail:
@@ -290,12 +307,16 @@ components:
             $ref: "#/components/schemas/PublicRosterEntry"
     PublicTeamRoster:
       type: object
-      required: [seasonYear, team, players]
+      required: [seasonYear, seasonLabel, team, players]
       properties:
         seasonYear:
           type: integer
           description: Season ending year (2024 = 2023-24 season).
           example: 2024
+        seasonLabel:
+          type: string
+          description: Display label for the season.
+          example: 2023-24
         team:
           $ref: "#/components/schemas/PublicTeam"
         players:

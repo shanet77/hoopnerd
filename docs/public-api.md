@@ -30,7 +30,12 @@ any external dataset. Treat them as opaque, stable-within-HoopNerd keys.
 - `2025` means the **2024-25** season.
 
 This applies everywhere a season appears: `PublicRosterEntry.seasonYear`,
-`PublicTeamRoster.seasonYear`, and the `season` query parameter.
+`PublicTeamRoster.seasonYear`, `/seasons` entries, and the `season` query
+parameter.
+
+Every `seasonYear` in a response is paired with a `seasonLabel` string such as
+`"2023-24"` (or `"1999-00"` across a century boundary), so clients can display
+seasons without applying the convention themselves.
 
 ## Response envelopes
 
@@ -156,6 +161,7 @@ curl "http://localhost:3001/api/v1/players/42"
     "rosters": [
       {
         "seasonYear": 2024,
+        "seasonLabel": "2023-24",
         "team": { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles" }
       }
     ]
@@ -208,6 +214,7 @@ curl "http://localhost:3001/api/v1/teams/LAL/roster?season=2024"
 {
   "data": {
     "seasonYear": 2024,
+    "seasonLabel": "2023-24",
     "team": { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles" },
     "players": [{ "id": 42, "name": "LeBron James", "position": "F" }]
   }
@@ -223,15 +230,20 @@ non-four-digit season; `404 TEAM_NOT_FOUND` for an unknown abbreviation.
 GET /api/v1/seasons
 ```
 
-Returns the distinct season ending years present in the dataset, newest first.
-Useful for building season pickers.
+Returns the distinct seasons present in the dataset, newest first, each with
+its ending year and display label. Useful for building season pickers.
 
 ```bash
 curl "http://localhost:3001/api/v1/seasons"
 ```
 
 ```json
-{ "data": [2025, 2024, 2023] }
+{
+  "data": [
+    { "seasonYear": 2025, "seasonLabel": "2024-25" },
+    { "seasonYear": 2024, "seasonLabel": "2023-24" }
+  ]
+}
 ```
 
 ---
