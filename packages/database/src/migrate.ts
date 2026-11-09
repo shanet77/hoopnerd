@@ -55,6 +55,14 @@ export async function runMigrations(): Promise<void> {
   `);
 
   await pool.query(`
+    ALTER TABLE players ADD COLUMN IF NOT EXISTS slug VARCHAR(160);
+  `);
+
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS players_slug_key ON players (slug);
+  `);
+
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS rosters (
       player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
       team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,

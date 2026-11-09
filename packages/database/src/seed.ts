@@ -7,6 +7,7 @@ import { ingestTransactions, ingestOffseasonTransactions } from './ingestTransac
 import { splitTeamName } from './teamName';
 import { runMigrations } from './migrate';
 import { applyTopScorerRanks } from './topScorers';
+import { applyPlayerSlugs } from './playerSlugs';
 import { normalizeTeams, upsertTeam } from './teamNormalization';
 import { PER_GAME_DATASETS, parsePerGameRow, type PerGameRow } from './perGameStats';
 import { reconcilePerGamePlayers } from './playerReconciliation';
@@ -202,6 +203,9 @@ async function seedDatabase() {
 
     const ranked = await applyTopScorerRanks(pool);
     console.log(`Applied top-scorer ranks to ${ranked} players.`);
+
+    const slugged = await withTransaction((client) => applyPlayerSlugs(client));
+    console.log(`Updated slugs for ${slugged} players.`);
   } catch (error) {
     console.error('Error during seeding:', error);
     process.exit(1);
