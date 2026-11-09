@@ -181,12 +181,13 @@ code="$(req GET '/api/v1/players/search?q=a&limit=1')"
 check_status "GET /api/v1/players/search?q=a&limit=1" 200 "$code"
 check_key "search payload" "data.0"
 PLAYER_ID="$(json_scalar data.0.id)"
+PLAYER_SLUG="$(json_scalar data.0.slug)"
 
-if [ -z "$SEASON" ] || [ -z "$TEAM_ABBR" ] || [ -z "$PLAYER_ID" ]; then
-  echo "ERROR: could not discover fixtures (season='$SEASON' team='$TEAM_ABBR' player='$PLAYER_ID')" >&2
+if [ -z "$SEASON" ] || [ -z "$TEAM_ABBR" ] || [ -z "$PLAYER_ID" ] || [ -z "$PLAYER_SLUG" ]; then
+  echo "ERROR: could not discover fixtures (season='$SEASON' team='$TEAM_ABBR' player='$PLAYER_ID' slug='$PLAYER_SLUG')" >&2
   exit 1
 fi
-echo "  fixtures: season=$SEASON team=$TEAM_ABBR player=$PLAYER_ID"
+echo "  fixtures: season=$SEASON team=$TEAM_ABBR player=$PLAYER_ID slug=$PLAYER_SLUG"
 
 section "Success shapes (200)"
 code="$(req GET "/api/v1/players/search?q=jam&limit=5")"
@@ -196,6 +197,10 @@ check_key "search data" "data.0"
 code="$(req GET "/api/v1/players/$PLAYER_ID")"
 check_status "GET player detail" 200 "$code"
 check_key "player rosters" "data.rosters"
+
+code="$(req GET "/api/v1/players/$PLAYER_SLUG")"
+check_status "GET player detail by slug" 200 "$code"
+check_json_eq "slug resolves to the same player" "data.id" "$PLAYER_ID"
 
 code="$(req GET "/api/v1/teams/$TEAM_ABBR/roster?season=$SEASON")"
 check_status "GET team roster" 200 "$code"
@@ -218,7 +223,7 @@ done <<EOF
 /api/v1/players/search?q=jam&limit=0
 /api/v1/players/search?q=jam&limit=51
 /api/v1/players/search?q=jam&limit=abc
-/api/v1/players/abc
+/api/v1/players/abc_def
 /api/v1/players/0
 /api/v1/teams/LA/roster?season=$SEASON
 /api/v1/teams/$TEAM_ABBR/roster
@@ -229,6 +234,10 @@ EOF
 section "Not found (404)"
 code="$(req GET "/api/v1/players/999999999")"
 check_status "GET unknown player" 404 "$code"
+check_json_eq "  error code" "error.code" '"PLAYER_NOT_FOUND"'
+
+code="$(req GET "/api/v1/players/no-such-player-zz")"
+check_status "GET unknown player slug" 404 "$code"
 check_json_eq "  error code" "error.code" '"PLAYER_NOT_FOUND"'
 
 code="$(req GET "/api/v1/teams/ZZZ/roster?season=$SEASON")"
@@ -250,7 +259,7 @@ fi
 code="$(req GET /api/v1/teams -H "Origin: https://example.com")"
 check_header_eq "public CORS allows any origin" "access-control-allow-origin" "*"
 
-code="$(req GET "/api/v1/players/abc")"
+code="$(req GET "/api/v1/players/abc_def")"
 check_status "error response" 400 "$code"
 if [ -z "$(header_value cache-control)" ]; then
   ok "errors are not cached [no Cache-Control]"

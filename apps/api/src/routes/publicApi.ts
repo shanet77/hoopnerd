@@ -17,6 +17,7 @@ export const MAX_SEARCH_LIMIT = 50;
 export const PUBLIC_CACHE_CONTROL = "public, max-age=300";
 
 export const INT4_MAX = 2_147_483_647;
+export const MAX_SLUG_LENGTH = 160;
 
 /**
  * Creates the versioned, read-only public API router. Mount at `/api/v1`.
@@ -56,19 +57,22 @@ export function createPublicApiRouter(
     }
   });
 
-  router.get("/players/:id", async (req: Request, res: Response) => {
-    const id = parsePositiveInt(req.params.id);
-    if (id === null) {
+  router.get("/players/:idOrSlug", async (req: Request, res: Response) => {
+    const ref = parsePlayerRef(req.params.idOrSlug);
+    if (ref === null) {
       return sendError(
         res,
         400,
         "INVALID_REQUEST",
-        'Path parameter "id" must be a positive integer.',
+        'Path parameter "idOrSlug" must be a positive integer id or a player slug.',
       );
     }
 
     try {
-      const player = await players.getPublicPlayerDetail(id);
+      const id =
+        typeof ref === "number" ? ref : await players.getPlayerIdBySlug(ref);
+      const player =
+        id === null ? null : await players.getPublicPlayerDetail(id);
       if (player === null) {
         return sendError(res, 404, "PLAYER_NOT_FOUND", "Player not found.");
       }
@@ -183,6 +187,14 @@ const parsePositiveInt = (value: unknown): number | null => {
   if (typeof value !== "string" || !/^\d+$/.test(value)) return null;
   const parsed = Number.parseInt(value, 10);
   return parsed > 0 && parsed <= INT4_MAX ? parsed : null;
+};
+
+const parsePlayerRef = (value: unknown): number | string | null => {
+  if (typeof value !== "string") return null;
+  if (/^\d+$/.test(value)) return parsePositiveInt(value);
+  const slug = value.toLowerCase();
+  if (slug.length > MAX_SLUG_LENGTH) return null;
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ? slug : null;
 };
 
 const parseSeasonYear = (value: unknown): number | null => {

@@ -98,6 +98,7 @@ describe("InMemoryPlayersRepository public queries", () => {
     const detail = await build().getPublicPlayerDetail(3);
     expect(detail).toEqual({
       id: 3,
+      slug: "charlie",
       name: "Charlie",
       position: "C",
       rosters: [],
@@ -116,8 +117,22 @@ describe("InMemoryPlayersRepository public queries", () => {
       abbreviation: "LAL",
       name: "Lakers",
       city: "Los Angeles",
+      slug: "lal",
     });
     await expect(repo.getTeamByAbbreviation("XXX")).resolves.toBeNull();
+  });
+
+  it("derives player slugs and resolves them to ids", async () => {
+    const repo = build();
+    repo.seedPlayers([{ id: 5, name: "Alpha", position: "G" }]);
+
+    const results = await repo.searchPublicPlayers("alpha", 20);
+    expect(results.map((p) => [p.id, p.slug])).toEqual([
+      [2, "alpha"],
+      [5, "alpha-2"],
+    ]);
+    await expect(repo.getPlayerIdBySlug("alpha-2")).resolves.toBe(5);
+    await expect(repo.getPlayerIdBySlug("nobody")).resolves.toBeNull();
   });
 
   it("returns a sorted roster for a team and season", async () => {
@@ -130,6 +145,7 @@ describe("InMemoryPlayersRepository public queries", () => {
     expect(players).toEqual([
       {
         id: 2,
+        slug: "alpha",
         name: "Alpha",
         position: "F",
         age: 24,
@@ -138,6 +154,7 @@ describe("InMemoryPlayersRepository public queries", () => {
       },
       {
         id: 1,
+        slug: "bravo",
         name: "Bravo",
         position: "G",
         age: 31,

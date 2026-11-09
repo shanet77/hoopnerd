@@ -22,6 +22,23 @@ Every `id` in a response is an internal HoopNerd database identifier. These are
 **not** official NBA player or team identifiers and should not be correlated with
 any external dataset. Treat them as opaque, stable-within-HoopNerd keys.
 
+## Slugs
+
+Players and teams also carry a human-readable `slug`.
+
+- A player slug is the lowercased, ASCII-folded name joined by hyphens:
+  `LeBron James` → `lebron-james`, `Shaquille O'Neal` → `shaquille-oneal`,
+  `Nikola Jokić` → `nikola-jokic`.
+- Players who share a name get `-2`, `-3`, … suffixes in Basketball-Reference
+  debut order, so `patrick-ewing` is the elder and `patrick-ewing-2` his son.
+  Players added from transaction feeds without a Basketball-Reference record
+  sort after those with one.
+- A team slug is its lowercase abbreviation (`lal`).
+
+Slugs are recomputed on every dataset refresh. They are stable in practice,
+but a newly added namesake can shift a suffix, so persist `id` when you need a
+permanent key.
+
 ## Season semantics
 
 `seasonYear` is the **ending calendar year** of the season, not the starting year.
@@ -58,7 +75,7 @@ Error - HTTP 4xx/5xx:
 | Code               | Status | Meaning |
 | ------------------ | ------ | ------- |
 | `INVALID_REQUEST`  | 400    | A path or query parameter failed validation. |
-| `PLAYER_NOT_FOUND` | 404    | No player with the given id. |
+| `PLAYER_NOT_FOUND` | 404    | No player with the given id or slug. |
 | `TEAM_NOT_FOUND`   | 404    | No team with the given abbreviation. |
 | `RATE_LIMITED`     | 429    | Per-IP request budget exceeded. |
 | `INTERNAL_ERROR`   | 500    | Unexpected server error. |
@@ -129,8 +146,8 @@ curl "http://localhost:3001/api/v1/players/search?q=james&limit=2"
 ```json
 {
   "data": [
-    { "id": 42, "name": "LeBron James", "position": "F" },
-    { "id": 77, "name": "James Harden", "position": "G" }
+    { "id": 42, "slug": "lebron-james", "name": "LeBron James", "position": "F" },
+    { "id": 77, "slug": "james-harden", "name": "James Harden", "position": "G" }
   ]
 }
 ```
@@ -141,8 +158,11 @@ non-integer `limit`.
 ### Player detail
 
 ```
-GET /api/v1/players/:id
+GET /api/v1/players/:idOrSlug
 ```
+
+Accepts either a numeric id or a player slug (case-insensitive). A purely
+numeric value is always treated as an id.
 
 Returns the player plus complete team-season history. A player traded mid-season
 appears once per team for that season, so `rosters` may contain multiple entries
@@ -155,19 +175,21 @@ snapshot.
 
 ```bash
 curl "http://localhost:3001/api/v1/players/42"
+curl "http://localhost:3001/api/v1/players/lebron-james"
 ```
 
 ```json
 {
   "data": {
     "id": 42,
+    "slug": "lebron-james",
     "name": "LeBron James",
     "position": "F",
     "rosters": [
       {
         "seasonYear": 2024,
         "seasonLabel": "2023-24",
-        "team": { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles" },
+        "team": { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles", "slug": "lal" },
         "age": 39,
         "experience": 21,
         "position": "PF"
@@ -177,8 +199,10 @@ curl "http://localhost:3001/api/v1/players/42"
 }
 ```
 
-Errors: `400 INVALID_REQUEST` for a non-positive/non-integer id;
-`404 PLAYER_NOT_FOUND` for an unknown id.
+Errors: `400 INVALID_REQUEST` for a non-positive or out-of-range numeric id, or
+a value that is neither an id nor a well-formed slug (lowercase letters, digits,
+and single inner hyphens, at most 160 characters); `404 PLAYER_NOT_FOUND` for an
+unknown id or slug.
 
 ### List teams
 
@@ -195,7 +219,7 @@ curl "http://localhost:3001/api/v1/teams"
 ```json
 {
   "data": [
-    { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles" }
+    { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles", "slug": "lal" }
   ]
 }
 ```
@@ -227,10 +251,11 @@ curl "http://localhost:3001/api/v1/teams/LAL/roster?season=2024"
   "data": {
     "seasonYear": 2024,
     "seasonLabel": "2023-24",
-    "team": { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles" },
+    "team": { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles", "slug": "lal" },
     "players": [
       {
         "id": 42,
+        "slug": "lebron-james",
         "name": "LeBron James",
         "position": "F",
         "age": 39,

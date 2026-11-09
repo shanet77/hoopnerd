@@ -166,6 +166,10 @@ export class RosterGraphPlayersRepository implements PlayersRepository {
     return this.inner.getPublicPlayerDetail(id);
   }
 
+  getPlayerIdBySlug(slug: string): Promise<number | null> {
+    return this.inner.getPlayerIdBySlug(slug);
+  }
+
   listTeams(): Promise<PublicTeam[]> {
     return this.inner.listTeams();
   }

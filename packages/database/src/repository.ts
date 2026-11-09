@@ -85,6 +85,7 @@ export interface PlayersRepository {
   getSeasons(): Promise<number[]>;
   searchPublicPlayers(query: string, limit: number): Promise<PublicPlayer[]>;
   getPublicPlayerDetail(id: number): Promise<PublicPlayerDetail | null>;
+  getPlayerIdBySlug(slug: string): Promise<number | null>;
   listTeams(): Promise<PublicTeam[]>;
   getTeamByAbbreviation(abbreviation: string): Promise<PublicTeam | null>;
   getTeamRoster(

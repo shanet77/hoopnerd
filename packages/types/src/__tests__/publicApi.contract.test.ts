@@ -16,17 +16,24 @@ const buildTeam = (overrides: Partial<PublicTeam> = {}): PublicTeam => ({
   abbreviation: overrides.abbreviation ?? "LAL",
   name: overrides.name ?? "Lakers",
   city: overrides.city ?? "Los Angeles",
+  slug: overrides.slug ?? "lal",
 });
 
 describe("@repo/types public API contracts", () => {
   it("exposes only public player fields", () => {
     const player: PublicPlayer = {
       id: 123,
+      slug: "example-player",
       name: "Example Player",
       position: "SF",
     };
 
-    expect(Object.keys(player).sort()).toEqual(["id", "name", "position"]);
+    expect(Object.keys(player).sort()).toEqual([
+      "id",
+      "name",
+      "position",
+      "slug",
+    ]);
   });
 
   it("models a team with the documented fields", () => {
@@ -35,12 +42,14 @@ describe("@repo/types public API contracts", () => {
       "city",
       "id",
       "name",
+      "slug",
     ]);
   });
 
   it("keeps every roster row for a season", () => {
     const detail: PublicPlayerDetail = {
       id: 123,
+      slug: "example-player",
       name: "Example Player",
       position: "SF",
       rosters: [
@@ -63,6 +72,7 @@ describe("@repo/types public API contracts", () => {
             abbreviation: "BOS",
             name: "Celtics",
             city: "Boston",
+            slug: "bos",
           }),
         },
       ],
@@ -82,6 +92,7 @@ describe("@repo/types public API contracts", () => {
       players: [
         {
           id: 123,
+          slug: "example-player",
           name: "Example Player",
           position: "SF",
           age: 30,
@@ -119,6 +130,7 @@ describe("@repo/types public API contracts", () => {
   it("extends a roster player with per-season attributes", () => {
     const player: PublicRosterPlayer = {
       id: 123,
+      slug: "example-player",
       name: "Example Player",
       position: "SF",
       age: null,
@@ -133,6 +145,7 @@ describe("@repo/types public API contracts", () => {
       "name",
       "position",
       "seasonPosition",
+      "slug",
     ]);
   });
 

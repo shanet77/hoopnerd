@@ -17,11 +17,13 @@ export interface PublicTeam {
   name: string;
   /** Team city, e.g. "Los Angeles". */
   city: string;
+  slug: string;
 }
 
 /** A player summary as exposed by the public API. */
 export interface PublicPlayer {
   id: number;
+  slug: string;
   name: string;
   position: string;
 }
@@ -61,6 +63,7 @@ export interface PublicRosterEntry {
  */
 export interface PublicPlayerDetail {
   id: number;
+  slug: string;
   name: string;
   position: string;
   rosters: PublicRosterEntry[];

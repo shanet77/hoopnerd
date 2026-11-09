@@ -9,9 +9,15 @@ const lakers = {
   abbreviation: "LAL",
   name: "Lakers",
   city: "Los Angeles",
+  slug: "lal",
 };
 
-const samplePlayer = { id: 123, name: "Example Player", position: "SF" };
+const samplePlayer = {
+  id: 123,
+  slug: "example-player",
+  name: "Example Player",
+  position: "SF",
+};
 
 const sampleRosterPlayer = {
   ...samplePlayer,
@@ -24,6 +30,7 @@ function createTestApp(overrides: Partial<PlayersRepository> = {}) {
   const players = {
     searchPublicPlayers: vi.fn().mockResolvedValue([]),
     getPublicPlayerDetail: vi.fn().mockResolvedValue(null),
+    getPlayerIdBySlug: vi.fn().mockResolvedValue(null),
     listTeams: vi.fn().mockResolvedValue([]),
     getTeamByAbbreviation: vi.fn().mockResolvedValue(null),
     getTeamRoster: vi.fn().mockResolvedValue([]),
@@ -108,7 +115,7 @@ describe("GET /api/v1/players/search", () => {
   });
 });
 
-describe("GET /api/v1/players/:id", () => {
+describe("GET /api/v1/players/:idOrSlug", () => {
   it("returns player details with roster history", async () => {
     const detail = {
       ...samplePlayer,
@@ -131,10 +138,57 @@ describe("GET /api/v1/players/:id", () => {
 
     expect(res.body).toEqual({ data: detail });
     expect(players.getPublicPlayerDetail).toHaveBeenCalledWith(123);
+    expect(players.getPlayerIdBySlug).not.toHaveBeenCalled();
   });
 
-  it.each([["abc"], ["1.5"], ["-1"], ["0"], ["2147483648"], ["99999999999999999999"]])(
-    "returns 400 for a malformed id (%s)",
+  it("resolves a slug to player details", async () => {
+    const detail = { ...samplePlayer, rosters: [] };
+    const { app, players } = createTestApp({
+      getPlayerIdBySlug: vi.fn().mockResolvedValue(123),
+      getPublicPlayerDetail: vi.fn().mockResolvedValue(detail),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/players/example-player")
+      .expect(200);
+
+    expect(res.body).toEqual({ data: detail });
+    expect(players.getPlayerIdBySlug).toHaveBeenCalledWith("example-player");
+    expect(players.getPublicPlayerDetail).toHaveBeenCalledWith(123);
+  });
+
+  it("matches slugs case-insensitively", async () => {
+    const { app, players } = createTestApp();
+
+    await supertest(app).get("/api/v1/players/LeBron-James").expect(404);
+
+    expect(players.getPlayerIdBySlug).toHaveBeenCalledWith("lebron-james");
+  });
+
+  it("returns 404 for an unknown slug without loading details", async () => {
+    const { app, players } = createTestApp();
+
+    const res = await supertest(app)
+      .get("/api/v1/players/nobody-here")
+      .expect(404);
+
+    expect(res.body.error.code).toBe("PLAYER_NOT_FOUND");
+    expect(players.getPublicPlayerDetail).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["1.5"],
+    ["-1"],
+    ["0"],
+    ["2147483648"],
+    ["99999999999999999999"],
+    ["abc_def"],
+    ["-abc"],
+    ["abc-"],
+    ["abc--def"],
+    ["a".repeat(161)],
+  ])(
+    "returns 400 for a malformed id or slug (%s)",
     async (id) => {
       const { app } = createTestApp();
       const res = await supertest(app)
@@ -342,7 +396,7 @@ describe("public API caching", () => {
     expect(notFound.headers["cache-control"]).toBeUndefined();
 
     const badRequest = await supertest(app)
-      .get("/api/v1/players/abc")
+      .get("/api/v1/players/abc_def")
       .expect(400);
     expect(badRequest.headers["cache-control"]).toBeUndefined();
   });

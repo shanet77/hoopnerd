@@ -69,7 +69,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-  /api/v1/players/{id}:
+  /api/v1/players/{idOrSlug}:
     get:
       tags: [Players]
       summary: Get a player with team-season history
@@ -77,15 +77,28 @@ paths:
         Returns the player plus complete team-season history. A player traded
         mid-season appears once per team for that season, so `rosters` may
         contain multiple entries with the same `seasonYear`.
+
+        Accepts a numeric id or a player slug (case-insensitive). A purely
+        numeric value is always treated as an id.
       operationId: getPlayer
       parameters:
-        - name: id
+        - name: idOrSlug
           in: path
           required: true
-          description: HoopNerd player id (positive integer).
+          description: HoopNerd player id (positive integer) or player slug.
           schema:
-            type: integer
-            minimum: 1
+            oneOf:
+              - type: integer
+                minimum: 1
+                maximum: 2147483647
+              - type: string
+                pattern: "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$"
+                maxLength: 160
+          examples:
+            id:
+              value: 42
+            slug:
+              value: lebron-james
       responses:
         "200":
           description: Player detail.
@@ -103,7 +116,7 @@ paths:
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "404":
-          description: No player with the given id.
+          description: No player with the given id or slug.
           content:
             application/json:
               schema:
@@ -235,7 +248,7 @@ components:
   schemas:
     PublicTeam:
       type: object
-      required: [id, abbreviation, name, city]
+      required: [id, abbreviation, name, city, slug]
       properties:
         id:
           type: integer
@@ -251,19 +264,34 @@ components:
         city:
           type: string
           example: Los Angeles
+        slug:
+          type: string
+          description: Lowercase team abbreviation.
+          example: lal
     PublicPlayer:
       type: object
-      required: [id, name, position]
+      required: [id, slug, name, position]
       properties:
         id:
           type: integer
           description: HoopNerd player id.
+        slug:
+          $ref: "#/components/schemas/PlayerSlug"
         name:
           type: string
           example: LeBron James
         position:
           type: string
           example: F
+    PlayerSlug:
+      type: string
+      description: |
+        Hyphenated, ASCII-folded, lowercase player name. Namesakes get `-2`,
+        `-3`, … suffixes in Basketball-Reference debut order. Recomputed on each
+        dataset refresh; persist `id` for a permanent key.
+      pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+      maxLength: 160
+      example: lebron-james
     PublicSeason:
       type: object
       required: [seasonYear, seasonLabel]
@@ -322,10 +350,12 @@ components:
               example: PF
     PublicPlayerDetail:
       type: object
-      required: [id, name, position, rosters]
+      required: [id, slug, name, position, rosters]
       properties:
         id:
           type: integer
+        slug:
+          $ref: "#/components/schemas/PlayerSlug"
         name:
           type: string
         position:

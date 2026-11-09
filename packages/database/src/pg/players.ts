@@ -295,7 +295,7 @@ export class PgPlayersRepository
   ): Promise<PublicPlayer[]> {
     const result = await this.pool.query(
       `
-      SELECT id, player_name AS name, position
+      SELECT id, slug, player_name AS name, position
       FROM players
       WHERE player_name ILIKE $1
       ORDER BY player_name, id
@@ -311,9 +311,9 @@ export class PgPlayersRepository
   ): Promise<PublicPlayerDetail | null> {
     const result = await this.pool.query(
       `
-      SELECT p.id, p.player_name AS name, p.position,
+      SELECT p.id, p.slug, p.player_name AS name, p.position,
              r.season_year, t.id AS team_id, t.abbreviation,
-             t.team_name, t.city,
+             t.team_name, t.city, LOWER(t.abbreviation) AS team_slug,
              ps.age, ps.experience, ps.position AS season_position
       FROM players p
       LEFT JOIN rosters r ON r.player_id = p.id
@@ -338,6 +338,7 @@ export class PgPlayersRepository
           abbreviation: row.abbreviation,
           name: row.team_name,
           city: row.city,
+          slug: row.team_slug,
         },
         age: row.age,
         experience: row.experience,
@@ -346,16 +347,25 @@ export class PgPlayersRepository
 
     return {
       id: first.id,
+      slug: first.slug,
       name: first.name,
       position: first.position,
       rosters,
     };
   }
 
+  async getPlayerIdBySlug(slug: string): Promise<number | null> {
+    const result = await this.pool.query(
+      `SELECT id FROM players WHERE slug = $1`,
+      [slug],
+    );
+    return result.rows[0]?.id ?? null;
+  }
+
   async listTeams(): Promise<PublicTeam[]> {
     const result = await this.pool.query(
       `
-      SELECT id, abbreviation, team_name AS name, city
+      SELECT id, abbreviation, team_name AS name, city, LOWER(abbreviation) AS slug
       FROM teams
       ORDER BY team_name, id
     `,
@@ -368,7 +378,7 @@ export class PgPlayersRepository
   ): Promise<PublicTeam | null> {
     const result = await this.pool.query(
       `
-      SELECT id, abbreviation, team_name AS name, city
+      SELECT id, abbreviation, team_name AS name, city, LOWER(abbreviation) AS slug
       FROM teams
       WHERE abbreviation = $1
     `,
@@ -383,7 +393,7 @@ export class PgPlayersRepository
   ): Promise<PublicRosterPlayer[]> {
     const result = await this.pool.query(
       `
-      SELECT p.id, p.player_name AS name, p.position,
+      SELECT p.id, p.slug, p.player_name AS name, p.position,
              ps.age, ps.experience, ps.position AS "seasonPosition"
       FROM rosters r
       JOIN players p ON p.id = r.player_id

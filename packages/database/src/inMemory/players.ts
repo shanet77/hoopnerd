@@ -9,6 +9,7 @@ import type {
   PublicTeam,
 } from "@repo/types";
 import type { PlayersRepository } from "../repository";
+import { planPlayerSlugs } from "../playerSlugs";
 
 export interface InMemoryPlayerSeason {
   age: number | null;
@@ -33,9 +34,11 @@ export class InMemoryPlayersRepository implements PlayersRepository {
     teamName: string;
   }> = [];
   private playerSeasons: Map<string, InMemoryPlayerSeason> = new Map();
+  private slugs: Map<number, string> | null = null;
 
   seedPlayers(players: Player[]) {
     for (const p of players) this.players.set(p.id, p);
+    this.slugs = null;
   }
 
   seedRoster(
@@ -54,8 +57,24 @@ export class InMemoryPlayersRepository implements PlayersRepository {
     });
   }
 
-  seedTeams(teams: PublicTeam[]) {
-    for (const team of teams) this.teams.set(team.id, team);
+  seedTeams(teams: Omit<PublicTeam, "slug">[]) {
+    for (const team of teams) {
+      this.teams.set(team.id, {
+        ...team,
+        slug: team.abbreviation.toLowerCase(),
+      });
+    }
+  }
+
+  private slugOf(playerId: number): string {
+    this.slugs ??= planPlayerSlugs(
+      Array.from(this.players.values()).map((p) => ({
+        id: p.id,
+        brefId: null,
+        name: p.name,
+      })),
+    );
+    return this.slugs.get(playerId) ?? "";
   }
 
   seedPlayerSeason(
@@ -238,7 +257,12 @@ export class InMemoryPlayersRepository implements PlayersRepository {
       .filter((p) => p.name.toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
       .slice(0, limit)
-      .map((p) => ({ id: p.id, name: p.name, position: p.position }));
+      .map((p) => ({
+        id: p.id,
+        slug: this.slugOf(p.id),
+        name: p.name,
+        position: p.position,
+      }));
   }
 
   async getPublicPlayerDetail(
@@ -262,6 +286,7 @@ export class InMemoryPlayersRepository implements PlayersRepository {
           abbreviation: "",
           name: r.teamName,
           city: "",
+          slug: "",
         },
         ...this.playerSeason(id, r.seasonYear),
       });
@@ -275,10 +300,18 @@ export class InMemoryPlayersRepository implements PlayersRepository {
 
     return {
       id: player.id,
+      slug: this.slugOf(player.id),
       name: player.name,
       position: player.position,
       rosters,
     };
+  }
+
+  async getPlayerIdBySlug(slug: string): Promise<number | null> {
+    for (const id of this.players.keys()) {
+      if (this.slugOf(id) === slug) return id;
+    }
+    return null;
   }
 
   async listTeams(): Promise<PublicTeam[]> {
@@ -316,6 +349,7 @@ export class InMemoryPlayersRepository implements PlayersRepository {
         const season = this.playerSeason(p.id, seasonYear);
         return {
           id: p.id,
+          slug: this.slugOf(p.id),
           name: p.name,
           position: p.position,
           age: season.age,
