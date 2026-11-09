@@ -1,8 +1,8 @@
-import type { Player } from "@repo/types";
+import type { Player, PublicPlayer, PublicTeam } from "@repo/types";
 
 export interface RosterSnapshot {
-  players: Player[];
-  teams: { id: number; name: string }[];
+  players: PublicPlayer[];
+  teams: PublicTeam[];
   stints: { playerId: number; teamId: number; seasonYear: number }[];
 }
 
@@ -41,21 +41,17 @@ const teamSeasonKey = (teamId: number, seasonYear: number) =>
  * operations while memory stays proportional to the roster table.
  */
 export class RosterGraph {
-  private readonly players = new Map<number, Player>();
-  private readonly teamNames = new Map<number, string>();
+  private readonly players = new Map<number, PublicPlayer>();
+  private readonly teams = new Map<number, PublicTeam>();
   /** Sorted most recent season first. */
   private readonly stintsByPlayer = new Map<number, Stint[]>();
   private readonly rosterByTeamSeason = new Map<number, number[]>();
 
   constructor(snapshot: RosterSnapshot) {
     for (const player of snapshot.players) {
-      this.players.set(player.id, {
-        id: player.id,
-        name: player.name,
-        position: player.position,
-      });
+      this.players.set(player.id, player);
     }
-    for (const team of snapshot.teams) this.teamNames.set(team.id, team.name);
+    for (const team of snapshot.teams) this.teams.set(team.id, team);
 
     for (const { playerId, teamId, seasonYear } of snapshot.stints) {
       const stints = this.stintsByPlayer.get(playerId) ?? [];
@@ -73,7 +69,18 @@ export class RosterGraph {
   }
 
   getPlayer(id: number): Player | undefined {
+    const player = this.players.get(id);
+    return player
+      ? { id: player.id, name: player.name, position: player.position }
+      : undefined;
+  }
+
+  getPublicPlayer(id: number): PublicPlayer | undefined {
     return this.players.get(id);
+  }
+
+  getPublicTeam(id: number): PublicTeam | undefined {
+    return this.teams.get(id);
   }
 
   /** The most recent team-season both players were rostered on, if any. */
@@ -82,20 +89,30 @@ export class RosterGraph {
     playerBId: number,
     range?: SeasonRange,
   ): SharedStint | null {
-    if (playerAId === playerBId || !this.players.has(playerBId)) return null;
+    return this.sharedStints(playerAId, playerBId, range)[0] ?? null;
+  }
+
+  /** Every team-season both players were rostered on, most recent first. */
+  sharedStints(
+    playerAId: number,
+    playerBId: number,
+    range?: SeasonRange,
+  ): SharedStint[] {
+    if (playerAId === playerBId || !this.players.has(playerBId)) return [];
+    const shared: SharedStint[] = [];
     for (const stint of this.stintsInRange(playerAId, range)) {
       const roster = this.rosterByTeamSeason.get(
         teamSeasonKey(stint.teamId, stint.seasonYear),
       );
       if (roster?.includes(playerBId)) {
-        return {
+        shared.push({
           teamId: stint.teamId,
-          teamName: this.teamNames.get(stint.teamId) ?? "",
+          teamName: this.teams.get(stint.teamId)?.name ?? "",
           seasonYear: stint.seasonYear,
-        };
+        });
       }
     }
-    return null;
+    return shared;
   }
 
   /** Distinct teammate ids, excluding the player themself. */

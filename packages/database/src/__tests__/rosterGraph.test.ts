@@ -1,21 +1,39 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PlayersRepository, RosterSnapshotSource } from "../repository";
-import type { RosterSnapshot } from "../rosterGraph/RosterGraph";
+import { RosterGraph, type RosterSnapshot } from "../rosterGraph/RosterGraph";
 import { RosterGraphPlayersRepository } from "../rosterGraph/RosterGraphPlayersRepository";
 
-// Lakers 2020: 1, 2, 3 · Celtics 2010: 1, 4 · Bulls 1995: 5 alone
+// Lakers 2020: 1, 2, 3 · Celtics 2010: 1, 2, 4 · Bulls 1995: 5 alone
 const snapshot: RosterSnapshot = {
   players: [
-    { id: 1, name: "Alpha", position: "G" },
-    { id: 2, name: "Charlie", position: "F" },
-    { id: 3, name: "Bravo", position: "C" },
-    { id: 4, name: "Delta", position: "G" },
-    { id: 5, name: "Echo", position: "F" },
+    { id: 1, name: "Alpha", position: "G", slug: "alpha" },
+    { id: 2, name: "Charlie", position: "F", slug: "charlie" },
+    { id: 3, name: "Bravo", position: "C", slug: "bravo" },
+    { id: 4, name: "Delta", position: "G", slug: "delta" },
+    { id: 5, name: "Echo", position: "F", slug: "echo" },
   ],
   teams: [
-    { id: 10, name: "Lakers" },
-    { id: 20, name: "Celtics" },
-    { id: 30, name: "Bulls" },
+    {
+      id: 10,
+      abbreviation: "LAL",
+      name: "Lakers",
+      city: "Los Angeles",
+      slug: "lal",
+    },
+    {
+      id: 20,
+      abbreviation: "BOS",
+      name: "Celtics",
+      city: "Boston",
+      slug: "bos",
+    },
+    {
+      id: 30,
+      abbreviation: "CHI",
+      name: "Bulls",
+      city: "Chicago",
+      slug: "chi",
+    },
   ],
   stints: [
     { playerId: 1, teamId: 10, seasonYear: 2020 },
@@ -106,5 +124,61 @@ describe("RosterGraphPlayersRepository", () => {
     await repo.getRandomTopScorer(80, 1990, 1999);
     expect(searchPlayers).toHaveBeenCalledWith("al");
     expect(getRandomTopScorer).toHaveBeenCalledWith(80, 1990, 1999);
+  });
+});
+
+describe("RosterGraph", () => {
+  const buildGraph = () => new RosterGraph(snapshot);
+
+  it("returns every shared stint newest-first", () => {
+    expect(buildGraph().sharedStints(1, 2)).toEqual([
+      { teamId: 10, teamName: "Lakers", seasonYear: 2020 },
+      { teamId: 20, teamName: "Celtics", seasonYear: 2010 },
+    ]);
+    expect(buildGraph().sharedStints(1, 2, { min: 2005, max: 2015 })).toEqual([
+      { teamId: 20, teamName: "Celtics", seasonYear: 2010 },
+    ]);
+    expect(buildGraph().sharedStints(3, 5)).toEqual([]);
+  });
+
+  it("findSharedStint keeps returning only the most recent stint", () => {
+    expect(buildGraph().findSharedStint(1, 2)).toEqual({
+      teamId: 10,
+      teamName: "Lakers",
+      seasonYear: 2020,
+    });
+    expect(buildGraph().findSharedStint(1, 2, { min: 2005, max: 2015 })).toEqual({
+      teamId: 20,
+      teamName: "Celtics",
+      seasonYear: 2010,
+    });
+    expect(buildGraph().findSharedStint(1, 1)).toBeNull();
+    expect(buildGraph().findSharedStint(1, 99)).toBeNull();
+  });
+
+  it("exposes public player and team shapes", () => {
+    expect(buildGraph().getPublicPlayer(1)).toEqual({
+      id: 1,
+      name: "Alpha",
+      position: "G",
+      slug: "alpha",
+    });
+    expect(buildGraph().getPublicTeam(10)).toEqual({
+      id: 10,
+      abbreviation: "LAL",
+      name: "Lakers",
+      city: "Los Angeles",
+      slug: "lal",
+    });
+    expect(buildGraph().getPublicPlayer(99)).toBeUndefined();
+    expect(buildGraph().getPublicTeam(99)).toBeUndefined();
+  });
+
+  it("keeps the gameplay player shape free of public fields", () => {
+    expect(buildGraph().getPlayer(1)).toEqual({
+      id: 1,
+      name: "Alpha",
+      position: "G",
+    });
   });
 });

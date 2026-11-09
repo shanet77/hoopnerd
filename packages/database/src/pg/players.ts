@@ -19,8 +19,15 @@ export class PgPlayersRepository
 
   async loadRosterSnapshot(): Promise<RosterSnapshot> {
     const [players, teams, stints] = await Promise.all([
-      this.pool.query(`SELECT id, player_name AS name, position FROM players`),
-      this.pool.query(`SELECT id, team_name AS name FROM teams`),
+      this.pool.query(
+        `SELECT id, slug, player_name AS name, position FROM players`,
+      ),
+      this.pool.query(
+        `
+        SELECT id, abbreviation, team_name AS name, city, LOWER(abbreviation) AS slug
+        FROM teams
+      `,
+      ),
       this.pool.query(
         `SELECT player_id AS "playerId", team_id AS "teamId", season_year AS "seasonYear" FROM rosters`,
       ),
