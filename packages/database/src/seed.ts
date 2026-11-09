@@ -1,12 +1,15 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as csv from 'csv-parser';
+import type { PoolClient } from 'pg';
 import pool from './index';
 import { ingestTransactions, ingestOffseasonTransactions } from './ingestTransactions';
 import { splitTeamName } from './teamName';
 import { runMigrations } from './migrate';
 import { applyTopScorerRanks } from './topScorers';
-import { normalizeTeams } from './teamNormalization';
+import { normalizeTeams, upsertTeam } from './teamNormalization';
+import { PER_GAME_DATASETS, parsePerGameRow, type PerGameRow } from './perGameStats';
+import { reconcilePerGamePlayers } from './playerReconciliation';
 import {
   applyPlayerSeasonInfo,
   parsePlayerSeasonRow,
@@ -46,28 +49,45 @@ const hasSeededData = async (): Promise<boolean> => {
 const datasetsDir = path.resolve(__dirname, '../../../datasets');
 const { getTeamName } = require(path.join(datasetsDir, 'team_abbreviation_map.js'));
 
+const readCsv = async (file: string): Promise<any[]> => {
+  const filePath = path.join(datasetsDir, file);
+  console.log(`Processing file: ${filePath}`);
+  const results: any[] = [];
+  await new Promise<void>((resolve, reject) => {
+    fs.createReadStream(filePath)
+      .pipe(csv.default())
+      .on('data', (data: any) => results.push(data))
+      .on('end', () => {
+        console.log(`Parsed ${results.length} records from ${file}`);
+        resolve();
+      })
+      .on('error', reject);
+  });
+  return results;
+};
+
+const withTransaction = async <T>(work: (client: PoolClient) => Promise<T>): Promise<T> => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
 // Function to seed the database from the player season CSV
 async function seedDatabase() {
   try {
     await waitForDatabase();
     await runMigrations();
 
-    const file = 'player_season_info.csv';
-    const filePath = path.join(datasetsDir, file);
-    console.log(`Processing file: ${filePath}`);
-
-    const results: any[] = [];
-
-    await new Promise<void>((resolve, reject) => {
-      fs.createReadStream(filePath)
-        .pipe(csv.default())
-        .on('data', (data: any) => results.push(data))
-        .on('end', () => {
-          console.log(`Parsed ${results.length} records from ${file}`);
-          resolve();
-        })
-        .on('error', reject);
-    });
+    const results = await readCsv('player_season_info.csv');
 
     const alreadySeeded = await hasSeededData();
     if (alreadySeeded) {
@@ -153,20 +173,25 @@ async function seedDatabase() {
     console.log('Starting 2026 offseason ingestion...');
     await ingestOffseasonTransactions(2027);
 
-    const normalizeClient = await pool.connect();
-    try {
-      await normalizeClient.query('BEGIN');
-      const normalized = await normalizeTeams(normalizeClient, getTeamName);
-      await normalizeClient.query('COMMIT');
-      console.log(
-        `Normalized teams: moved ${normalized.rostersMoved} roster rows, ` +
-        `removed ${normalized.teamsRemoved} alias teams, renamed ${normalized.teamsRenamed} teams.`
+    const normalized = await withTransaction((client) => normalizeTeams(client, getTeamName));
+    console.log(
+      `Normalized teams: moved ${normalized.rostersMoved} roster rows, ` +
+      `removed ${normalized.teamsRemoved} alias teams, renamed ${normalized.teamsRenamed} teams.`
+    );
+
+    for (const dataset of PER_GAME_DATASETS) {
+      const perGameRows = (await readCsv(dataset.file))
+        .map(parsePerGameRow)
+        .filter((row): row is PerGameRow => row !== null);
+      const reconciled = await withTransaction((client) =>
+        reconcilePerGamePlayers(client, perGameRows, dataset.seasonYear, (abbreviation) =>
+          upsertTeam(client, getTeamName, abbreviation)
+        )
       );
-    } catch (error) {
-      await normalizeClient.query('ROLLBACK');
-      throw error;
-    } finally {
-      normalizeClient.release();
+      console.log(
+        `Reconciled ${dataset.file}: linked ${reconciled.linked}, merged ${reconciled.merged}, ` +
+        `created ${reconciled.created} players; added ${reconciled.rostersAdded} roster rows.`
+      );
     }
 
     const ranked = await applyTopScorerRanks(pool);

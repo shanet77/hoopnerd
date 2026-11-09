@@ -189,6 +189,14 @@ export async function resolvePlayerByName(
   name: string,
   position?: string | null,
 ): Promise<{ id: number; isNew: boolean }> {
+  const aliased = await db.query(
+    `SELECT player_id FROM player_aliases WHERE name = $1`,
+    [name],
+  );
+  if (aliased.rows[0]) {
+    return { id: aliased.rows[0].player_id, isNew: false };
+  }
+
   const found = await db.query(
     `SELECT p.id
      FROM players p

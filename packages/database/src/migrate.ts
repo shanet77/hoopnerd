@@ -70,6 +70,13 @@ export async function runMigrations(): Promise<void> {
   `);
 
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS player_aliases (
+      name VARCHAR(150) PRIMARY KEY,
+      player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE
+    );
+  `);
+
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS player_seasons (
       player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
       season_year INTEGER NOT NULL,

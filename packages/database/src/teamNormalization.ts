@@ -18,7 +18,7 @@ const resolveTeamName = (getTeamName: TeamNameLookup, abbreviation: string) => {
   return { city: city || fullName, teamName: teamName || fullName };
 };
 
-async function upsertTeam(
+export async function upsertTeam(
   db: Db,
   getTeamName: TeamNameLookup,
   abbreviation: string,
