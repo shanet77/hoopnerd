@@ -88,6 +88,11 @@ export async function runMigrations(): Promise<void> {
     );
   `);
 
+  await pool.query(`
+    ALTER TABLE player_seasons
+    ADD COLUMN IF NOT EXISTS source VARCHAR(20) NOT NULL DEFAULT 'season_info';
+  `);
+
   // Season-range filters (CPU season presets, starting-player selection).
   await pool.query(`
     CREATE INDEX IF NOT EXISTS rosters_season_player_idx

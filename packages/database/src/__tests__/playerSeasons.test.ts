@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Pool } from "pg";
 import {
+  applyPerGameSeasonInfo,
   applyPlayerSeasonInfo,
   collapsePlayerSeasons,
+  deriveExperience,
   parsePlayerSeasonRow,
+  planPerGameSeasonInfo,
   type PlayerSeasonInfo,
 } from "../playerSeasons";
+import type { PerGameRow } from "../perGameStats";
 
 const info = (overrides: Partial<PlayerSeasonInfo> = {}): PlayerSeasonInfo => ({
   brefId: "jamesle01",
@@ -102,6 +106,89 @@ describe("applyPlayerSeasonInfo", () => {
     expect(stored).toBe(1);
     const [sql, params] = query.mock.calls[0];
     expect(sql).toContain("ON CONFLICT (player_id, season_year) DO UPDATE");
-    expect(params).toEqual([["jamesle01"], [2024], [39], [21], ["PF"]]);
+    expect(params).toEqual([["jamesle01"], [2024], [39], [21], ["PF"], "season_info"]);
+  });
+});
+
+const perGame = (overrides: Partial<PerGameRow> = {}): PerGameRow => ({
+  brefId: "jamesle01",
+  name: "LeBron James",
+  teamAbbreviation: "LAL",
+  age: 42,
+  position: "SF",
+  ...overrides,
+});
+
+describe("deriveExperience", () => {
+  it("adds one season to the latest recorded experience", () => {
+    expect(
+      deriveExperience({
+        lastKnown: { seasonYear: 2026, experience: 23 },
+        priorRosterSeasons: [2025, 2026],
+      }),
+    ).toBe(24);
+  });
+
+  it("still adds one after seasons out of the league", () => {
+    expect(
+      deriveExperience({
+        lastKnown: { seasonYear: 2024, experience: 5 },
+        priorRosterSeasons: [2023, 2024],
+      }),
+    ).toBe(6);
+  });
+
+  it("treats a player with no earlier rosters as a rookie", () => {
+    expect(deriveExperience({ lastKnown: null, priorRosterSeasons: [] })).toBe(1);
+  });
+
+  it("returns null when a later rostered season has no recorded experience", () => {
+    expect(
+      deriveExperience({
+        lastKnown: { seasonYear: 2025, experience: 3 },
+        priorRosterSeasons: [2025, 2026],
+      }),
+    ).toBeNull();
+    expect(deriveExperience({ lastKnown: null, priorRosterSeasons: [2026] })).toBeNull();
+  });
+});
+
+describe("planPerGameSeasonInfo", () => {
+  it("uses per-game age and position with derived experience", () => {
+    const seasons = planPerGameSeasonInfo(
+      [perGame(), perGame({ teamAbbreviation: "CLE" })],
+      2027,
+      new Map([
+        [
+          "jamesle01",
+          { lastKnown: { seasonYear: 2026, experience: 23 }, priorRosterSeasons: [2026] },
+        ],
+      ]),
+    );
+
+    expect(seasons).toEqual([
+      { brefId: "jamesle01", seasonYear: 2027, age: 42, experience: 24, position: "SF" },
+    ]);
+  });
+
+  it("skips players not in the database", () => {
+    expect(planPerGameSeasonInfo([perGame()], 2027, new Map())).toEqual([]);
+  });
+});
+
+describe("applyPerGameSeasonInfo", () => {
+  it("only overwrites rows that per-game data wrote", async () => {
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce({
+        rows: [{ bref_id: "jamesle01", last_known: null, prior_roster_seasons: [] }],
+      })
+      .mockResolvedValueOnce({ rowCount: 1 });
+    const stored = await applyPerGameSeasonInfo({ query } as unknown as Pool, [perGame()], 2027);
+
+    expect(stored).toBe(1);
+    const [sql, params] = query.mock.calls[1];
+    expect(sql).toContain("WHERE player_seasons.source = $6::varchar");
+    expect(params).toEqual([["jamesle01"], [2027], [42], [1], ["SF"], "per_game"]);
   });
 });

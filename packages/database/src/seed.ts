@@ -11,6 +11,7 @@ import { normalizeTeams, upsertTeam } from './teamNormalization';
 import { PER_GAME_DATASETS, parsePerGameRow, type PerGameRow } from './perGameStats';
 import { reconcilePerGamePlayers } from './playerReconciliation';
 import {
+  applyPerGameSeasonInfo,
   applyPlayerSeasonInfo,
   parsePlayerSeasonRow,
   type PlayerSeasonInfo,
@@ -183,14 +184,19 @@ async function seedDatabase() {
       const perGameRows = (await readCsv(dataset.file))
         .map(parsePerGameRow)
         .filter((row): row is PerGameRow => row !== null);
-      const reconciled = await withTransaction((client) =>
-        reconcilePerGamePlayers(client, perGameRows, dataset.seasonYear, (abbreviation) =>
-          upsertTeam(client, getTeamName, abbreviation)
-        )
-      );
+      const { reconciled, storedPerGameSeasons } = await withTransaction(async (client) => ({
+        reconciled: await reconcilePerGamePlayers(
+          client,
+          perGameRows,
+          dataset.seasonYear,
+          (abbreviation) => upsertTeam(client, getTeamName, abbreviation)
+        ),
+        storedPerGameSeasons: await applyPerGameSeasonInfo(client, perGameRows, dataset.seasonYear),
+      }));
       console.log(
         `Reconciled ${dataset.file}: linked ${reconciled.linked}, merged ${reconciled.merged}, ` +
-        `created ${reconciled.created} players; added ${reconciled.rostersAdded} roster rows.`
+        `created ${reconciled.created} players; added ${reconciled.rostersAdded} roster rows; ` +
+        `stored season info for ${storedPerGameSeasons} players.`
       );
     }
 

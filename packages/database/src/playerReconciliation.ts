@@ -163,8 +163,8 @@ async function mergePlayer(db: Db, fromId: number, intoId: number): Promise<void
     [fromId, intoId],
   );
   await db.query(
-    `INSERT INTO player_seasons (player_id, season_year, age, experience, position)
-     SELECT $2, season_year, age, experience, position FROM player_seasons WHERE player_id = $1
+    `INSERT INTO player_seasons (player_id, season_year, age, experience, position, source)
+     SELECT $2, season_year, age, experience, position, source FROM player_seasons WHERE player_id = $1
      ON CONFLICT DO NOTHING`,
     [fromId, intoId],
   );
