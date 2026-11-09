@@ -5,6 +5,7 @@ import type {
   PublicPlayer,
   PublicPlayerDetail,
   PublicRosterEntry,
+  PublicRosterPlayer,
   PublicSeason,
   PublicTeam,
   PublicTeamRoster,
@@ -43,10 +44,20 @@ describe("@repo/types public API contracts", () => {
       name: "Example Player",
       position: "SF",
       rosters: [
-        { seasonYear: 2025, seasonLabel: "2024-25", team: buildTeam() },
         {
           seasonYear: 2025,
           seasonLabel: "2024-25",
+          team: buildTeam(),
+          age: 30,
+          experience: 8,
+          position: "SF",
+        },
+        {
+          seasonYear: 2025,
+          seasonLabel: "2024-25",
+          age: 30,
+          experience: 8,
+          position: "SF",
           team: buildTeam({
             id: 2,
             abbreviation: "BOS",
@@ -68,7 +79,16 @@ describe("@repo/types public API contracts", () => {
       seasonYear: 2025,
       seasonLabel: "2024-25",
       team: buildTeam(),
-      players: [{ id: 123, name: "Example Player", position: "SF" }],
+      players: [
+        {
+          id: 123,
+          name: "Example Player",
+          position: "SF",
+          age: 30,
+          experience: 8,
+          seasonPosition: "SF",
+        },
+      ],
     };
     const response: ApiResponse<PublicTeamRoster> = { data: roster };
 
@@ -81,12 +101,38 @@ describe("@repo/types public API contracts", () => {
       seasonYear: 2000,
       seasonLabel: "1999-00",
       team: buildTeam(),
+      age: null,
+      experience: null,
+      position: null,
     };
 
     expect(Object.keys(entry).sort()).toEqual([
+      "age",
+      "experience",
+      "position",
       "seasonLabel",
       "seasonYear",
       "team",
+    ]);
+  });
+
+  it("extends a roster player with per-season attributes", () => {
+    const player: PublicRosterPlayer = {
+      id: 123,
+      name: "Example Player",
+      position: "SF",
+      age: null,
+      experience: null,
+      seasonPosition: null,
+    };
+
+    expect(Object.keys(player).sort()).toEqual([
+      "age",
+      "experience",
+      "id",
+      "name",
+      "position",
+      "seasonPosition",
     ]);
   });
 

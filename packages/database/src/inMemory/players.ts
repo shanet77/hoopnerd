@@ -5,9 +5,22 @@ import type {
   PublicPlayer,
   PublicPlayerDetail,
   PublicRosterEntry,
+  PublicRosterPlayer,
   PublicTeam,
 } from "@repo/types";
 import type { PlayersRepository } from "../repository";
+
+export interface InMemoryPlayerSeason {
+  age: number | null;
+  experience: number | null;
+  position: string | null;
+}
+
+const UNKNOWN_PLAYER_SEASON: InMemoryPlayerSeason = {
+  age: null,
+  experience: null,
+  position: null,
+};
 
 export class InMemoryPlayersRepository implements PlayersRepository {
   private players: Map<number, Player> = new Map();
@@ -19,6 +32,7 @@ export class InMemoryPlayersRepository implements PlayersRepository {
     teamId: number;
     teamName: string;
   }> = [];
+  private playerSeasons: Map<string, InMemoryPlayerSeason> = new Map();
 
   seedPlayers(players: Player[]) {
     for (const p of players) this.players.set(p.id, p);
@@ -42,6 +56,24 @@ export class InMemoryPlayersRepository implements PlayersRepository {
 
   seedTeams(teams: PublicTeam[]) {
     for (const team of teams) this.teams.set(team.id, team);
+  }
+
+  seedPlayerSeason(
+    playerId: number,
+    seasonYear: number,
+    season: InMemoryPlayerSeason,
+  ) {
+    this.playerSeasons.set(`${playerId}:${seasonYear}`, season);
+  }
+
+  private playerSeason(
+    playerId: number,
+    seasonYear: number,
+  ): InMemoryPlayerSeason {
+    return (
+      this.playerSeasons.get(`${playerId}:${seasonYear}`) ??
+      UNKNOWN_PLAYER_SEASON
+    );
   }
 
   async searchPlayers(query: string): Promise<Player[]> {
@@ -231,6 +263,7 @@ export class InMemoryPlayersRepository implements PlayersRepository {
           name: r.teamName,
           city: "",
         },
+        ...this.playerSeason(id, r.seasonYear),
       });
     }
     rosters.sort(
@@ -268,7 +301,7 @@ export class InMemoryPlayersRepository implements PlayersRepository {
   async getTeamRoster(
     teamId: number,
     seasonYear: number,
-  ): Promise<PublicPlayer[]> {
+  ): Promise<PublicRosterPlayer[]> {
     const ids = new Set<number>();
     for (const r of this.rosters) {
       if (r.teamId !== teamId || r.seasonYear !== seasonYear) continue;
@@ -279,6 +312,16 @@ export class InMemoryPlayersRepository implements PlayersRepository {
       .map((id) => this.players.get(id))
       .filter((p): p is Player => p !== undefined)
       .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
-      .map((p) => ({ id: p.id, name: p.name, position: p.position }));
+      .map((p) => {
+        const season = this.playerSeason(p.id, seasonYear);
+        return {
+          id: p.id,
+          name: p.name,
+          position: p.position,
+          age: season.age,
+          experience: season.experience,
+          seasonPosition: season.position,
+        };
+      });
   }
 }

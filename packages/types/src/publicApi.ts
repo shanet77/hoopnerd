@@ -26,6 +26,16 @@ export interface PublicPlayer {
   position: string;
 }
 
+/** A player on a single team-season roster, with that season's attributes. */
+export interface PublicRosterPlayer extends PublicPlayer {
+  /** The player's age during that season, or `null` when unknown. */
+  age: number | null;
+  /** The player's NBA experience in seasons, or `null` when unknown. */
+  experience: number | null;
+  /** The player's listed position that season, or `null` when unknown. */
+  seasonPosition: string | null;
+}
+
 /** One player-team-season roster row. */
 export interface PublicRosterEntry {
   /**
@@ -35,6 +45,12 @@ export interface PublicRosterEntry {
   /** Display label for the season, e.g. "2023-24". */
   seasonLabel: string;
   team: PublicTeam;
+  /** The player's age during that season, or `null` when unknown. */
+  age: number | null;
+  /** The player's NBA experience in seasons, or `null` when unknown. */
+  experience: number | null;
+  /** The player's listed position that season, or `null` when unknown. */
+  position: string | null;
 }
 
 /**
@@ -55,7 +71,7 @@ export interface PublicTeamRoster {
   seasonYear: number;
   seasonLabel: string;
   team: PublicTeam;
-  players: PublicPlayer[];
+  players: PublicRosterPlayer[];
 }
 
 /** A season present in the dataset. */

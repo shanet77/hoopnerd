@@ -13,6 +13,13 @@ const lakers = {
 
 const samplePlayer = { id: 123, name: "Example Player", position: "SF" };
 
+const sampleRosterPlayer = {
+  ...samplePlayer,
+  age: 27,
+  experience: 5,
+  seasonPosition: "SF",
+};
+
 function createTestApp(overrides: Partial<PlayersRepository> = {}) {
   const players = {
     searchPublicPlayers: vi.fn().mockResolvedValue([]),
@@ -105,7 +112,16 @@ describe("GET /api/v1/players/:id", () => {
   it("returns player details with roster history", async () => {
     const detail = {
       ...samplePlayer,
-      rosters: [{ seasonYear: 2025, seasonLabel: "2024-25", team: lakers }],
+      rosters: [
+        {
+          seasonYear: 2025,
+          seasonLabel: "2024-25",
+          team: lakers,
+          age: 27,
+          experience: 5,
+          position: "SF",
+        },
+      ],
     };
     const { app, players } = createTestApp({
       getPublicPlayerDetail: vi.fn().mockResolvedValue(detail),
@@ -178,7 +194,7 @@ describe("GET /api/v1/teams/:abbreviation/roster", () => {
   it("returns a team roster for a season", async () => {
     const { app, players } = createTestApp({
       getTeamByAbbreviation: vi.fn().mockResolvedValue(lakers),
-      getTeamRoster: vi.fn().mockResolvedValue([samplePlayer]),
+      getTeamRoster: vi.fn().mockResolvedValue([sampleRosterPlayer]),
     });
 
     const res = await supertest(app)
@@ -190,7 +206,7 @@ describe("GET /api/v1/teams/:abbreviation/roster", () => {
         seasonYear: 2025,
         seasonLabel: "2024-25",
         team: lakers,
-        players: [samplePlayer],
+        players: [sampleRosterPlayer],
       },
     });
     expect(players.getTeamByAbbreviation).toHaveBeenCalledWith("LAL");

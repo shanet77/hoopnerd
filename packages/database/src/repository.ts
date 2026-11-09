@@ -10,6 +10,7 @@ import type {
   PersistedGameRecord,
   PublicPlayer,
   PublicPlayerDetail,
+  PublicRosterPlayer,
   PublicTeam,
 } from "@repo/types";
 import type { RosterSnapshot } from "./rosterGraph/RosterGraph";
@@ -86,7 +87,10 @@ export interface PlayersRepository {
   getPublicPlayerDetail(id: number): Promise<PublicPlayerDetail | null>;
   listTeams(): Promise<PublicTeam[]>;
   getTeamByAbbreviation(abbreviation: string): Promise<PublicTeam | null>;
-  getTeamRoster(teamId: number, seasonYear: number): Promise<PublicPlayer[]>;
+  getTeamRoster(
+    teamId: number,
+    seasonYear: number,
+  ): Promise<PublicRosterPlayer[]>;
 }
 
 /** Bulk read of the roster graph, for building in-memory indexes. */

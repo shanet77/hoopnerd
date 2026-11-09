@@ -148,6 +148,11 @@ Returns the player plus complete team-season history. A player traded mid-season
 appears once per team for that season, so `rosters` may contain multiple entries
 with the same `seasonYear`.
 
+Each roster entry carries the player's `age`, `experience` (NBA seasons), and
+listed `position` for that season. Any of them may be `null` when the source
+dataset has no value, notably for some players added after the dataset
+snapshot.
+
 ```bash
 curl "http://localhost:3001/api/v1/players/42"
 ```
@@ -162,7 +167,10 @@ curl "http://localhost:3001/api/v1/players/42"
       {
         "seasonYear": 2024,
         "seasonLabel": "2023-24",
-        "team": { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles" }
+        "team": { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles" },
+        "age": 39,
+        "experience": 21,
+        "position": "PF"
       }
     ]
   }
@@ -206,6 +214,10 @@ GET /api/v1/teams/:abbreviation/roster?season=<year>
 Players are ordered by name, then id. A valid team with no roster for that
 season returns `200` with an empty `players` array.
 
+Each player includes `age`, `experience`, and `seasonPosition` for the requested
+season, alongside their career `position`. The season attributes may be `null`
+when unknown.
+
 ```bash
 curl "http://localhost:3001/api/v1/teams/LAL/roster?season=2024"
 ```
@@ -216,7 +228,16 @@ curl "http://localhost:3001/api/v1/teams/LAL/roster?season=2024"
     "seasonYear": 2024,
     "seasonLabel": "2023-24",
     "team": { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles" },
-    "players": [{ "id": 42, "name": "LeBron James", "position": "F" }]
+    "players": [
+      {
+        "id": 42,
+        "name": "LeBron James",
+        "position": "F",
+        "age": 39,
+        "experience": 21,
+        "seasonPosition": "PF"
+      }
+    ]
   }
 }
 ```

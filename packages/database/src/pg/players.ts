@@ -5,6 +5,7 @@ import type {
   PlayerConnection,
   PublicPlayer,
   PublicPlayerDetail,
+  PublicRosterPlayer,
   PublicTeam,
 } from "@repo/types";
 import type { PlayersRepository, RosterSnapshotSource } from "../repository";
@@ -312,10 +313,13 @@ export class PgPlayersRepository
       `
       SELECT p.id, p.player_name AS name, p.position,
              r.season_year, t.id AS team_id, t.abbreviation,
-             t.team_name, t.city
+             t.team_name, t.city,
+             ps.age, ps.experience, ps.position AS season_position
       FROM players p
       LEFT JOIN rosters r ON r.player_id = p.id
       LEFT JOIN teams t ON t.id = r.team_id
+      LEFT JOIN player_seasons ps
+        ON ps.player_id = p.id AND ps.season_year = r.season_year
       WHERE p.id = $1
       ORDER BY r.season_year DESC NULLS LAST, t.team_name, t.id
     `,
@@ -335,6 +339,9 @@ export class PgPlayersRepository
           name: row.team_name,
           city: row.city,
         },
+        age: row.age,
+        experience: row.experience,
+        position: row.season_position,
       }));
 
     return {
@@ -373,12 +380,15 @@ export class PgPlayersRepository
   async getTeamRoster(
     teamId: number,
     seasonYear: number,
-  ): Promise<PublicPlayer[]> {
+  ): Promise<PublicRosterPlayer[]> {
     const result = await this.pool.query(
       `
-      SELECT p.id, p.player_name AS name, p.position
+      SELECT p.id, p.player_name AS name, p.position,
+             ps.age, ps.experience, ps.position AS "seasonPosition"
       FROM rosters r
       JOIN players p ON p.id = r.player_id
+      LEFT JOIN player_seasons ps
+        ON ps.player_id = p.id AND ps.season_year = r.season_year
       WHERE r.team_id = $1 AND r.season_year = $2
       ORDER BY p.player_name, p.id
     `,

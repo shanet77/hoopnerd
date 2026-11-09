@@ -50,6 +50,8 @@ describe("InMemoryPlayersRepository public queries", () => {
     repo.seedRoster(1, 2, 2020, 10, "Lakers");
     repo.seedRoster(1, 4, 2020, 20, "Celtics");
     repo.seedRoster(1, 2, 2010, 20, "Celtics");
+    repo.seedPlayerSeason(1, 2020, { age: 31, experience: 11, position: "SG" });
+    repo.seedPlayerSeason(2, 2020, { age: 24, experience: null, position: "PF" });
     return repo;
   };
 
@@ -74,6 +76,17 @@ describe("InMemoryPlayersRepository public queries", () => {
       [2020, "2019-20", "Celtics"],
       [2020, "2019-20", "Lakers"],
       [2010, "2009-10", "Celtics"],
+    ]);
+  });
+
+  it("attaches per-season attributes to roster entries", async () => {
+    const detail = await build().getPublicPlayerDetail(1);
+    expect(
+      detail!.rosters.map((r) => [r.seasonYear, r.age, r.experience, r.position]),
+    ).toEqual([
+      [2020, 31, 11, "SG"],
+      [2020, 31, 11, "SG"],
+      [2010, null, null, null],
     ]);
   });
 
@@ -110,6 +123,38 @@ describe("InMemoryPlayersRepository public queries", () => {
   it("returns a sorted roster for a team and season", async () => {
     const players = await build().getTeamRoster(10, 2020);
     expect(players.map((p) => p.name)).toEqual(["Alpha", "Bravo"]);
+  });
+
+  it("includes each roster player's attributes for that season", async () => {
+    const players = await build().getTeamRoster(10, 2020);
+    expect(players).toEqual([
+      {
+        id: 2,
+        name: "Alpha",
+        position: "F",
+        age: 24,
+        experience: null,
+        seasonPosition: "PF",
+      },
+      {
+        id: 1,
+        name: "Bravo",
+        position: "G",
+        age: 31,
+        experience: 11,
+        seasonPosition: "SG",
+      },
+    ]);
+  });
+
+  it("returns null attributes when a roster season has no stored info", async () => {
+    const players = await build().getTeamRoster(20, 2010);
+    expect(
+      players.map((p) => [p.id, p.age, p.experience, p.seasonPosition]),
+    ).toEqual([
+      [2, null, null, null],
+      [1, null, null, null],
+    ]);
   });
 
   it("returns an empty roster for a valid team and unknown season", async () => {

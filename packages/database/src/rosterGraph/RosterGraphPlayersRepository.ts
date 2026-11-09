@@ -3,6 +3,7 @@ import type {
   PlayerConnection,
   PublicPlayer,
   PublicPlayerDetail,
+  PublicRosterPlayer,
   PublicTeam,
 } from "@repo/types";
 import type { PlayersRepository, RosterSnapshotSource } from "../repository";
@@ -173,7 +174,10 @@ export class RosterGraphPlayersRepository implements PlayersRepository {
     return this.inner.getTeamByAbbreviation(abbreviation);
   }
 
-  getTeamRoster(teamId: number, seasonYear: number): Promise<PublicPlayer[]> {
+  getTeamRoster(
+    teamId: number,
+    seasonYear: number,
+  ): Promise<PublicRosterPlayer[]> {
     return this.inner.getTeamRoster(teamId, seasonYear);
   }
 }

@@ -278,7 +278,7 @@ components:
           example: 2023-24
     PublicRosterEntry:
       type: object
-      required: [seasonYear, seasonLabel, team]
+      required: [seasonYear, seasonLabel, team, age, experience, position]
       properties:
         seasonYear:
           type: integer
@@ -290,6 +290,36 @@ components:
           example: 2023-24
         team:
           $ref: "#/components/schemas/PublicTeam"
+        age:
+          type: [integer, "null"]
+          description: The player's age during that season; null when unknown.
+          example: 39
+        experience:
+          type: [integer, "null"]
+          description: The player's NBA experience in seasons; null when unknown.
+          example: 21
+        position:
+          type: [string, "null"]
+          description: The player's listed position that season; null when unknown.
+          example: PF
+    PublicRosterPlayer:
+      allOf:
+        - $ref: "#/components/schemas/PublicPlayer"
+        - type: object
+          required: [age, experience, seasonPosition]
+          properties:
+            age:
+              type: [integer, "null"]
+              description: The player's age during that season; null when unknown.
+              example: 39
+            experience:
+              type: [integer, "null"]
+              description: The player's NBA experience in seasons; null when unknown.
+              example: 21
+            seasonPosition:
+              type: [string, "null"]
+              description: The player's listed position that season, distinct from the career `position`; null when unknown.
+              example: PF
     PublicPlayerDetail:
       type: object
       required: [id, name, position, rosters]
@@ -322,7 +352,7 @@ components:
         players:
           type: array
           items:
-            $ref: "#/components/schemas/PublicPlayer"
+            $ref: "#/components/schemas/PublicRosterPlayer"
     ApiError:
       type: object
       required: [error]
