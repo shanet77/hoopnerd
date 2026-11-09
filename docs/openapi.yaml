@@ -6,7 +6,7 @@ info:
     Read-only, versioned public API over the HoopNerd NBA dataset.
 
     - All IDs are HoopNerd database IDs, not official NBA identifiers.
-    - `seasonYear` is the season start year (`2024` = 2023-24 season).
+    - `seasonYear` is the season ending year (`2024` = 2023-24 season).
     - Success responses are wrapped as `{ "data": ... }`.
     - Error responses are wrapped as `{ "error": { "code", "message" } }`.
     - Successful responses are cacheable for 300 seconds; errors are not.
@@ -161,7 +161,7 @@ paths:
         - name: season
           in: query
           required: true
-          description: Four-digit season start year.
+          description: Four-digit season ending year (2024 = 2023-24 season).
           schema:
             type: integer
             minimum: 1
@@ -201,11 +201,11 @@ paths:
     get:
       tags: [Seasons]
       summary: List available seasons
-      description: Distinct season start years present in the dataset, newest first.
+      description: Distinct season ending years present in the dataset, newest first.
       operationId: listSeasons
       responses:
         "200":
-          description: Season start years.
+          description: Season ending years.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -269,7 +269,7 @@ components:
       properties:
         seasonYear:
           type: integer
-          description: Season start year (2024 = 2023-24 season).
+          description: Season ending year (2024 = 2023-24 season).
           example: 2024
         team:
           $ref: "#/components/schemas/PublicTeam"
@@ -294,6 +294,7 @@ components:
       properties:
         seasonYear:
           type: integer
+          description: Season ending year (2024 = 2023-24 season).
           example: 2024
         team:
           $ref: "#/components/schemas/PublicTeam"

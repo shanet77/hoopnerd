@@ -24,7 +24,7 @@ any external dataset. Treat them as opaque, stable-within-HoopNerd keys.
 
 ## Season semantics
 
-`seasonYear` is the **starting calendar year** of the season, not the ending year.
+`seasonYear` is the **ending calendar year** of the season, not the starting year.
 
 - `2024` means the **2023-24** season.
 - `2025` means the **2024-25** season.
@@ -195,7 +195,7 @@ GET /api/v1/teams/:abbreviation/roster?season=<year>
 | Param          | Required | Rules |
 | -------------- | -------- | ----- |
 | `abbreviation` | yes      | Three letters, case-insensitive. |
-| `season`       | yes      | Four-digit season start year, e.g. `2024`. |
+| `season`       | yes      | Four-digit season ending year, e.g. `2024` for 2023-24. |
 
 Players are ordered by name, then id. A valid team with no roster for that
 season returns `200` with an empty `players` array.
@@ -223,7 +223,7 @@ non-four-digit season; `404 TEAM_NOT_FOUND` for an unknown abbreviation.
 GET /api/v1/seasons
 ```
 
-Returns the distinct season start years present in the dataset, newest first.
+Returns the distinct season ending years present in the dataset, newest first.
 Useful for building season pickers.
 
 ```bash

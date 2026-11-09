@@ -29,7 +29,7 @@ export interface PublicPlayer {
 /** One player-team-season roster row. */
 export interface PublicRosterEntry {
   /**
-   * The season's starting calendar year. `2024` means the 2023-24 season.
+   * The season's ending calendar year. `2024` means the 2023-24 season.
    */
   seasonYear: number;
   team: PublicTeam;
