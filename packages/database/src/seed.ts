@@ -6,6 +6,7 @@ import { ingestTransactions, ingestOffseasonTransactions } from './ingestTransac
 import { splitTeamName } from './teamName';
 import { runMigrations } from './migrate';
 import { applyTopScorerRanks } from './topScorers';
+import { normalizeTeams } from './teamNormalization';
 import {
   applyPlayerSeasonInfo,
   parsePlayerSeasonRow,
@@ -151,6 +152,22 @@ async function seedDatabase() {
 
     console.log('Starting 2026 offseason ingestion...');
     await ingestOffseasonTransactions(2027);
+
+    const normalizeClient = await pool.connect();
+    try {
+      await normalizeClient.query('BEGIN');
+      const normalized = await normalizeTeams(normalizeClient, getTeamName);
+      await normalizeClient.query('COMMIT');
+      console.log(
+        `Normalized teams: moved ${normalized.rostersMoved} roster rows, ` +
+        `removed ${normalized.teamsRemoved} alias teams, renamed ${normalized.teamsRenamed} teams.`
+      );
+    } catch (error) {
+      await normalizeClient.query('ROLLBACK');
+      throw error;
+    } finally {
+      normalizeClient.release();
+    }
 
     const ranked = await applyTopScorerRanks(pool);
     console.log(`Applied top-scorer ranks to ${ranked} players.`);

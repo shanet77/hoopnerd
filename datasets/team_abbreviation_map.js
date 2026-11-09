@@ -8,7 +8,7 @@ const teamAbbreviationMap = {
   ATL: "Atlanta Hawks",
   BOS: "Boston Celtics",
   BKN: "Brooklyn Nets",
-  CHA: "Charlotte Hornets",
+  CHA: "Charlotte Bobcats",
   CHI: "Chicago Bulls",
   CLE: "Cleveland Cavaliers",
   DET: "Detroit Pistons",
@@ -44,7 +44,7 @@ const teamAbbreviationMap = {
   NO: "New Orleans Pelicans", // Legacy
   SA: "San Antonio Spurs", // Legacy
   GS: "Golden State Warriors", // Legacy
-  CHO: "Charlotte Bobcats",
+  CHO: "Charlotte Hornets",
   FTW: "Fort Wayne Pistons",
   INO: "Indianapolis Olympians",
   CHS: "Chicago Stags",
@@ -107,6 +107,10 @@ const teamAbbreviationMap = {
   SDC: "San Diego Clippers",
   CHH: "Charlotte Hornets",
   VAN: "Vancouver Grizzlies",
+  CAP: "Capital Bullets",
+  NOH: "New Orleans Hornets",
+  NOK: "New Orleans/Oklahoma City Hornets",
+  STB: "St. Louis Bombers",
 };
 
 /**

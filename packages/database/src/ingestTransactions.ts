@@ -3,6 +3,7 @@ import * as path from 'path';
 import pool from './index';
 import { splitTeamName } from './teamName';
 import { resolvePlayerByName } from './playerIdentity';
+import { toBrefAbbreviation } from './teamAbbreviation';
 
 const datasetsDir = path.resolve(__dirname, '../../../datasets');
 const { getTeamAbbreviation, getTeamName } = require(path.join(datasetsDir, 'team_abbreviation_map.js'));
@@ -11,7 +12,7 @@ const LA_CLIPPERS_ABBREV = 'LAC';
 
 function resolveTeamAbbreviation(teamName: string): string {
   if (teamName === 'LA Clippers') return LA_CLIPPERS_ABBREV;
-  return getTeamAbbreviation(teamName);
+  return toBrefAbbreviation(getTeamAbbreviation(teamName));
 }
 
 interface TransactionCounts {
@@ -154,23 +155,7 @@ async function ingestTransactions(seasonYear: number = 2026): Promise<void> {
     const typeKey = parsed.type === 're-signed' ? 'reSigned' : parsed.type as keyof TransactionCounts;
     counts[typeKey] += 1;
 
-    const abbreviation = resolveTeamAbbreviation(parsed.team);
-
-    const fullTeamName = getTeamName(abbreviation);
-    const cityParts = fullTeamName.split(' ');
-    const mascot = cityParts.pop() || fullTeamName;
-    const city = cityParts.join(' ') || fullTeamName;
-
-    const teamResult = await pool.query(
-      `INSERT INTO teams (team_name, city, abbreviation)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (abbreviation) DO UPDATE
-         SET team_name = EXCLUDED.team_name,
-             city = EXCLUDED.city
-       RETURNING id`,
-      [mascot, city, abbreviation]
-    );
-    const teamId: number = teamResult.rows[0].id;
+    const teamId = await upsertTeamId(resolveTeamAbbreviation(parsed.team));
 
     const player = await resolvePlayerByName(pool, parsed.player, parsed.position);
     const playerId = player.id;
@@ -224,7 +209,7 @@ async function ingestOffseasonTransactions(seasonYear?: number): Promise<void> {
     }
     seenPlayers.add(key);
 
-    const teamId = await upsertTeamId(move.team);
+    const teamId = await upsertTeamId(toBrefAbbreviation(move.team));
     const player = await resolvePlayerByName(pool, move.player, move.position);
     if (player.isNew) playersAdded += 1;
 
