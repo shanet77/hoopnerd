@@ -129,6 +129,83 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/v1/players/{idOrSlug}/teammates:
+    get:
+      tags: [Players]
+      summary: List a player's teammates
+      description: |
+        Returns the player and everyone they shared a team-season with, ordered
+        by number of shared team-seasons (most first), then name, then id. Each
+        teammate carries the team-seasons they shared with the player, newest
+        first. A mid-season trade can produce two entries with the same
+        `seasonYear` for different teams.
+
+        Accepts the same numeric id or player slug as the player detail
+        endpoint.
+      operationId: listPlayerTeammates
+      parameters:
+        - name: idOrSlug
+          in: path
+          required: true
+          description: HoopNerd player id (positive integer) or player slug.
+          schema:
+            oneOf:
+              - type: integer
+                minimum: 1
+                maximum: 2147483647
+              - type: string
+                pattern: "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$"
+                maxLength: 160
+        - name: seasonMin
+          in: query
+          required: false
+          description: |
+            Earliest season ending year to consider. Must be given together
+            with `seasonMax` and no later than it.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9999
+        - name: seasonMax
+          in: query
+          required: false
+          description: |
+            Latest season ending year to consider. Must be given together with
+            `seasonMin` and no earlier than it.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9999
+      responses:
+        "200":
+          description: The player and their teammates with shared stints.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PublicTeammates"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          description: No player with the given id or slug.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: PLAYER_NOT_FOUND
+                  message: Player not found.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/v1/teams:
     get:
       tags: [Teams]
@@ -304,6 +381,43 @@ components:
           type: string
           description: Display label for the season.
           example: 2023-24
+    PublicSharedStint:
+      type: object
+      description: A team-season two players were rostered on together.
+      required: [seasonYear, seasonLabel, team]
+      properties:
+        seasonYear:
+          type: integer
+          description: Season ending year (2024 = 2023-24 season).
+          example: 2020
+        seasonLabel:
+          type: string
+          description: Display label for the season.
+          example: 2019-20
+        team:
+          $ref: "#/components/schemas/PublicTeam"
+    PublicTeammate:
+      type: object
+      required: [player, shared]
+      properties:
+        player:
+          $ref: "#/components/schemas/PublicPlayer"
+        shared:
+          type: array
+          description: Shared team-seasons, newest first.
+          items:
+            $ref: "#/components/schemas/PublicSharedStint"
+    PublicTeammates:
+      type: object
+      required: [player, teammates]
+      properties:
+        player:
+          $ref: "#/components/schemas/PublicPlayer"
+        teammates:
+          type: array
+          description: Ordered by shared-stint count desc, then name, then id.
+          items:
+            $ref: "#/components/schemas/PublicTeammate"
     PublicRosterEntry:
       type: object
       required: [seasonYear, seasonLabel, team, age, experience, position]

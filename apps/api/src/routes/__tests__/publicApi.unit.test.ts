@@ -35,6 +35,7 @@ function createTestApp(overrides: Partial<PlayersRepository> = {}) {
     getTeamByAbbreviation: vi.fn().mockResolvedValue(null),
     getTeamRoster: vi.fn().mockResolvedValue([]),
     getSeasons: vi.fn().mockResolvedValue([]),
+    getPublicTeammates: vi.fn().mockResolvedValue(null),
     ...overrides,
   } as unknown as PlayersRepository;
 
@@ -219,6 +220,143 @@ describe("GET /api/v1/players/:idOrSlug", () => {
     });
 
     const res = await supertest(app).get("/api/v1/players/123").expect(500);
+
+    expect(res.body.error.code).toBe("INTERNAL_ERROR");
+  });
+});
+
+describe("GET /api/v1/players/:idOrSlug/teammates", () => {
+  const teammatesPayload = {
+    player: samplePlayer,
+    teammates: [
+      {
+        player: { id: 456, slug: "teammate", name: "Teammate", position: "C" },
+        shared: [
+          {
+            seasonYear: 2024,
+            seasonLabel: "2023-24",
+            team: lakers,
+          },
+        ],
+      },
+    ],
+  };
+
+  it("returns teammates for a numeric id", async () => {
+    const { app, players } = createTestApp({
+      getPublicTeammates: vi.fn().mockResolvedValue(teammatesPayload),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/players/123/teammates")
+      .expect(200);
+
+    expect(res.body).toEqual({ data: teammatesPayload });
+    expect(res.headers["cache-control"]).toBe(PUBLIC_CACHE_CONTROL);
+    expect(players.getPublicTeammates).toHaveBeenCalledWith(
+      123,
+      undefined,
+      undefined,
+    );
+  });
+
+  it("resolves a slug before loading teammates", async () => {
+    const { app, players } = createTestApp({
+      getPlayerIdBySlug: vi.fn().mockResolvedValue(123),
+      getPublicTeammates: vi.fn().mockResolvedValue(teammatesPayload),
+    });
+
+    await supertest(app)
+      .get("/api/v1/players/example-player/teammates")
+      .expect(200);
+
+    expect(players.getPlayerIdBySlug).toHaveBeenCalledWith("example-player");
+    expect(players.getPublicTeammates).toHaveBeenCalledWith(
+      123,
+      undefined,
+      undefined,
+    );
+  });
+
+  it("passes a season range through to the repository", async () => {
+    const { app, players } = createTestApp({
+      getPublicTeammates: vi.fn().mockResolvedValue(teammatesPayload),
+    });
+
+    await supertest(app)
+      .get("/api/v1/players/123/teammates?seasonMin=2000&seasonMax=2010")
+      .expect(200);
+
+    expect(players.getPublicTeammates).toHaveBeenCalledWith(123, 2000, 2010);
+  });
+
+  it("allows a single-season range", async () => {
+    const { app, players } = createTestApp({
+      getPublicTeammates: vi.fn().mockResolvedValue(teammatesPayload),
+    });
+
+    await supertest(app)
+      .get("/api/v1/players/123/teammates?seasonMin=2020&seasonMax=2020")
+      .expect(200);
+
+    expect(players.getPublicTeammates).toHaveBeenCalledWith(123, 2020, 2020);
+  });
+
+  it("returns 404 for an unknown player", async () => {
+    const { app } = createTestApp();
+
+    const res = await supertest(app)
+      .get("/api/v1/players/999/teammates")
+      .expect(404);
+
+    expect(res.body).toEqual({
+      error: { code: "PLAYER_NOT_FOUND", message: "Player not found." },
+    });
+  });
+
+  it("returns 404 for an unknown slug without loading teammates", async () => {
+    const { app, players } = createTestApp();
+
+    await supertest(app)
+      .get("/api/v1/players/nobody-here/teammates")
+      .expect(404);
+
+    expect(players.getPublicTeammates).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["?seasonMin=2020"],
+    ["?seasonMax=2020"],
+    ["?seasonMin=2021&seasonMax=2020"],
+    ["?seasonMin=abc&seasonMax=2020"],
+    ["?seasonMin=2020&seasonMax=abcd"],
+  ])("returns 400 for an invalid season range (%s)", async (qs) => {
+    const { app, players } = createTestApp();
+
+    const res = await supertest(app)
+      .get(`/api/v1/players/123/teammates${qs}`)
+      .expect(400);
+
+    expect(res.body.error.code).toBe("INVALID_REQUEST");
+    expect(players.getPublicTeammates).not.toHaveBeenCalled();
+  });
+
+  it.each([["1.5"], ["abc_def"], ["0"]])(
+    "returns 400 for a malformed id or slug (%s)",
+    async (id) => {
+      const { app } = createTestApp();
+      await supertest(app).get(`/api/v1/players/${id}/teammates`).expect(400);
+    },
+  );
+
+  it("returns 500 with the error envelope when the query fails", async () => {
+    const { app, players } = createTestApp({
+      getPublicTeammates: vi.fn().mockRejectedValue(new Error("boom")),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/players/123/teammates")
+      .expect(500);
 
     expect(res.body.error.code).toBe("INTERNAL_ERROR");
   });

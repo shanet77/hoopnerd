@@ -69,8 +69,7 @@ export function createPublicApiRouter(
     }
 
     try {
-      const id =
-        typeof ref === "number" ? ref : await players.getPlayerIdBySlug(ref);
+      const id = await resolvePlayerId(players, ref);
       const player =
         id === null ? null : await players.getPublicPlayerDetail(id);
       if (player === null) {
@@ -81,6 +80,49 @@ export function createPublicApiRouter(
       handleDatabaseError(res, error, "Public player detail query error");
     }
   });
+
+  router.get(
+    "/players/:idOrSlug/teammates",
+    async (req: Request, res: Response) => {
+      const ref = parsePlayerRef(req.params.idOrSlug);
+      if (ref === null) {
+        return sendError(
+          res,
+          400,
+          "INVALID_REQUEST",
+          'Path parameter "idOrSlug" must be a positive integer id or a player slug.',
+        );
+      }
+
+      const range = parseSeasonRange(req.query);
+      if (range === null) {
+        return sendError(
+          res,
+          400,
+          "INVALID_REQUEST",
+          'Query parameters "seasonMin" and "seasonMax" must both be four-digit season years when present, and seasonMin must not be later than seasonMax.',
+        );
+      }
+
+      try {
+        const id = await resolvePlayerId(players, ref);
+        if (id === null) {
+          return sendError(res, 404, "PLAYER_NOT_FOUND", "Player not found.");
+        }
+        const teammates = await players.getPublicTeammates(
+          id,
+          range?.min,
+          range?.max,
+        );
+        if (teammates === null) {
+          return sendError(res, 404, "PLAYER_NOT_FOUND", "Player not found.");
+        }
+        sendData(res, teammates);
+      } catch (error) {
+        handleDatabaseError(res, error, "Public player teammates query error");
+      }
+    },
+  );
 
   router.get("/teams", async (_req: Request, res: Response) => {
     try {
@@ -202,6 +244,24 @@ const parseSeasonYear = (value: unknown): number | null => {
   const parsed = Number.parseInt(value, 10);
   return parsed > 0 ? parsed : null;
 };
+
+const parseSeasonRange = (
+  query: Request["query"],
+): { min: number; max: number } | undefined | null => {
+  if (query.seasonMin === undefined && query.seasonMax === undefined) {
+    return undefined;
+  }
+  const min = parseSeasonYear(query.seasonMin);
+  const max = parseSeasonYear(query.seasonMax);
+  if (min === null || max === null || min > max) return null;
+  return { min, max };
+};
+
+const resolvePlayerId = async (
+  players: PlayersRepository,
+  ref: number | string,
+): Promise<number | null> =>
+  typeof ref === "number" ? ref : players.getPlayerIdBySlug(ref);
 
 const parseSearchLimit = (value: unknown): number | null => {
   if (value === undefined) return DEFAULT_SEARCH_LIMIT;

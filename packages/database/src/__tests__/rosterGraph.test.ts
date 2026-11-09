@@ -125,6 +125,73 @@ describe("RosterGraphPlayersRepository", () => {
     expect(searchPlayers).toHaveBeenCalledWith("al");
     expect(getRandomTopScorer).toHaveBeenCalledWith(80, 1990, 1999);
   });
+
+  it("lists public teammates with shared stints from the graph", async () => {
+    const { repo } = build();
+    const result = await repo.getPublicTeammates(1);
+    expect(result!.player).toEqual({
+      id: 1,
+      slug: "alpha",
+      name: "Alpha",
+      position: "G",
+    });
+    expect(result!.teammates.map((t) => t.player.id)).toEqual([2, 3, 4]);
+    expect(result!.teammates[0].shared).toEqual([
+      {
+        seasonYear: 2020,
+        seasonLabel: "2019-20",
+        team: {
+          id: 10,
+          abbreviation: "LAL",
+          name: "Lakers",
+          city: "Los Angeles",
+          slug: "lal",
+        },
+      },
+      {
+        seasonYear: 2010,
+        seasonLabel: "2009-10",
+        team: {
+          id: 20,
+          abbreviation: "BOS",
+          name: "Celtics",
+          city: "Boston",
+          slug: "bos",
+        },
+      },
+    ]);
+    expect(result!.teammates[1].player).toEqual({
+      id: 3,
+      slug: "bravo",
+      name: "Bravo",
+      position: "C",
+    });
+    expect(result!.teammates[1].shared).toHaveLength(1);
+  });
+
+  it("filters public teammates by season range", async () => {
+    const { repo } = build();
+    const result = await repo.getPublicTeammates(1, 2005, 2015);
+    expect(result!.teammates.map((t) => t.player.id)).toEqual([2, 4]);
+    expect(result!.teammates[0].shared).toEqual([
+      {
+        seasonYear: 2010,
+        seasonLabel: "2009-10",
+        team: {
+          id: 20,
+          abbreviation: "BOS",
+          name: "Celtics",
+          city: "Boston",
+          slug: "bos",
+        },
+      },
+    ]);
+  });
+
+  it("returns null public teammates for an unknown player", async () => {
+    const { repo } = build();
+    await expect(repo.getPublicTeammates(99)).resolves.toBeNull();
+  });
 });
 
 describe("RosterGraph", () => {
@@ -180,5 +247,24 @@ describe("RosterGraph", () => {
       name: "Alpha",
       position: "G",
     });
+  });
+
+  it("maps every teammate to their shared stints in one pass", () => {
+    const stintsByTeammate = buildGraph().teammateStints(1);
+    expect(stintsByTeammate.get(2)).toEqual([
+      { teamId: 10, teamName: "Lakers", seasonYear: 2020 },
+      { teamId: 20, teamName: "Celtics", seasonYear: 2010 },
+    ]);
+    expect(stintsByTeammate.get(3)).toEqual([
+      { teamId: 10, teamName: "Lakers", seasonYear: 2020 },
+    ]);
+    expect(stintsByTeammate.get(4)).toEqual([
+      { teamId: 20, teamName: "Celtics", seasonYear: 2010 },
+    ]);
+    expect(stintsByTeammate.get(1)).toBeUndefined();
+    expect(stintsByTeammate.get(5)).toBeUndefined();
+    expect(buildGraph().teammateStints(1, { min: 2005, max: 2015 }).has(3)).toBe(
+      false,
+    );
   });
 });

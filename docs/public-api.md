@@ -204,6 +204,52 @@ a value that is neither an id nor a well-formed slug (lowercase letters, digits,
 and single inner hyphens, at most 160 characters); `404 PLAYER_NOT_FOUND` for an
 unknown id or slug.
 
+### Player teammates
+
+```
+GET /api/v1/players/:idOrSlug/teammates
+```
+
+Returns the player and everyone they shared a team-season with. Accepts the
+same numeric id or player slug as player detail.
+
+Optional `seasonMin` / `seasonMax` restrict the seasons considered. They must
+be four-digit season years, given together, with `seasonMin` not later than
+`seasonMax`.
+
+Teammates are ordered by number of shared team-seasons (most first), then name,
+then id. Each teammate carries the team-seasons they shared with the player,
+newest first. A mid-season trade can produce two entries with the same
+`seasonYear` for different teams.
+
+```bash
+curl "http://localhost:3001/api/v1/players/42/teammates"
+curl "http://localhost:3001/api/v1/players/lebron-james/teammates?seasonMin=2010&seasonMax=2014"
+```
+
+```json
+{
+  "data": {
+    "player": { "id": 42, "slug": "lebron-james", "name": "LeBron James", "position": "F" },
+    "teammates": [
+      {
+        "player": { "id": 7, "slug": "anthony-davis", "name": "Anthony Davis", "position": "F" },
+        "shared": [
+          {
+            "seasonYear": 2020,
+            "seasonLabel": "2019-20",
+            "team": { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles", "slug": "lal" }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Errors: the same id/slug and range rules as above produce `400
+INVALID_REQUEST`; `404 PLAYER_NOT_FOUND` for an unknown id or slug.
+
 ### List teams
 
 ```

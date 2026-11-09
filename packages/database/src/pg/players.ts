@@ -6,10 +6,16 @@ import type {
   PublicPlayer,
   PublicPlayerDetail,
   PublicRosterPlayer,
+  PublicSharedStint,
   PublicTeam,
+  PublicTeammates,
 } from "@repo/types";
 import type { PlayersRepository, RosterSnapshotSource } from "../repository";
 import type { RosterSnapshot } from "../rosterGraph/RosterGraph";
+import {
+  comparePublicSharedStints,
+  comparePublicTeammates,
+} from "../publicOrdering";
 import { DEFAULT_TOP_SCORERS_LIMIT } from "../topScorers";
 
 export class PgPlayersRepository
@@ -412,5 +418,92 @@ export class PgPlayersRepository
       [teamId, seasonYear],
     );
     return result.rows;
+  }
+
+  async getPublicTeammates(
+    playerId: number,
+    seasonYearMin?: number,
+    seasonYearMax?: number,
+  ): Promise<PublicTeammates | null> {
+    const playerResult = await this.pool.query(
+      `
+      SELECT id, slug, player_name AS name, position
+      FROM players
+      WHERE id = $1
+    `,
+      [playerId],
+    );
+    const player = playerResult.rows[0];
+    if (!player) return null;
+
+    const params: number[] = [playerId];
+    let seasonClause = "";
+    if (seasonYearMin !== undefined && seasonYearMax !== undefined) {
+      seasonClause = "AND season_year >= $2 AND season_year <= $3";
+      params.push(seasonYearMin, seasonYearMax);
+    }
+
+    const result = await this.pool.query(
+      `
+      WITH stints AS (
+        SELECT team_id, season_year
+        FROM rosters
+        WHERE player_id = $1${seasonClause ? " " + seasonClause : ""}
+      ),
+      shared AS (
+        SELECT r.player_id AS "teammateId", s.team_id AS "teamId",
+               s.season_year AS "seasonYear"
+        FROM stints s
+        JOIN rosters r
+          ON r.team_id = s.team_id AND r.season_year = s.season_year
+        WHERE r.player_id != $1
+      )
+      SELECT sh."teammateId", p.slug, p.player_name AS name, p.position,
+             sh."teamId", sh."seasonYear",
+             t.abbreviation, t.team_name AS "teamName", t.city
+      FROM shared sh
+      JOIN players p ON p.id = sh."teammateId"
+      JOIN teams t ON t.id = sh."teamId"
+    `,
+      params,
+    );
+
+    const byTeammate = new Map<
+      number,
+      { player: PublicPlayer; shared: PublicSharedStint[] }
+    >();
+    for (const row of result.rows) {
+      let entry = byTeammate.get(row.teammateId);
+      if (!entry) {
+        entry = {
+          player: {
+            id: row.teammateId,
+            slug: row.slug,
+            name: row.name,
+            position: row.position,
+          },
+          shared: [],
+        };
+        byTeammate.set(row.teammateId, entry);
+      }
+      entry.shared.push({
+        seasonYear: row.seasonYear,
+        seasonLabel: formatSeasonLabel(row.seasonYear),
+        team: {
+          id: row.teamId,
+          abbreviation: row.abbreviation,
+          name: row.teamName,
+          city: row.city,
+          slug: row.abbreviation.toLowerCase(),
+        },
+      });
+    }
+
+    const teammates = Array.from(byTeammate.values());
+    for (const teammate of teammates) {
+      teammate.shared.sort(comparePublicSharedStints);
+    }
+    teammates.sort(comparePublicTeammates);
+    return { player, teammates };
   }
 }

@@ -93,7 +93,6 @@ describe("InMemoryPlayersRepository public queries", () => {
   it("returns null for an unknown player", async () => {
     await expect(build().getPublicPlayerDetail(99)).resolves.toBeNull();
   });
-
   it("returns a player with no roster history", async () => {
     const detail = await build().getPublicPlayerDetail(3);
     expect(detail).toEqual({
@@ -176,6 +175,107 @@ describe("InMemoryPlayersRepository public queries", () => {
 
   it("returns an empty roster for a valid team and unknown season", async () => {
     await expect(build().getTeamRoster(10, 1999)).resolves.toEqual([]);
+  });
+});
+
+describe("InMemoryPlayersRepository.getPublicTeammates", () => {
+  const build = () => {
+    const repo = new InMemoryPlayersRepository();
+    repo.seedPlayers([
+      { id: 1, name: "Bravo", position: "G" },
+      { id: 2, name: "Alpha", position: "F" },
+      { id: 4, name: "Delta", position: "G" },
+    ]);
+    repo.seedTeams([
+      { id: 10, abbreviation: "LAL", name: "Lakers", city: "Los Angeles" },
+      { id: 20, abbreviation: "BOS", name: "Celtics", city: "Boston" },
+    ]);
+    repo.seedRoster(1, 2, 2020, 10, "Lakers");
+    repo.seedRoster(1, 4, 2020, 20, "Celtics");
+    repo.seedRoster(1, 2, 2010, 20, "Celtics");
+    return repo;
+  };
+
+  it("lists teammates with shared stints, most shared first", async () => {
+    const result = await build().getPublicTeammates(1);
+    expect(result).toEqual({
+      player: { id: 1, slug: "bravo", name: "Bravo", position: "G" },
+      teammates: [
+        {
+          player: { id: 2, slug: "alpha", name: "Alpha", position: "F" },
+          shared: [
+            {
+              seasonYear: 2020,
+              seasonLabel: "2019-20",
+              team: {
+                id: 10,
+                abbreviation: "LAL",
+                name: "Lakers",
+                city: "Los Angeles",
+                slug: "lal",
+              },
+            },
+            {
+              seasonYear: 2010,
+              seasonLabel: "2009-10",
+              team: {
+                id: 20,
+                abbreviation: "BOS",
+                name: "Celtics",
+                city: "Boston",
+                slug: "bos",
+              },
+            },
+          ],
+        },
+        {
+          player: { id: 4, slug: "delta", name: "Delta", position: "G" },
+          shared: [
+            {
+              seasonYear: 2020,
+              seasonLabel: "2019-20",
+              team: {
+                id: 20,
+                abbreviation: "BOS",
+                name: "Celtics",
+                city: "Boston",
+                slug: "bos",
+              },
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("breaks count ties by name", async () => {
+    const repo = build();
+    repo.seedRoster(1, 4, 2000, 10, "Lakers");
+    const result = await repo.getPublicTeammates(1);
+    expect(result!.teammates.map((t) => t.player.id)).toEqual([2, 4]);
+  });
+
+  it("filters by season range", async () => {
+    const result = await build().getPublicTeammates(1, 2005, 2015);
+    expect(result!.teammates).toHaveLength(1);
+    expect(result!.teammates[0].player.id).toBe(2);
+    expect(result!.teammates[0].shared).toEqual([
+      {
+        seasonYear: 2010,
+        seasonLabel: "2009-10",
+        team: {
+          id: 20,
+          abbreviation: "BOS",
+          name: "Celtics",
+          city: "Boston",
+          slug: "bos",
+        },
+      },
+    ]);
+  });
+
+  it("returns null for an unknown player", async () => {
+    await expect(build().getPublicTeammates(99)).resolves.toBeNull();
   });
 });
 

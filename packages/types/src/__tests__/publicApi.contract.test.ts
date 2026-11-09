@@ -7,7 +7,10 @@ import type {
   PublicRosterEntry,
   PublicRosterPlayer,
   PublicSeason,
+  PublicSharedStint,
   PublicTeam,
+  PublicTeammate,
+  PublicTeammates,
   PublicTeamRoster,
 } from "..";
 
@@ -153,6 +156,50 @@ describe("@repo/types public API contracts", () => {
     const season: PublicSeason = { seasonYear: 2024, seasonLabel: "2023-24" };
 
     expect(Object.keys(season).sort()).toEqual(["seasonLabel", "seasonYear"]);
+  });
+
+  it("models a shared stint as a season with a team", () => {
+    const stint: PublicSharedStint = {
+      seasonYear: 2024,
+      seasonLabel: "2023-24",
+      team: buildTeam(),
+    };
+
+    expect(Object.keys(stint).sort()).toEqual([
+      "seasonLabel",
+      "seasonYear",
+      "team",
+    ]);
+  });
+
+  it("models a teammates response with the player and ordered teammates", () => {
+    const teammate: PublicTeammate = {
+      player: {
+        id: 456,
+        slug: "teammate-player",
+        name: "Teammate Player",
+        position: "C",
+      },
+      shared: [
+        {
+          seasonYear: 2024,
+          seasonLabel: "2023-24",
+          team: buildTeam(),
+        },
+      ],
+    };
+    const teammates: PublicTeammates = {
+      player: {
+        id: 123,
+        slug: "example-player",
+        name: "Example Player",
+        position: "SF",
+      },
+      teammates: [teammate],
+    };
+
+    expect(Object.keys(teammates).sort()).toEqual(["player", "teammates"]);
+    expect(Object.keys(teammate).sort()).toEqual(["player", "shared"]);
   });
 
   it("wraps errors in the documented error envelope", () => {

@@ -12,6 +12,7 @@ import type {
   PublicPlayerDetail,
   PublicRosterPlayer,
   PublicTeam,
+  PublicTeammates,
 } from "@repo/types";
 import type { RosterSnapshot } from "./rosterGraph/RosterGraph";
 
@@ -92,6 +93,11 @@ export interface PlayersRepository {
     teamId: number,
     seasonYear: number,
   ): Promise<PublicRosterPlayer[]>;
+  getPublicTeammates(
+    playerId: number,
+    seasonYearMin?: number,
+    seasonYearMax?: number,
+  ): Promise<PublicTeammates | null>;
 }
 
 /** Bulk read of the roster graph, for building in-memory indexes. */

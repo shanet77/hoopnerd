@@ -129,6 +129,33 @@ export class RosterGraph {
     return ids;
   }
 
+  /**
+   * Every teammate mapped to the team-seasons they shared with the player,
+   * newest first, in one pass over the player's stints.
+   */
+  teammateStints(
+    playerId: number,
+    range?: SeasonRange,
+  ): Map<number, SharedStint[]> {
+    const byTeammate = new Map<number, SharedStint[]>();
+    for (const stint of this.stintsInRange(playerId, range)) {
+      const roster = this.rosterByTeamSeason.get(
+        teamSeasonKey(stint.teamId, stint.seasonYear),
+      );
+      for (const id of roster ?? []) {
+        if (id === playerId) continue;
+        const stints = byTeammate.get(id) ?? [];
+        stints.push({
+          teamId: stint.teamId,
+          teamName: this.teams.get(stint.teamId)?.name ?? "",
+          seasonYear: stint.seasonYear,
+        });
+        byTeammate.set(id, stints);
+      }
+    }
+    return byTeammate;
+  }
+
   private *stintsInRange(playerId: number, range?: SeasonRange) {
     for (const stint of this.stintsByPlayer.get(playerId) ?? []) {
       if (

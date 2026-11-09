@@ -85,6 +85,30 @@ export interface PublicSeason {
   seasonLabel: string;
 }
 
+/** One team-season two players shared. */
+export interface PublicSharedStint {
+  /** The season's ending calendar year. `2024` means the 2023-24 season. */
+  seasonYear: number;
+  /** Display label for the season, e.g. "2023-24". */
+  seasonLabel: string;
+  /** The team both players were rostered on that season. */
+  team: PublicTeam;
+}
+
+/** A teammate of a player, with the team-seasons they shared. */
+export interface PublicTeammate {
+  player: PublicPlayer;
+  /** Shared team-seasons, newest first. */
+  shared: PublicSharedStint[];
+}
+
+/** Response of the player teammates endpoint. */
+export interface PublicTeammates {
+  player: PublicPlayer;
+  /** Ordered by shared-stint count desc, then name, then id. */
+  teammates: PublicTeammate[];
+}
+
 /** Documented public API error codes. */
 export type PublicApiErrorCode =
   | "PLAYER_NOT_FOUND"

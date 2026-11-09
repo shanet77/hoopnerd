@@ -6,10 +6,17 @@ import type {
   PublicPlayerDetail,
   PublicRosterEntry,
   PublicRosterPlayer,
+  PublicSharedStint,
   PublicTeam,
+  PublicTeammate,
+  PublicTeammates,
 } from "@repo/types";
 import type { PlayersRepository } from "../repository";
 import { planPlayerSlugs } from "../playerSlugs";
+import {
+  comparePublicSharedStints,
+  comparePublicTeammates,
+} from "../publicOrdering";
 
 export interface InMemoryPlayerSeason {
   age: number | null;
@@ -357,5 +364,67 @@ export class InMemoryPlayersRepository implements PlayersRepository {
           seasonPosition: season.position,
         };
       });
+  }
+
+  async getPublicTeammates(
+    playerId: number,
+    seasonYearMin?: number,
+    seasonYearMax?: number,
+  ): Promise<PublicTeammates | null> {
+    const player = this.players.get(playerId);
+    if (!player) return null;
+
+    const byTeammate = new Map<number, PublicSharedStint[]>();
+    for (const r of this.rosters) {
+      if (r.playerId !== playerId) continue;
+      if (
+        seasonYearMin !== undefined &&
+        seasonYearMax !== undefined &&
+        (r.seasonYear < seasonYearMin || r.seasonYear > seasonYearMax)
+      ) {
+        continue;
+      }
+      const shared = byTeammate.get(r.teammateId) ?? [];
+      shared.push({
+        seasonYear: r.seasonYear,
+        seasonLabel: formatSeasonLabel(r.seasonYear),
+        team:
+          this.teams.get(r.teamId) ?? {
+            id: r.teamId,
+            abbreviation: "",
+            name: r.teamName,
+            city: "",
+            slug: "",
+          },
+      });
+      byTeammate.set(r.teammateId, shared);
+    }
+
+    const teammates: PublicTeammate[] = [];
+    for (const [teammateId, shared] of byTeammate) {
+      const teammate = this.players.get(teammateId);
+      if (!teammate) continue;
+      shared.sort(comparePublicSharedStints);
+      teammates.push({
+        player: {
+          id: teammate.id,
+          slug: this.slugOf(teammate.id),
+          name: teammate.name,
+          position: teammate.position,
+        },
+        shared,
+      });
+    }
+    teammates.sort(comparePublicTeammates);
+
+    return {
+      player: {
+        id: player.id,
+        slug: this.slugOf(player.id),
+        name: player.name,
+        position: player.position,
+      },
+      teammates,
+    };
   }
 }

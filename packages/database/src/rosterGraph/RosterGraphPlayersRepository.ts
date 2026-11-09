@@ -4,9 +4,17 @@ import type {
   PublicPlayer,
   PublicPlayerDetail,
   PublicRosterPlayer,
+  PublicSharedStint,
   PublicTeam,
+  PublicTeammate,
+  PublicTeammates,
 } from "@repo/types";
+import { formatSeasonLabel } from "@repo/types";
 import type { PlayersRepository, RosterSnapshotSource } from "../repository";
+import {
+  comparePublicSharedStints,
+  comparePublicTeammates,
+} from "../publicOrdering";
 import { RosterGraph, toSeasonRange } from "./RosterGraph";
 
 /**
@@ -183,5 +191,40 @@ export class RosterGraphPlayersRepository implements PlayersRepository {
     seasonYear: number,
   ): Promise<PublicRosterPlayer[]> {
     return this.inner.getTeamRoster(teamId, seasonYear);
+  }
+
+  async getPublicTeammates(
+    playerId: number,
+    seasonYearMin?: number,
+    seasonYearMax?: number,
+  ): Promise<PublicTeammates | null> {
+    const graph = await this.graph();
+    const player = graph.getPublicPlayer(playerId);
+    if (!player) return null;
+
+    const range = toSeasonRange(seasonYearMin, seasonYearMax);
+    const teammates: PublicTeammate[] = [];
+    for (const [teammateId, stints] of graph.teammateStints(playerId, range)) {
+      const teammate = graph.getPublicPlayer(teammateId);
+      if (!teammate) continue;
+      teammates.push({
+        player: teammate,
+        shared: stints
+          .map((stint) => {
+            const team = graph.getPublicTeam(stint.teamId);
+            return team
+              ? {
+                  seasonYear: stint.seasonYear,
+                  seasonLabel: formatSeasonLabel(stint.seasonYear),
+                  team,
+                }
+              : null;
+          })
+          .filter((stint): stint is PublicSharedStint => stint !== null)
+          .sort(comparePublicSharedStints),
+      });
+    }
+    teammates.sort(comparePublicTeammates);
+    return { player, teammates };
   }
 }
