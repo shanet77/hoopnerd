@@ -69,6 +69,18 @@ export async function runMigrations(): Promise<void> {
     ON rosters (team_id, season_year, player_id);
   `);
 
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS player_seasons (
+      player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+      season_year INTEGER NOT NULL,
+      age SMALLINT,
+      experience SMALLINT,
+      position VARCHAR(50),
+
+      PRIMARY KEY (player_id, season_year)
+    );
+  `);
+
   // Season-range filters (CPU season presets, starting-player selection).
   await pool.query(`
     CREATE INDEX IF NOT EXISTS rosters_season_player_idx

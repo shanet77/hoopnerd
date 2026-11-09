@@ -7,6 +7,11 @@ import { splitTeamName } from './teamName';
 import { runMigrations } from './migrate';
 import { applyTopScorerRanks } from './topScorers';
 import {
+  applyPlayerSeasonInfo,
+  parsePlayerSeasonRow,
+  type PlayerSeasonInfo,
+} from './playerSeasons';
+import {
   planPlayerSeed,
   upsertSeededPlayer,
   writeSeededRosters,
@@ -46,27 +51,27 @@ async function seedDatabase() {
     await waitForDatabase();
     await runMigrations();
 
+    const file = 'player_season_info.csv';
+    const filePath = path.join(datasetsDir, file);
+    console.log(`Processing file: ${filePath}`);
+
+    const results: any[] = [];
+
+    await new Promise<void>((resolve, reject) => {
+      fs.createReadStream(filePath)
+        .pipe(csv.default())
+        .on('data', (data: any) => results.push(data))
+        .on('end', () => {
+          console.log(`Parsed ${results.length} records from ${file}`);
+          resolve();
+        })
+        .on('error', reject);
+    });
+
     const alreadySeeded = await hasSeededData();
     if (alreadySeeded) {
       console.log('Database already seeded. Skipping CSV step.');
     } else {
-      const file = 'player_season_info.csv';
-      const filePath = path.join(datasetsDir, file);
-      console.log(`Processing file: ${filePath}`);
-
-      const results: any[] = [];
-
-      await new Promise<void>((resolve, reject) => {
-        fs.createReadStream(filePath)
-          .pipe(csv.default())
-          .on('data', (data: any) => results.push(data))
-          .on('end', () => {
-            console.log(`Parsed ${results.length} records from ${file}`);
-            resolve();
-          })
-          .on('error', reject);
-      });
-
       const seasonRows: SeasonRow[] = [];
       const teamsByAbbreviation = new Map<string, { teamName: string; city: string }>();
 
@@ -134,6 +139,12 @@ async function seedDatabase() {
 
       console.log('CSV seeding completed successfully!');
     }
+
+    const playerSeasons = results
+      .map(parsePlayerSeasonRow)
+      .filter((row): row is PlayerSeasonInfo => row !== null);
+    const storedSeasons = await applyPlayerSeasonInfo(pool, playerSeasons);
+    console.log(`Stored season info for ${storedSeasons} player-seasons.`);
 
     console.log('Starting transaction ingestion...');
     await ingestTransactions(2026);
