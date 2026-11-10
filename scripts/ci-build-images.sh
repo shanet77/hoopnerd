@@ -7,9 +7,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+node_version="$(cat .nvmrc)"
+: "${node_version:?.nvmrc is empty}"
+
 build_args=(
   --platform linux/amd64
-  --build-arg NODE_VERSION="$(cat .node-version)"
+  --build-arg NODE_VERSION="${node_version}"
   --build-arg NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL:-}"
   --build-arg NEXT_PUBLIC_API_HOST="${NEXT_PUBLIC_API_HOST:-}"
   --build-arg NEXT_PUBLIC_UMAMI_WEBSITE_ID="${NEXT_PUBLIC_UMAMI_WEBSITE_ID:-}"
