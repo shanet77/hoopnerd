@@ -4,7 +4,13 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   workflow_dispatch:
     inputs:
       image_tag:
@@ -17,84 +23,51 @@ on:
         required: false
         default: false
 
-# One run per ref at a time. PR runs cancel superseded ones; main runs queue
-# so a deploy is never interrupted halfway.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
 jobs:
   test:
-    # A redeploy of an existing image was already tested when it was built.
     if: ${{ !(github.event_name == 'workflow_dispatch' && github.event.inputs.image_tag != '') }}
     runs-on: node24
     container:
-      # Pinned to the same patch release as the Dockerfiles (CVE-2026-111497 fix).
       image: docker.io/library/node:24.22.1-bookworm
       volumes:
-        # Persistent pnpm store, turbo cache and corepack downloads.
-        # Must be listed in container.valid_volumes in the runner config.
         - hoopnerd-ci-cache:/ci-cache
     env:
       COREPACK_HOME: /ci-cache/corepack
       TURBO_CACHE_DIR: /ci-cache/turbo
       TURBO_TELEMETRY_DISABLED: "1"
     steps:
-      - name: Checkout repository
-        run: |
-          set -euo pipefail
-          mkdir -p "${GITHUB_WORKSPACE}"
-          cd "${GITHUB_WORKSPACE}"
-          repo_url="https://${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git"
-          [ -d .git ] || git init -q
-          git remote remove origin 2>/dev/null || true
-          git remote add origin "${repo_url}"
-          git fetch --depth=1 origin "${GITHUB_SHA}"
-          git checkout --detach FETCH_HEAD
+      - uses: https://data.forgejo.org/actions/checkout@v4
 
       - name: Install dependencies
         run: |
-          set -euo pipefail
-          cd "${GITHUB_WORKSPACE}"
           corepack enable
           node --version
-          pnpm install --frozen-lockfile --store-dir /ci-cache/pnpm-store
+          pnpm install --frozen-lockfile --prefer-offline --store-dir /ci-cache/pnpm-store
 
-      - name: Lint
-        run: |
-          set -euo pipefail
-          cd "${GITHUB_WORKSPACE}"
-          pnpm lint
+      - name: Lint, build and test
+        run: pnpm turbo run lint build test --continue
 
-      - name: Build
-        run: |
-          set -euo pipefail
-          cd "${GITHUB_WORKSPACE}"
-          pnpm turbo run build
-
-      - name: Test
-        run: |
-          set -euo pipefail
-          cd "${GITHUB_WORKSPACE}"
-          pnpm turbo run test
-
-  # Runs in parallel with `test`. Images are pushed under their commit SHA
-  # only; nothing is deployed until `test` has passed too.
   build_images:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: linux-amd64
     outputs:
       image_tag: ${{ steps.target.outputs.image_tag }}
-      target_sha: ${{ steps.target.outputs.target_sha }}
       redeploy: ${{ steps.target.outputs.redeploy }}
-      version: ${{ steps.resolve_version.outputs.version }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Resolve target commit
         id: target
         env:
           INPUT_IMAGE_TAG: ${{ github.event.inputs.image_tag }}
         run: |
-          set -euo pipefail
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ -n "${INPUT_IMAGE_TAG}" ]; then
             if ! printf '%s' "${INPUT_IMAGE_TAG}" | grep -Eq '^[0-9a-f]{40}$'; then
               echo "ERROR: image_tag must be the full 40-char commit SHA of a previous build" >&2
@@ -107,42 +80,25 @@ jobs:
             redeploy=false
           fi
           {
-            echo "target_sha=${target}"
             echo "image_tag=${target}"
             echo "redeploy=${redeploy}"
           } >> "$GITHUB_OUTPUT"
           echo "Target commit: ${target} (redeploy=${redeploy})"
 
-      - name: Checkout repository
-        env:
-          TARGET_SHA: ${{ steps.target.outputs.target_sha }}
-        run: |
-          set -euo pipefail
-          mkdir -p "${GITHUB_WORKSPACE}"
-          cd "${GITHUB_WORKSPACE}"
-          repo_url="https://${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git"
-          [ -d .git ] || git init -q
-          git remote remove origin 2>/dev/null || true
-          git remote add origin "${repo_url}"
-          # Full history + tags: scripts/version.sh counts commits and reads tags.
-          if [ -f .git/shallow ]; then
-            git fetch --unshallow --tags --force origin "${TARGET_SHA}"
-          else
-            git fetch --tags --force origin "${TARGET_SHA}"
-          fi
-          git checkout --detach "${TARGET_SHA}"
-          git clean -fdx
+      - uses: https://data.forgejo.org/actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.image_tag }}
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Resolve version
-        id: resolve_version
+        id: version
         run: |
-          set -euo pipefail
-          cd "${GITHUB_WORKSPACE}"
-          VERSION="$(bash scripts/version.sh)"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "Resolved version: ${VERSION}"
+          version="$(bash scripts/version.sh)"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: ${version}"
 
-      - name: Build and push images to zot
+      - name: Build and push images
         if: steps.target.outputs.redeploy != 'true'
         env:
           IMAGE_BASE: ${{ secrets.IMAGE_BASE }}
@@ -150,197 +106,46 @@ jobs:
           NEXT_PUBLIC_API_HOST: ${{ vars.NEXT_PUBLIC_API_HOST }}
           NEXT_PUBLIC_UMAMI_WEBSITE_ID: ${{ vars.NEXT_PUBLIC_UMAMI_WEBSITE_ID }}
           IMAGE_TAG: ${{ steps.target.outputs.image_tag }}
-          VERSION: ${{ steps.resolve_version.outputs.version }}
-        run: |
-          set -euo pipefail
-          : "${IMAGE_BASE:?IMAGE_BASE secret is required (e.g. registry.example.com/namespace)}"
-          cd "${GITHUB_WORKSPACE}"
-          BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          LOG_DIR="$(mktemp -d)"
-          trap 'rm -rf "${LOG_DIR}"' EXIT
-          echo "Building version ${VERSION} (${IMAGE_TAG})"
-
-          podman build --platform linux/amd64 --file apps/api/Dockerfile \
-            --build-arg APP_VERSION="${VERSION}" \
-            --build-arg GIT_SHA="${IMAGE_TAG}" \
-            --build-arg BUILD_TIME="${BUILD_TIME}" \
-            --tag "${IMAGE_BASE}/hoopnerd-api:${IMAGE_TAG}" \
-            --tag "${IMAGE_BASE}/hoopnerd-api:${VERSION}" \
-            . >"${LOG_DIR}/api.log" 2>&1 &
-          api_pid=$!
-
-          podman build --platform linux/amd64 --file apps/web/Dockerfile \
-            --build-arg NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL}" \
-            --build-arg NEXT_PUBLIC_API_HOST="${NEXT_PUBLIC_API_HOST}" \
-            --build-arg NEXT_PUBLIC_UMAMI_WEBSITE_ID="${NEXT_PUBLIC_UMAMI_WEBSITE_ID}" \
-            --build-arg NEXT_PUBLIC_APP_VERSION="${VERSION}" \
-            --tag "${IMAGE_BASE}/hoopnerd-web:${IMAGE_TAG}" \
-            --tag "${IMAGE_BASE}/hoopnerd-web:${VERSION}" \
-            . >"${LOG_DIR}/web.log" 2>&1 &
-          web_pid=$!
-
-          podman build --platform linux/amd64 --file packages/database/Dockerfile.seed \
-            --tag "${IMAGE_BASE}/hoopnerd-db-seed:${IMAGE_TAG}" \
-            . >"${LOG_DIR}/seed.log" 2>&1 &
-          seed_pid=$!
-
-          failed=0
-          for name in api web seed; do
-            pid_var="${name}_pid"
-            if wait "${!pid_var}"; then status=ok; else status=FAILED; failed=1; fi
-            echo "::group::${name} image build (${status})"
-            cat "${LOG_DIR}/${name}.log"
-            echo "::endgroup::"
-            [ "${status}" = ok ] || echo "ERROR: ${name} image build failed (log above)" >&2
-          done
-          [ "${failed}" = 0 ] || exit 1
-
-          for ref in \
-            "hoopnerd-api:${IMAGE_TAG}" "hoopnerd-api:${VERSION}" \
-            "hoopnerd-web:${IMAGE_TAG}" "hoopnerd-web:${VERSION}" \
-            "hoopnerd-db-seed:${IMAGE_TAG}"; do
-            podman push "${IMAGE_BASE}/${ref}"
-          done
-          echo "=== pushed api/web/db-seed :${IMAGE_TAG} ==="
+          VERSION: ${{ steps.version.outputs.version }}
+        run: scripts/ci-build-images.sh
 
   deploy_prod:
     needs:
       - test
       - build_images
-    # Normal runs need a green test job; redeploys of an existing image skip it.
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.build_images.result == 'success' && (needs.test.result == 'success' || needs.build_images.outputs.redeploy == 'true') }}
     runs-on: linux-amd64
     env:
-      TARGET_SHA: ${{ needs.build_images.outputs.target_sha }}
+      TARGET_SHA: ${{ needs.build_images.outputs.image_tag }}
       IMAGE_TAG: ${{ needs.build_images.outputs.image_tag }}
       APP_VERSION: ${{ needs.build_images.outputs.version }}
-      REDEPLOY: ${{ needs.build_images.outputs.redeploy }}
     steps:
-      - name: Checkout repository
-        run: |
-          set -euo pipefail
-          : "${TARGET_SHA:?TARGET_SHA missing from build_images outputs}"
-          mkdir -p "${GITHUB_WORKSPACE}"
-          cd "${GITHUB_WORKSPACE}"
-          repo_url="https://${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git"
-          [ -d .git ] || git init -q
-          git remote remove origin 2>/dev/null || true
-          git remote add origin "${repo_url}"
-          git fetch --depth=1 origin "${TARGET_SHA}"
-          git checkout --detach FETCH_HEAD
-          git clean -fdx
+      - uses: https://data.forgejo.org/actions/checkout@v4
+        with:
+          ref: ${{ needs.build_images.outputs.image_tag }}
 
       - name: Deploy to Racknerd over SSH
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          # Optional: output of `ssh-keyscan <host>`. When set, the host key is pinned.
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           REGISTRY_URL: ${{ secrets.REGISTRY_URL }}
-          # Optional: leave unset once `deployer` has a persistent `podman login`.
-          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
-          REGISTRY_NAMESPACE: ${{ secrets.REGISTRY_NAMESPACE || vars.REGISTRY_NAMESPACE }}
+          REGISTRY_NAMESPACE: ${{ secrets.REGISTRY_NAMESPACE }}
           RUN_SEED: ${{ github.event.inputs.run_seed == 'true' && 'true' || 'false' }}
-        run: |
-          set -euo pipefail
-          cd "${GITHUB_WORKSPACE}"
-          : "${DEPLOY_HOST:?DEPLOY_HOST is required}"
-          : "${DEPLOY_USER:?DEPLOY_USER is required}"
-          : "${DEPLOY_SSH_KEY:?DEPLOY_SSH_KEY is required}"
-          : "${DEPLOY_PATH:?DEPLOY_PATH is required}"
-          : "${REGISTRY_URL:?REGISTRY_URL is required}"
-          : "${REGISTRY_NAMESPACE:?REGISTRY_NAMESPACE is required}"
-          : "${IMAGE_TAG:?IMAGE_TAG is required}"
-          : "${APP_VERSION:?APP_VERSION is required}"
-          [ -f scripts/deploy-quadlet.sh ] || { echo "ERROR: scripts/deploy-quadlet.sh missing from checkout" >&2; exit 1; }
-
-          # Key material lives in a throwaway dir: this host runner is shared by other repos.
-          SSH_DIR="$(mktemp -d)"
-          DEPLOY_LOG="${SSH_DIR}/deploy.log"
-          trap 'rm -rf "${SSH_DIR}"' EXIT
-          key_file="${SSH_DIR}/id"
-          if printf '%s' "${DEPLOY_SSH_KEY}" | grep -q '^LS0t'; then
-            printf '%s' "${DEPLOY_SSH_KEY}" | base64 -d > "${key_file}"
-            printf '\n' >> "${key_file}"
-          else
-            printf '%s\n' "${DEPLOY_SSH_KEY}" > "${key_file}"
-          fi
-          chmod 600 "${key_file}"
-
-          ssh_opts=(-i "${key_file}" -o IdentitiesOnly=yes -o BatchMode=yes
-                    -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
-          if [ -n "${DEPLOY_KNOWN_HOSTS:-}" ]; then
-            printf '%s\n' "${DEPLOY_KNOWN_HOSTS}" > "${SSH_DIR}/known_hosts"
-            ssh_opts+=(-o UserKnownHostsFile="${SSH_DIR}/known_hosts" -o StrictHostKeyChecking=yes)
-          else
-            echo "WARNING: DEPLOY_KNOWN_HOSTS not set; trusting host key on first use" >&2
-            ssh_opts+=(-o StrictHostKeyChecking=accept-new)
-          fi
-
-          echo "Deploying version ${APP_VERSION} (${IMAGE_TAG}, redeploy=${REDEPLOY}, run_seed=${RUN_SEED})"
-
-          # Settings and the script travel over stdin, so no secret appears in the
-          # remote process list. The remote side buffers stdin to a private temp
-          # file first so commands inside the script can't consume it.
-          set +e
-          {
-            for v in DEPLOY_PATH TARGET_SHA IMAGE_TAG APP_VERSION REGISTRY_URL \
-                     REGISTRY_USERNAME REGISTRY_PASSWORD REGISTRY_NAMESPACE RUN_SEED; do
-              printf 'export %s=%q\n' "${v}" "${!v:-}"
-            done
-            cat scripts/deploy-quadlet.sh
-          } | ssh "${ssh_opts[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
-              'f="$(mktemp)" || exit 1; cat > "$f"; bash "$f"; rc=$?; rm -f "$f"; exit $rc' \
-              >"${DEPLOY_LOG}" 2>&1
-          SSH_RC=$?
-          set -e
-
-          cat "${DEPLOY_LOG}"
-
-          if ! grep -q '=== deploy-quadlet starting ===' "${DEPLOY_LOG}"; then
-            echo "=== DEPLOY DID NOT RUN: sentinel line not found in remote output (ssh rc=${SSH_RC}) ===" >&2
-            exit 1
-          fi
-          if [ "${SSH_RC}" -ne 0 ]; then
-            echo "=== DEPLOY FAILED: remote exited with code ${SSH_RC} ===" >&2
-            exit "${SSH_RC}"
-          fi
-          echo "=== deploy_prod complete ==="
+        run: scripts/ci-deploy.sh
 
       - name: Verify public endpoints
-        run: |
-          set -euo pipefail
-          for i in $(seq 1 9); do
-            served_sha="$(curl -fsS --max-time 15 https://api.hoopnerd.xyz/api/version \
-              | sed -n 's/.*"sha":"\([0-9a-f]*\)".*/\1/p' || true)"
-            if [ "${served_sha}" = "${IMAGE_TAG}" ] \
-              && curl -fsS --max-time 15 -o /dev/null https://api.hoopnerd.xyz/health \
-              && curl -fsS --max-time 15 -o /dev/null https://hoopnerd.xyz/; then
-              echo "Public endpoints healthy; API is serving ${served_sha}"
-              exit 0
-            fi
-            echo "Not ready (attempt ${i}/9, API sha='${served_sha:-none}'), waiting 10s..."
-            sleep 10
-          done
-          echo "Public endpoint verification failed (expected API sha ${IMAGE_TAG})" >&2
-          exit 1
+        env:
+          PUBLIC_API_BASE_URL: ${{ vars.PUBLIC_API_BASE_URL }}
+          PUBLIC_WEB_URL: ${{ vars.PUBLIC_WEB_URL }}
+        run: scripts/ci-verify-deploy.sh
 
       - name: Tag release
-        if: env.REDEPLOY != 'true'
+        if: needs.build_images.outputs.redeploy != 'true'
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          cd "${GITHUB_WORKSPACE}"
-          TAG_NAME="v${APP_VERSION}"
-          REPO_URL_WITH_TOKEN="https://git:${GITHUB_TOKEN}@${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git"
-          if git ls-remote --exit-code --tags "${REPO_URL_WITH_TOKEN}" "refs/tags/${TAG_NAME}" >/dev/null 2>&1; then
-            echo "Tag ${TAG_NAME} already exists, skipping"
-            exit 0
-          fi
-          git tag "${TAG_NAME}" "${TARGET_SHA}"
-          git push "${REPO_URL_WITH_TOKEN}" "refs/tags/${TAG_NAME}"
-          echo "Created and pushed tag ${TAG_NAME} -> ${TARGET_SHA}"
+          FORGEJO_API_URL: ${{ github.server_url }}/api/v1
+          REPOSITORY: ${{ github.repository }}
+          TOKEN: ${{ github.token }}
+        run: scripts/ci-tag-release.sh

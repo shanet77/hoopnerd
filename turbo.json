@@ -1,5 +1,5 @@
 {
-  "$schema": "https://v2-10-2.turborepo.dev/schema.json",
+  "$schema": "https://v2-11-7.turborepo.dev/schema.json",
   "globalEnv": [
     "SOCKET_SESSION_SECRET",
     "TURN_TIMEOUT_MS",
@@ -8,6 +8,9 @@
     "RATE_LIMIT_MAX"
   ],
   "tasks": {
+    "//#lint": {
+      "cache": false
+    },
     "build": {
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**", "public/dist/**"],

@@ -132,22 +132,28 @@ allows all origins (see `buildAllowedOrigins` in
 
 ## Forgejo CI/CD (Actions)
 - Workflow: `.forgejo/workflows/deploy.yml`
+- CI helpers: `scripts/ci-build-images.sh`, `scripts/ci-deploy.sh`, `scripts/ci-verify-deploy.sh`, `scripts/ci-tag-release.sh`
 - Deployment helper (executed on Racknerd via SSH): `scripts/deploy-quadlet.sh`
+- Images: one root `Dockerfile` with `api`, `web` and `seed` targets sharing a single install/build stage
 - Container orchestration: [Podman Quadlets](quadlet/) (replaces docker-compose)
 
 ### Required Forgejo Actions Secrets
 - `DEPLOY_HOST` (Racknerd host/IP)
 - `DEPLOY_USER`
-- `DEPLOY_SSH_KEY` (private key with access to `DEPLOY_USER@DEPLOY_HOST`)
+- `DEPLOY_SSH_KEY` (raw OpenSSH/PEM private key with access to `DEPLOY_USER@DEPLOY_HOST`)
 - `DEPLOY_PATH` (repo checkout path on the VPS)
 - `IMAGE_BASE` (image prefix, e.g. `registry.example.com/hoopnerd`)
 - `REGISTRY_URL` (registry host)
-- `REGISTRY_USERNAME`
-- `REGISTRY_PASSWORD`
-- `REGISTRY_NAMESPACE` (secret or repo/org variable of the same name)
+- `REGISTRY_NAMESPACE`
+
+The deploy user on the VPS must have a persistent `podman login` to the registry.
 
 `DEPLOY_KNOWN_HOSTS` is optional but recommended: it pins the SSH host key.
 When unset the workflow trusts the host key on first use and prints a warning.
+
+### Required Forgejo Actions Variables (repo/org `vars`)
+- `PUBLIC_API_BASE_URL` (e.g. `https://api.hoopnerd.xyz`, checked after deploy)
+- `PUBLIC_WEB_URL` (e.g. `https://hoopnerd.xyz`, checked after deploy)
 
 ### Optional Forgejo Actions Variables (repo/org `vars`)
 - `NEXT_PUBLIC_API_URL`
@@ -155,8 +161,9 @@ When unset the workflow trusts the host key on first use and prints a warning.
 - `NEXT_PUBLIC_UMAMI_WEBSITE_ID`
 
 ### Deployment Behavior
-- Pull requests run `test`.
-- Push to `main` builds `api` and `web` Docker images on `dockernode` and pushes them to `zot`.
+- Pull requests run `test` (lint, build and test in one turbo run).
+- Changes that only touch `docs/` or Markdown files skip the pipeline.
+- Push to `main` builds the `api`, `web` and `db-seed` images on the host runner and pushes them to `zot`.
 - Racknerd deploy then pulls tagged images from the registry and restarts services via Podman Quadlets (systemd units). No docker-compose on the VPS.
 - The Caddy reverse proxy lives in the separate `edge-proxy` repo; this deploy never touches it.
 - `workflow_dispatch` supports optional `image_tag` to redeploy an existing tag without rebuilding.

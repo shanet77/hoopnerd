@@ -13,13 +13,9 @@ set -euo pipefail
 #   REGISTRY_NAMESPACE     Registry project namespace            (required)
 #   APP_VERSION            Semver version string                 (optional)
 #   TARGET_SHA             Commit to sync the repo to            (default IMAGE_TAG)
-#   REGISTRY_USERNAME      Registry login user                   (optional*)
-#   REGISTRY_PASSWORD      Registry password                     (optional*)
-#   REGISTRY_PASSWORD_B64  Base64 registry password (alt. to the above)
 #   RUN_SEED               "true" forces the db seed to run      (optional)
 #
-#   * If no credentials are given, the existing `podman login` session of the
-#     deploy user is used (recommended: log in once with a read-only token).
+# Registry access uses the deploy user's persistent `podman login` session.
 #
 # The db seed runs only when RUN_SEED=true, on first deploy, or when
 # datasets/, packages/database/ or the seed quadlet changed since the last
@@ -72,22 +68,10 @@ changed_since_prev() {
 podman network exists hoopnerd-edge || podman network create hoopnerd-edge
 podman network exists hoopnerd-internal || podman network create --internal hoopnerd-internal
 
-# --- registry login (optional) -----------------------------------------------
+# --- registry ----------------------------------------------------------------
 REGISTRY_HOST="${REGISTRY_URL#https://}"
 REGISTRY_HOST="${REGISTRY_HOST#http://}"
 REGISTRY_HOST="${REGISTRY_HOST%%/*}"
-
-if [ -z "${REGISTRY_PASSWORD:-}" ] && [ -n "${REGISTRY_PASSWORD_B64:-}" ]; then
-  REGISTRY_PASSWORD="$(printf '%s' "${REGISTRY_PASSWORD_B64}" | base64 -d)"
-fi
-if [ -n "${REGISTRY_USERNAME:-}" ] && [ -n "${REGISTRY_PASSWORD:-}" ]; then
-  echo "Logging into ${REGISTRY_HOST}..."
-  printf '%s' "${REGISTRY_PASSWORD}" | podman login "${REGISTRY_HOST}" -u "${REGISTRY_USERNAME}" --password-stdin \
-    || { echo "ERROR: Registry login failed" >&2; exit 1; }
-else
-  echo "No registry credentials supplied; using existing podman login for ${REGISTRY_HOST}"
-fi
-unset REGISTRY_PASSWORD REGISTRY_PASSWORD_B64
 
 # --- pull images -------------------------------------------------------------
 IMAGE_PREFIX="${REGISTRY_HOST}/${REGISTRY_NAMESPACE}"
@@ -154,13 +138,8 @@ done
 if [ "${RUN_SEED}" = "true" ] \
    || changed_since_prev datasets packages/database quadlet/prod/hoopnerd-db-seed.container; then
   echo "Running database seed (forced=${RUN_SEED})..."
-  if podman pull -q "${SEED_IMAGE_SHA}"; then
-    podman tag "${SEED_IMAGE_SHA}" "${SEED_IMAGE_LOCAL}"
-  else
-    # Builds made before the seed image was published to the registry.
-    echo "Seed image not in registry; building it locally"
-    podman build --file packages/database/Dockerfile.seed --tag "${SEED_IMAGE_LOCAL}" .
-  fi
+  podman pull -q "${SEED_IMAGE_SHA}"
+  podman tag "${SEED_IMAGE_SHA}" "${SEED_IMAGE_LOCAL}"
   if ! systemctl --user start hoopnerd-db-seed.service; then
     echo "ERROR: database seed failed; app left on the previous release" >&2
     journalctl --user -u hoopnerd-db-seed.service -n 60 --no-pager >&2 || true

@@ -92,8 +92,7 @@ cd ~/project/hoopnerd
 ```bash
 export IMAGE_TAG=<git-sha>
 export REGISTRY_URL=<registry-host>
-export REGISTRY_USERNAME=<registry-user>
-# Registry credentials are optional if you've already run `podman login` as this user
+# Requires a persistent `podman login <registry-host>` for this user
 export REGISTRY_NAMESPACE=<registry-namespace>
 export DEPLOY_PATH=$HOME/project/hoopnerd
 # export RUN_SEED=true   # force the seed step

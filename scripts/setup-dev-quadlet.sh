@@ -49,7 +49,7 @@ done
 echo ""
 echo "Building db-seed image..."
 podman build \
-  --file packages/database/Dockerfile.seed \
+  --target seed \
   --tag localhost/hoopnerd-db-seed-dev:local \
   "${PROJECT_ROOT}"
 

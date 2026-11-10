@@ -218,7 +218,7 @@ importers:
         specifier: ^3.9.10
         version: 3.9.10
       turbo:
-        specifier: ^2.11.7
+        specifier: 2.11.7
         version: 2.11.7
 
   apps/api:

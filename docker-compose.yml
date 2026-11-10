@@ -22,7 +22,7 @@ services:
   db-seed:
     build:
       context: .
-      dockerfile: ./packages/database/Dockerfile.seed
+      target: seed
     container_name: connectaball-db-seed
     depends_on:
       postgres:
@@ -41,7 +41,7 @@ services:
     container_name: web
     build:
       context: .
-      dockerfile: ./apps/web/Dockerfile
+      target: web
     restart: always
     ports:
       - 3000:3000
@@ -55,7 +55,7 @@ services:
     container_name: api
     build:
       context: .
-      dockerfile: ./apps/api/Dockerfile
+      target: api
     restart: always
     ports:
       - 3001:3001

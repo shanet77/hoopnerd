@@ -19,7 +19,7 @@ services:
   db-seed:
     build:
       context: .
-      dockerfile: ./packages/database/Dockerfile.seed
+      target: seed
     container_name: hoopnerd-db-seed-dev
     depends_on:
       postgres:
