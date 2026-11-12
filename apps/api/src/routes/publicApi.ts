@@ -1,5 +1,6 @@
 import { Router, Request, Response } from "express";
 import type { PlayersRepository } from "@repo/database";
+import type { PublicGraphQueries } from "../services/publicGraph/PublicGraphService";
 import { formatSeasonLabel } from "@repo/types";
 import type {
   ApiError,
@@ -10,6 +11,7 @@ import type {
 
 type PublicApiRouterDependencies = {
   players: PlayersRepository;
+  graph: PublicGraphQueries;
 };
 
 export const DEFAULT_SEARCH_LIMIT = 20;
@@ -19,6 +21,9 @@ export const PUBLIC_CACHE_CONTROL = "public, max-age=300";
 export const INT4_MAX = 2_147_483_647;
 export const MAX_SLUG_LENGTH = 160;
 
+const SEASON_RANGE_MESSAGE =
+  'Query parameters "seasonMin" and "seasonMax" must both be four-digit season years when present, and seasonMin must not be later than seasonMax.';
+
 /**
  * Creates the versioned, read-only public API router. Mount at `/api/v1`.
  */
@@ -26,7 +31,7 @@ export function createPublicApiRouter(
   dependencies: PublicApiRouterDependencies,
 ): Router {
   const router = Router();
-  const { players } = dependencies;
+  const { players, graph } = dependencies;
 
   router.get("/players/search", async (req: Request, res: Response) => {
     const rawQuery = req.query.q;
@@ -96,12 +101,7 @@ export function createPublicApiRouter(
 
       const range = parseSeasonRange(req.query);
       if (range === null) {
-        return sendError(
-          res,
-          400,
-          "INVALID_REQUEST",
-          'Query parameters "seasonMin" and "seasonMax" must both be four-digit season years when present, and seasonMin must not be later than seasonMax.',
-        );
+        return sendError(res, 400, "INVALID_REQUEST", SEASON_RANGE_MESSAGE);
       }
 
       try {
@@ -120,6 +120,90 @@ export function createPublicApiRouter(
         sendData(res, teammates);
       } catch (error) {
         handleDatabaseError(res, error, "Public player teammates query error");
+      }
+    },
+  );
+
+  router.get(
+    "/players/:idOrSlug/path/:targetIdOrSlug",
+    async (req: Request, res: Response) => {
+      const from = parsePlayerRef(req.params.idOrSlug);
+      const to = parsePlayerRef(req.params.targetIdOrSlug);
+      if (from === null || to === null) {
+        return sendError(
+          res,
+          400,
+          "INVALID_REQUEST",
+          'Path parameters "idOrSlug" and "targetIdOrSlug" must each be a positive integer id or a player slug.',
+        );
+      }
+
+      const range = parseSeasonRange(req.query);
+      if (range === null) {
+        return sendError(res, 400, "INVALID_REQUEST", SEASON_RANGE_MESSAGE);
+      }
+
+      try {
+        const [fromId, toId] = await Promise.all([
+          resolvePlayerId(players, from),
+          resolvePlayerId(players, to),
+        ]);
+        const connection =
+          fromId === null || toId === null
+            ? null
+            : await graph.connectionPath(fromId, toId, range);
+        if (connection === null) {
+          return sendError(res, 404, "PLAYER_NOT_FOUND", "Player not found.");
+        }
+        sendData(res, connection);
+      } catch (error) {
+        handleDatabaseError(res, error, "Public connection path query error");
+      }
+    },
+  );
+
+  router.get(
+    "/players/:idOrSlug/common-teammates/:otherIdOrSlug",
+    async (req: Request, res: Response) => {
+      const player = parsePlayerRef(req.params.idOrSlug);
+      const other = parsePlayerRef(req.params.otherIdOrSlug);
+      if (player === null || other === null) {
+        return sendError(
+          res,
+          400,
+          "INVALID_REQUEST",
+          'Path parameters "idOrSlug" and "otherIdOrSlug" must each be a positive integer id or a player slug.',
+        );
+      }
+
+      const range = parseSeasonRange(req.query);
+      if (range === null) {
+        return sendError(res, 400, "INVALID_REQUEST", SEASON_RANGE_MESSAGE);
+      }
+
+      try {
+        const [playerId, otherId] = await Promise.all([
+          resolvePlayerId(players, player),
+          resolvePlayerId(players, other),
+        ]);
+        if (playerId !== null && playerId === otherId) {
+          return sendError(
+            res,
+            400,
+            "INVALID_REQUEST",
+            "Common teammates require two different players.",
+          );
+        }
+        const common =
+          playerId === null || otherId === null
+            ? null
+            : await graph.commonTeammates(playerId, otherId, range);
+        if (common === null) {
+          return sendError(res, 404, "PLAYER_NOT_FOUND", "Player not found.");
+        }
+        sendData(res, common);
+      } catch (error) {
+        handleDatabaseError(res, error, "Public common teammates query error");
       }
     },
   );

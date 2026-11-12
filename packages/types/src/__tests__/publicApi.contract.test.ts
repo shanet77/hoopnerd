@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import type {
   ApiError,
   ApiResponse,
+  PublicCommonTeammate,
+  PublicCommonTeammates,
+  PublicConnectionPath,
+  PublicPathStep,
   PublicPlayer,
   PublicPlayerDetail,
   PublicRosterEntry,
@@ -200,6 +204,71 @@ describe("@repo/types public API contracts", () => {
 
     expect(Object.keys(teammates).sort()).toEqual(["player", "teammates"]);
     expect(Object.keys(teammate).sort()).toEqual(["player", "shared"]);
+  });
+
+  it("models a connection path as ordered steps with shared stints", () => {
+    const from: PublicPlayer = {
+      id: 123,
+      slug: "example-player",
+      name: "Example Player",
+      position: "SF",
+    };
+    const to: PublicPlayer = {
+      id: 456,
+      slug: "teammate-player",
+      name: "Teammate Player",
+      position: "C",
+    };
+    const step: PublicPathStep = {
+      player: to,
+      sharedWithPrevious: [
+        { seasonYear: 2024, seasonLabel: "2023-24", team: buildTeam() },
+      ],
+    };
+    const connection: PublicConnectionPath = {
+      from,
+      to,
+      degrees: 1,
+      path: [{ player: from, sharedWithPrevious: [] }, step],
+      truncated: false,
+    };
+
+    expect(Object.keys(connection).sort()).toEqual([
+      "degrees",
+      "from",
+      "path",
+      "to",
+      "truncated",
+    ]);
+    expect(Object.keys(step).sort()).toEqual(["player", "sharedWithPrevious"]);
+  });
+
+  it("models common teammates with stints shared with each player", () => {
+    const teammate: PublicCommonTeammate = {
+      player: { id: 789, slug: "common", name: "Common", position: "G" },
+      sharedWithPlayer: [
+        { seasonYear: 2024, seasonLabel: "2023-24", team: buildTeam() },
+      ],
+      sharedWithOther: [
+        { seasonYear: 2020, seasonLabel: "2019-20", team: buildTeam() },
+      ],
+    };
+    const common: PublicCommonTeammates = {
+      player: { id: 123, slug: "a", name: "A", position: "SF" },
+      other: { id: 456, slug: "b", name: "B", position: "C" },
+      teammates: [teammate],
+    };
+
+    expect(Object.keys(common).sort()).toEqual([
+      "other",
+      "player",
+      "teammates",
+    ]);
+    expect(Object.keys(teammate).sort()).toEqual([
+      "player",
+      "sharedWithOther",
+      "sharedWithPlayer",
+    ]);
   });
 
   it("wraps errors in the documented error envelope", () => {

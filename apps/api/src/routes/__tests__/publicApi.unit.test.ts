@@ -3,6 +3,7 @@ import supertest from "supertest";
 import express from "express";
 import { createPublicApiRouter, PUBLIC_CACHE_CONTROL } from "../publicApi";
 import type { PlayersRepository } from "@repo/database";
+import type { PublicGraphQueries } from "../../services/publicGraph/PublicGraphService";
 
 const lakers = {
   id: 14,
@@ -26,7 +27,10 @@ const sampleRosterPlayer = {
   seasonPosition: "SF",
 };
 
-function createTestApp(overrides: Partial<PlayersRepository> = {}) {
+function createTestApp(
+  overrides: Partial<PlayersRepository> = {},
+  graphOverrides: Partial<PublicGraphQueries> = {},
+) {
   const players = {
     searchPublicPlayers: vi.fn().mockResolvedValue([]),
     getPublicPlayerDetail: vi.fn().mockResolvedValue(null),
@@ -38,11 +42,16 @@ function createTestApp(overrides: Partial<PlayersRepository> = {}) {
     getPublicTeammates: vi.fn().mockResolvedValue(null),
     ...overrides,
   } as unknown as PlayersRepository;
+  const graph: PublicGraphQueries = {
+    connectionPath: vi.fn().mockResolvedValue(null),
+    commonTeammates: vi.fn().mockResolvedValue(null),
+    ...graphOverrides,
+  };
 
   const app = express();
   app.use(express.json());
-  app.use("/api/v1", createPublicApiRouter({ players }));
-  return { app, players };
+  app.use("/api/v1", createPublicApiRouter({ players, graph }));
+  return { app, players, graph };
 }
 
 beforeEach(() => {
@@ -356,6 +365,240 @@ describe("GET /api/v1/players/:idOrSlug/teammates", () => {
 
     const res = await supertest(app)
       .get("/api/v1/players/123/teammates")
+      .expect(500);
+
+    expect(res.body.error.code).toBe("INTERNAL_ERROR");
+  });
+});
+
+const otherPlayer = {
+  id: 456,
+  slug: "other-player",
+  name: "Other Player",
+  position: "C",
+};
+
+const sharedStint = { seasonYear: 2024, seasonLabel: "2023-24", team: lakers };
+
+describe("GET /api/v1/players/:idOrSlug/path/:targetIdOrSlug", () => {
+  const pathPayload = {
+    from: samplePlayer,
+    to: otherPlayer,
+    degrees: 1,
+    path: [
+      { player: samplePlayer, sharedWithPrevious: [] },
+      { player: otherPlayer, sharedWithPrevious: [sharedStint] },
+    ],
+    truncated: false,
+  };
+
+  it("returns the connection path for numeric ids", async () => {
+    const { app, graph } = createTestApp(
+      {},
+      { connectionPath: vi.fn().mockResolvedValue(pathPayload) },
+    );
+
+    const res = await supertest(app)
+      .get("/api/v1/players/123/path/456")
+      .expect(200);
+
+    expect(res.body).toEqual({ data: pathPayload });
+    expect(res.headers["cache-control"]).toBe(PUBLIC_CACHE_CONTROL);
+    expect(graph.connectionPath).toHaveBeenCalledWith(123, 456, undefined);
+  });
+
+  it("resolves slugs and passes a season range through", async () => {
+    const { app, players, graph } = createTestApp(
+      {
+        getPlayerIdBySlug: vi
+          .fn()
+          .mockImplementation(async (slug: string) =>
+            slug === "example-player" ? 123 : 456,
+          ),
+      },
+      { connectionPath: vi.fn().mockResolvedValue(pathPayload) },
+    );
+
+    await supertest(app)
+      .get(
+        "/api/v1/players/example-player/path/other-player?seasonMin=2000&seasonMax=2010",
+      )
+      .expect(200);
+
+    expect(players.getPlayerIdBySlug).toHaveBeenCalledWith("example-player");
+    expect(players.getPlayerIdBySlug).toHaveBeenCalledWith("other-player");
+    expect(graph.connectionPath).toHaveBeenCalledWith(123, 456, {
+      min: 2000,
+      max: 2010,
+    });
+  });
+
+  it("returns 200 with a null path when the players are not connected", async () => {
+    const disconnected = {
+      from: samplePlayer,
+      to: otherPlayer,
+      degrees: null,
+      path: null,
+      truncated: false,
+    };
+    const { app } = createTestApp(
+      {},
+      { connectionPath: vi.fn().mockResolvedValue(disconnected) },
+    );
+
+    const res = await supertest(app)
+      .get("/api/v1/players/123/path/456")
+      .expect(200);
+
+    expect(res.body).toEqual({ data: disconnected });
+  });
+
+  it("returns 404 when either player is unknown", async () => {
+    const { app } = createTestApp();
+
+    const res = await supertest(app)
+      .get("/api/v1/players/123/path/999")
+      .expect(404);
+
+    expect(res.body.error.code).toBe("PLAYER_NOT_FOUND");
+  });
+
+  it("returns 404 for an unknown slug without searching", async () => {
+    const { app, graph } = createTestApp();
+
+    await supertest(app)
+      .get("/api/v1/players/123/path/nobody-here")
+      .expect(404);
+
+    expect(graph.connectionPath).not.toHaveBeenCalled();
+  });
+
+  it.each([["1.5/456"], ["123/abc_def"], ["0/456"]])(
+    "returns 400 for a malformed id or slug (%s)",
+    async (pair) => {
+      const { app, graph } = createTestApp();
+      await supertest(app)
+        .get(`/api/v1/players/${pair.replace("/", "/path/")}`)
+        .expect(400);
+      expect(graph.connectionPath).not.toHaveBeenCalled();
+    },
+  );
+
+  it("returns 400 for an invalid season range", async () => {
+    const { app, graph } = createTestApp();
+
+    const res = await supertest(app)
+      .get("/api/v1/players/123/path/456?seasonMin=2021&seasonMax=2020")
+      .expect(400);
+
+    expect(res.body.error.code).toBe("INVALID_REQUEST");
+    expect(graph.connectionPath).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 with the error envelope when the search fails", async () => {
+    const { app } = createTestApp(
+      {},
+      { connectionPath: vi.fn().mockRejectedValue(new Error("boom")) },
+    );
+
+    const res = await supertest(app)
+      .get("/api/v1/players/123/path/456")
+      .expect(500);
+
+    expect(res.body.error.code).toBe("INTERNAL_ERROR");
+  });
+});
+
+describe("GET /api/v1/players/:idOrSlug/common-teammates/:otherIdOrSlug", () => {
+  const commonPayload = {
+    player: samplePlayer,
+    other: otherPlayer,
+    teammates: [
+      {
+        player: { id: 789, slug: "common", name: "Common", position: "G" },
+        sharedWithPlayer: [sharedStint],
+        sharedWithOther: [sharedStint],
+      },
+    ],
+  };
+
+  it("returns common teammates for numeric ids", async () => {
+    const { app, graph } = createTestApp(
+      {},
+      { commonTeammates: vi.fn().mockResolvedValue(commonPayload) },
+    );
+
+    const res = await supertest(app)
+      .get("/api/v1/players/123/common-teammates/456")
+      .expect(200);
+
+    expect(res.body).toEqual({ data: commonPayload });
+    expect(res.headers["cache-control"]).toBe(PUBLIC_CACHE_CONTROL);
+    expect(graph.commonTeammates).toHaveBeenCalledWith(123, 456, undefined);
+  });
+
+  it("passes a season range through", async () => {
+    const { app, graph } = createTestApp(
+      {},
+      { commonTeammates: vi.fn().mockResolvedValue(commonPayload) },
+    );
+
+    await supertest(app)
+      .get(
+        "/api/v1/players/123/common-teammates/456?seasonMin=2020&seasonMax=2020",
+      )
+      .expect(200);
+
+    expect(graph.commonTeammates).toHaveBeenCalledWith(123, 456, {
+      min: 2020,
+      max: 2020,
+    });
+  });
+
+  it("returns 400 when both refs resolve to the same player", async () => {
+    const { app, graph } = createTestApp({
+      getPlayerIdBySlug: vi.fn().mockResolvedValue(123),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/players/123/common-teammates/example-player")
+      .expect(400);
+
+    expect(res.body.error.code).toBe("INVALID_REQUEST");
+    expect(graph.commonTeammates).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when either player is unknown", async () => {
+    const { app } = createTestApp();
+
+    const res = await supertest(app)
+      .get("/api/v1/players/123/common-teammates/999")
+      .expect(404);
+
+    expect(res.body.error.code).toBe("PLAYER_NOT_FOUND");
+  });
+
+  it.each([["1.5/456"], ["123/abc_def"], ["123/456?seasonMin=2020"]])(
+    "returns 400 for invalid input (%s)",
+    async (pair) => {
+      const { app, graph } = createTestApp();
+
+      await supertest(app)
+        .get(`/api/v1/players/${pair.replace("/", "/common-teammates/")}`)
+        .expect(400);
+
+      expect(graph.commonTeammates).not.toHaveBeenCalled();
+    },
+  );
+
+  it("returns 500 with the error envelope when the query fails", async () => {
+    const { app } = createTestApp(
+      {},
+      { commonTeammates: vi.fn().mockRejectedValue(new Error("boom")) },
+    );
+
+    const res = await supertest(app)
+      .get("/api/v1/players/123/common-teammates/456")
       .expect(500);
 
     expect(res.body.error.code).toBe("INTERNAL_ERROR");

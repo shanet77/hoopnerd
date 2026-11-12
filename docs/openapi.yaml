@@ -206,6 +206,188 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/v1/players/{idOrSlug}/path/{targetIdOrSlug}:
+    get:
+      tags: [Players]
+      summary: Find a teammate connection path between two players
+      description: |
+        Returns the shortest chain of teammates linking one player to another.
+        Each step after the first carries the team-seasons it shared with the
+        previous step, newest first. When several shortest paths exist, the
+        one through the lowest player ids is returned, so responses are
+        stable.
+
+        Players who are not connected (or not connected within the season
+        range) return `200` with `degrees` and `path` set to `null`. When
+        `truncated` is `true` the search hit its size limit before finishing,
+        so a `null` path means "not found" rather than "not connected".
+
+        A player connected to themself returns `degrees: 0` and a single-step
+        path.
+      operationId: getPlayerConnectionPath
+      parameters:
+        - name: idOrSlug
+          in: path
+          required: true
+          description: Starting player: HoopNerd player id (positive integer) or player slug.
+          schema:
+            oneOf:
+              - type: integer
+                minimum: 1
+                maximum: 2147483647
+              - type: string
+                pattern: "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$"
+                maxLength: 160
+        - name: targetIdOrSlug
+          in: path
+          required: true
+          description: Target player: HoopNerd player id (positive integer) or player slug.
+          schema:
+            oneOf:
+              - type: integer
+                minimum: 1
+                maximum: 2147483647
+              - type: string
+                pattern: "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$"
+                maxLength: 160
+        - name: seasonMin
+          in: query
+          required: false
+          description: |
+            Earliest season ending year to consider. Must be given together
+            with `seasonMax` and no later than it.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9999
+        - name: seasonMax
+          in: query
+          required: false
+          description: |
+            Latest season ending year to consider. Must be given together with
+            `seasonMin` and no earlier than it.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9999
+      responses:
+        "200":
+          description: The two players and the shortest teammate path between them, if any.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PublicConnectionPath"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          description: No player with one of the given ids or slugs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: PLAYER_NOT_FOUND
+                  message: Player not found.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/players/{idOrSlug}/common-teammates/{otherIdOrSlug}:
+    get:
+      tags: [Players]
+      summary: List teammates two players have in common
+      description: |
+        Returns everyone who was a teammate of both players, excluding the two
+        players themselves. Each common teammate carries the team-seasons they
+        shared with each player, newest first. Ordered by total shared
+        team-seasons across both players (most first), then name, then id.
+
+        The two players do not need to have played together. Both refs
+        resolving to the same player is a `400 INVALID_REQUEST`.
+      operationId: listCommonTeammates
+      parameters:
+        - name: idOrSlug
+          in: path
+          required: true
+          description: First player: HoopNerd player id (positive integer) or player slug.
+          schema:
+            oneOf:
+              - type: integer
+                minimum: 1
+                maximum: 2147483647
+              - type: string
+                pattern: "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$"
+                maxLength: 160
+        - name: otherIdOrSlug
+          in: path
+          required: true
+          description: Second player: HoopNerd player id (positive integer) or player slug.
+          schema:
+            oneOf:
+              - type: integer
+                minimum: 1
+                maximum: 2147483647
+              - type: string
+                pattern: "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$"
+                maxLength: 160
+        - name: seasonMin
+          in: query
+          required: false
+          description: |
+            Earliest season ending year to consider. Must be given together
+            with `seasonMax` and no later than it.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9999
+        - name: seasonMax
+          in: query
+          required: false
+          description: |
+            Latest season ending year to consider. Must be given together with
+            `seasonMin` and no earlier than it.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9999
+      responses:
+        "200":
+          description: Both players and the teammates they have in common.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PublicCommonTeammates"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          description: No player with one of the given ids or slugs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: PLAYER_NOT_FOUND
+                  message: Player not found.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/v1/teams:
     get:
       tags: [Teams]
@@ -418,6 +600,69 @@ components:
           description: Ordered by shared-stint count desc, then name, then id.
           items:
             $ref: "#/components/schemas/PublicTeammate"
+    PublicPathStep:
+      type: object
+      required: [player, sharedWithPrevious]
+      properties:
+        player:
+          $ref: "#/components/schemas/PublicPlayer"
+        sharedWithPrevious:
+          type: array
+          description: |
+            Team-seasons this player shared with the previous step, newest
+            first. Empty for the first step.
+          items:
+            $ref: "#/components/schemas/PublicSharedStint"
+    PublicConnectionPath:
+      type: object
+      required: [from, to, degrees, path, truncated]
+      properties:
+        from:
+          $ref: "#/components/schemas/PublicPlayer"
+        to:
+          $ref: "#/components/schemas/PublicPlayer"
+        degrees:
+          type: [integer, "null"]
+          description: Number of teammate links in the path; null when no path was found.
+          example: 2
+        path:
+          type: [array, "null"]
+          description: Steps from `from` to `to`, inclusive; null when no path was found.
+          items:
+            $ref: "#/components/schemas/PublicPathStep"
+        truncated:
+          type: boolean
+          description: True when the search stopped at its size limit before finding a path.
+          example: false
+    PublicCommonTeammate:
+      type: object
+      required: [player, sharedWithPlayer, sharedWithOther]
+      properties:
+        player:
+          $ref: "#/components/schemas/PublicPlayer"
+        sharedWithPlayer:
+          type: array
+          description: Team-seasons shared with the first player, newest first.
+          items:
+            $ref: "#/components/schemas/PublicSharedStint"
+        sharedWithOther:
+          type: array
+          description: Team-seasons shared with the second player, newest first.
+          items:
+            $ref: "#/components/schemas/PublicSharedStint"
+    PublicCommonTeammates:
+      type: object
+      required: [player, other, teammates]
+      properties:
+        player:
+          $ref: "#/components/schemas/PublicPlayer"
+        other:
+          $ref: "#/components/schemas/PublicPlayer"
+        teammates:
+          type: array
+          description: Ordered by total shared-stint count desc, then name, then id.
+          items:
+            $ref: "#/components/schemas/PublicCommonTeammate"
     PublicRosterEntry:
       type: object
       required: [seasonYear, seasonLabel, team, age, experience, position]

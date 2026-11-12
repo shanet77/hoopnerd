@@ -14,6 +14,8 @@ import { SocketMatchEventSink } from "./socket/MatchSocketAdapter";
 import { createSocketIOServer, setupSocketIO } from "./socket";
 import { createApiRouter } from "./routes/api";
 import { createPublicApiRouter } from "./routes/publicApi";
+import { ConnectionSolver } from "./services/puzzle/ConnectionSolver";
+import { PublicGraphService } from "./services/publicGraph/PublicGraphService";
 import { createRateLimiter, parseRateLimitMax } from "./middleware/rateLimit";
 
 type CreateServerDependencies = {
@@ -68,7 +70,9 @@ export const createServer = (
     createRateLimiter({ limit: parseRateLimitMax(process.env.RATE_LIMIT_MAX) }),
   );
   app.use(createApiRouter({ players, stats, solo }));
-  app.use("/api/v1", createPublicApiRouter({ players }));
+  const solver = new ConnectionSolver(players);
+  const graph = new PublicGraphService({ players, solver });
+  app.use("/api/v1", createPublicApiRouter({ players, graph }));
 
   app.use(
     (error: unknown, _req: Request, res: Response, next: NextFunction) => {
@@ -94,7 +98,7 @@ export const createServer = (
     cpuEngine: enableCpuMode ? new CpuEngine({ players }) : undefined,
   });
 
-  const soloEngine = new SoloEngine({ players, gameStates, solo });
+  const soloEngine = new SoloEngine({ players, gameStates, solo, solver });
 
   setupSocketIO(io, matchEngine, enableCpuMode, soloEngine);
 

@@ -250,6 +250,121 @@ curl "http://localhost:3001/api/v1/players/lebron-james/teammates?seasonMin=2010
 Errors: the same id/slug and range rules as above produce `400
 INVALID_REQUEST`; `404 PLAYER_NOT_FOUND` for an unknown id or slug.
 
+### Connection path
+
+```
+GET /api/v1/players/:idOrSlug/path/:targetIdOrSlug
+```
+
+Returns the shortest chain of teammates linking one player to another: the
+"degrees of separation" between them. Both path parameters accept a numeric id
+or a player slug, and `seasonMin` / `seasonMax` work the same as for player
+teammates. With a range, every link in the chain must be a team-season inside
+it.
+
+Each step after the first carries `sharedWithPrevious`, the team-seasons it
+shared with the step before it, newest first. The first step's list is empty.
+When several shortest paths exist, the one through the lowest player ids is
+returned, so the same request always gives the same answer.
+
+```bash
+curl "http://localhost:3001/api/v1/players/42/path/7"
+curl "http://localhost:3001/api/v1/players/lebron-james/path/bill-russell"
+```
+
+```json
+{
+  "data": {
+    "from": { "id": 42, "slug": "lebron-james", "name": "LeBron James", "position": "F" },
+    "to": { "id": 9, "slug": "isaiah-thomas", "name": "Isaiah Thomas", "position": "G" },
+    "degrees": 1,
+    "path": [
+      {
+        "player": { "id": 42, "slug": "lebron-james", "name": "LeBron James", "position": "F" },
+        "sharedWithPrevious": []
+      },
+      {
+        "player": { "id": 9, "slug": "isaiah-thomas", "name": "Isaiah Thomas", "position": "G" },
+        "sharedWithPrevious": [
+          {
+            "seasonYear": 2018,
+            "seasonLabel": "2017-18",
+            "team": { "id": 6, "abbreviation": "CLE", "name": "Cavaliers", "city": "Cleveland", "slug": "cle" }
+          }
+        ]
+      }
+    ],
+    "truncated": false
+  }
+}
+```
+
+Players with no connection are **not** an error: the response is `200` with
+`degrees` and `path` set to `null`. The search has a size limit; if it runs
+out before finding a path, `truncated` is `true`, meaning the path was not
+found rather than that none exists. A player asked for a path to themself gets
+`degrees: 0` and a single-step path.
+
+Errors: the id/slug and range rules above produce `400 INVALID_REQUEST`;
+`404 PLAYER_NOT_FOUND` when either player is unknown.
+
+### Common teammates
+
+```
+GET /api/v1/players/:idOrSlug/common-teammates/:otherIdOrSlug
+```
+
+Returns everyone who was a teammate of both players, not counting the two
+players themselves. The two players don't need to have played together. Both
+path parameters accept a numeric id or a player slug, and `seasonMin` /
+`seasonMax` restrict the seasons considered on both sides.
+
+Each common teammate carries `sharedWithPlayer` and `sharedWithOther`, the
+team-seasons they shared with each player, newest first. Results are ordered by
+total shared team-seasons across both players (most first), then name, then id.
+
+```bash
+curl "http://localhost:3001/api/v1/players/42/common-teammates/7"
+curl "http://localhost:3001/api/v1/players/lebron-james/common-teammates/kobe-bryant?seasonMin=2004&seasonMax=2012"
+```
+
+```json
+{
+  "data": {
+    "player": { "id": 42, "slug": "lebron-james", "name": "LeBron James", "position": "F" },
+    "other": { "id": 7, "slug": "anthony-davis", "name": "Anthony Davis", "position": "F" },
+    "teammates": [
+      {
+        "player": { "id": 31, "slug": "rajon-rondo", "name": "Rajon Rondo", "position": "G" },
+        "sharedWithPlayer": [
+          {
+            "seasonYear": 2020,
+            "seasonLabel": "2019-20",
+            "team": { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles", "slug": "lal" }
+          }
+        ],
+        "sharedWithOther": [
+          {
+            "seasonYear": 2020,
+            "seasonLabel": "2019-20",
+            "team": { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles", "slug": "lal" }
+          },
+          {
+            "seasonYear": 2018,
+            "seasonLabel": "2017-18",
+            "team": { "id": 19, "abbreviation": "NOP", "name": "Pelicans", "city": "New Orleans", "slug": "nop" }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Errors: the id/slug and range rules above, or both refs naming the same player,
+produce `400 INVALID_REQUEST`; `404 PLAYER_NOT_FOUND` when either player is
+unknown.
+
 ### List teams
 
 ```

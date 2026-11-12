@@ -109,6 +109,31 @@ export interface PublicTeammates {
   teammates: PublicTeammate[];
 }
 
+export interface PublicPathStep {
+  player: PublicPlayer;
+  sharedWithPrevious: PublicSharedStint[];
+}
+
+export interface PublicConnectionPath {
+  from: PublicPlayer;
+  to: PublicPlayer;
+  degrees: number | null;
+  path: PublicPathStep[] | null;
+  truncated: boolean;
+}
+
+export interface PublicCommonTeammate {
+  player: PublicPlayer;
+  sharedWithPlayer: PublicSharedStint[];
+  sharedWithOther: PublicSharedStint[];
+}
+
+export interface PublicCommonTeammates {
+  player: PublicPlayer;
+  other: PublicPlayer;
+  teammates: PublicCommonTeammate[];
+}
+
 /** Documented public API error codes. */
 export type PublicApiErrorCode =
   | "PLAYER_NOT_FOUND"
