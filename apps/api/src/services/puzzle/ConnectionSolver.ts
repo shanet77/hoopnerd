@@ -14,6 +14,11 @@ export interface ConnectionExploreResult {
   truncated: boolean;
 }
 
+export interface ConnectionPathResult {
+  path: number[] | null;
+  truncated: boolean;
+}
+
 const DEFAULT_MAX_HOPS = 10;
 const DEFAULT_MAX_EXPANSIONS = 2000;
 
@@ -52,7 +57,7 @@ export class ConnectionSolver {
         options.seasonYearMax,
       );
 
-      for (const neighborId of neighbors) {
+      for (const neighborId of [...neighbors].sort((a, b) => a - b)) {
         if (depths.has(neighborId)) continue;
         depths.set(neighborId, depth + 1);
         parents.set(neighborId, currentId);
@@ -79,26 +84,34 @@ export class ConnectionSolver {
     return depths.get(targetId) ?? null;
   }
 
-  async shortestPath(
+  async findPath(
     startId: number,
     targetId: number,
     options: ConnectionExploreOptions = {},
-  ): Promise<number[] | null> {
-    if (startId === targetId) return [startId];
-    const { depths, parents } = await this.explore(startId, {
+  ): Promise<ConnectionPathResult> {
+    if (startId === targetId) return { path: [startId], truncated: false };
+    const { depths, parents, truncated } = await this.explore(startId, {
       ...options,
       stopAtId: targetId,
     });
-    if (!depths.has(targetId)) return null;
+    if (!depths.has(targetId)) return { path: null, truncated };
 
     const path = [targetId];
     let cursor = targetId;
     while (cursor !== startId) {
       const parent = parents.get(cursor);
-      if (parent === undefined) return null;
+      if (parent === undefined) return { path: null, truncated };
       path.push(parent);
       cursor = parent;
     }
-    return path.reverse();
+    return { path: path.reverse(), truncated: false };
+  }
+
+  async shortestPath(
+    startId: number,
+    targetId: number,
+    options: ConnectionExploreOptions = {},
+  ): Promise<number[] | null> {
+    return (await this.findPath(startId, targetId, options)).path;
   }
 }
