@@ -1,7 +1,7 @@
 # Public NBA API (v1)
 
 A small, read-only, versioned HTTP API over the HoopNerd NBA dataset.
-The machine-readable contract is [`openapi.yaml`](./openapi.yaml) (OpenAPI 3.1).
+The machine-readable contract is [`openapi.yaml`](../apps/api/openapi.yaml) (OpenAPI 3.1).
 
 ## Base URL
 

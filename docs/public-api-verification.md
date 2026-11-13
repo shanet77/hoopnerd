@@ -5,7 +5,7 @@ Post-deploy verification for the HoopNerd public API. Run this after a deploy
 dataset, indexes, or rate limit change.
 
 - Public base URL: `https://api.hoopnerd.xyz` (path prefix `/api/v1`)
-- Contract reference: [`public-api.md`](./public-api.md), [`openapi.yaml`](./openapi.yaml)
+- Contract reference: [`public-api.md`](./public-api.md), [`openapi.yaml`](../apps/api/openapi.yaml)
 - Existing deploy gate only checks `GET /health` and the web root; this runbook
   goes further.
 

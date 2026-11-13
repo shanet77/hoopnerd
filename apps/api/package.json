@@ -10,7 +10,8 @@
     "test": "NODE_ENV=test vitest run"
   },
   "files": [
-    "dist/**"
+    "dist/**",
+    "openapi.yaml"
   ],
   "dependencies": {
     "@repo/database": "workspace:*",
