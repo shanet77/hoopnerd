@@ -186,6 +186,25 @@ export interface PublicRosterChanges {
   retained: PublicRosterPlayer[];
 }
 
+export interface PublicDatasetCounts {
+  players: number;
+  teams: number;
+  seasons: number;
+  rosterEntries: number;
+}
+
+export interface PublicDatasetCoverage {
+  firstSeason: PublicSeason;
+  lastSeason: PublicSeason;
+}
+
+export interface PublicDatasetMeta {
+  datasetVersion: string;
+  updatedAt: string | null;
+  coverage: PublicDatasetCoverage | null;
+  counts: PublicDatasetCounts;
+}
+
 /** Documented public API error codes. */
 export type PublicApiErrorCode =
   | "PLAYER_NOT_FOUND"

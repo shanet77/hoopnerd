@@ -8,7 +8,7 @@ import databasePool, {
 } from "@repo/database";
 import type { Repositories } from "@repo/database";
 import { CpuEngine } from "./services/CpuEngine";
-import { buildAllowedOrigins, buildCorsConfig, buildPublicCorsConfig, DisallowedOriginError, isPublicApiPath } from "./serverUtils";
+import { buildAllowedOrigins, buildCorsConfig, buildPublicCorsConfig, DisallowedOriginError, isPublicApiPath, resolveBuildId } from "./serverUtils";
 import { MatchEngine } from "./services/MatchEngine";
 import { SoloEngine } from "./services/SoloEngine";
 import { SocketMatchEventSink } from "./socket/MatchSocketAdapter";
@@ -21,11 +21,13 @@ import path from "path";
 import { ConnectionSolver } from "./services/puzzle/ConnectionSolver";
 import { PublicGraphService } from "./services/publicGraph/PublicGraphService";
 import { PublicTeamService } from "./services/publicTeams/PublicTeamService";
+import { PublicDatasetService } from "./services/publicDataset/PublicDatasetService";
 import { createRateLimiter, parseRateLimitMax } from "./middleware/rateLimit";
 
 type CreateServerDependencies = {
   repositories?: Repositories;
   openApiSpec?: string;
+  buildId?: string;
 };
 
 const DEFAULT_OPENAPI_SPEC_FILE = path.resolve(__dirname, "../openapi.yaml");
@@ -49,6 +51,10 @@ export const createServer = (
     ? { repositories: dependencies.repositories, warmUp: async () => {} }
     : createProductionRepositories();
   const { players, stats, gameStates, solo } = repositories;
+  const dataset = new PublicDatasetService({
+    dataset: repositories.dataset,
+    buildId: dependencies.buildId ?? resolveBuildId(process.env.GIT_SHA),
+  });
 
   const allowedOrigins = buildAllowedOrigins(
     process.env.NODE_ENV,
@@ -92,7 +98,10 @@ export const createServer = (
     players,
     resolveFranchise: createFranchiseResolver(),
   });
-  app.use("/api/v1", createPublicApiRouter({ players, graph, teams }));
+  app.use(
+    "/api/v1",
+    createPublicApiRouter({ players, graph, teams, dataset }),
+  );
 
   app.use(
     (error: unknown, _req: Request, res: Response, next: NextFunction) => {
@@ -122,7 +131,15 @@ export const createServer = (
 
   setupSocketIO(io, matchEngine, enableCpuMode, soloEngine);
 
-  return { app, server, matchEngine, soloEngine, warmUp };
+  return {
+    app,
+    server,
+    matchEngine,
+    soloEngine,
+    warmUp: async () => {
+      await Promise.all([warmUp(), dataset.meta()]);
+    },
+  };
 };
 
 /**

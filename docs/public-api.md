@@ -591,6 +591,38 @@ curl "http://localhost:3001/api/v1/teams/sea/players?seasonMin=2005&seasonMax=20
 Errors: `400 INVALID_REQUEST` for a non-three-letter abbreviation or an
 invalid season range; `404 TEAM_NOT_FOUND` for an unknown abbreviation.
 
+### Dataset meta
+
+```
+GET /api/v1/meta
+```
+
+Describes the dataset the API is serving: a `datasetVersion` fingerprint that
+changes whenever the data changes, when that version was published, the
+season coverage, and row counts. Poll it to decide when to refresh a local
+cache: if `datasetVersion` is unchanged, nothing else has changed either.
+
+```bash
+curl "http://localhost:3001/api/v1/meta"
+```
+
+```json
+{
+  "data": {
+    "datasetVersion": "10dc0a782e9e130c",
+    "updatedAt": "2026-11-01T12:00:00.000Z",
+    "coverage": {
+      "firstSeason": { "seasonYear": 1947, "seasonLabel": "1946-47" },
+      "lastSeason": { "seasonYear": 2027, "seasonLabel": "2026-27" }
+    },
+    "counts": { "players": 5012, "teams": 30, "seasons": 81, "rosterEntries": 32150 }
+  }
+}
+```
+
+`updatedAt` is `null` when the version was never recorded by a seed run, and
+`coverage` is `null` for an empty dataset.
+
 ### List seasons
 
 ```

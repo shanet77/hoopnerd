@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import type { PlayersRepository } from "@repo/database";
 import type { PublicGraphQueries } from "../services/publicGraph/PublicGraphService";
 import type { PublicTeamQueries } from "../services/publicTeams/PublicTeamService";
+import type { PublicDatasetQueries } from "../services/publicDataset/PublicDatasetService";
 import { formatSeasonLabel } from "@repo/types";
 import type {
   ApiError,
@@ -15,6 +16,7 @@ type PublicApiRouterDependencies = {
   players: PlayersRepository;
   graph: PublicGraphQueries;
   teams: PublicTeamQueries;
+  dataset: PublicDatasetQueries;
 };
 
 export const DEFAULT_SEARCH_LIMIT = 20;
@@ -40,7 +42,15 @@ export function createPublicApiRouter(
   dependencies: PublicApiRouterDependencies,
 ): Router {
   const router = Router();
-  const { players, graph, teams } = dependencies;
+  const { players, graph, teams, dataset } = dependencies;
+
+  router.get("/meta", async (_req: Request, res: Response) => {
+    try {
+      sendData(res, await dataset.meta());
+    } catch (error) {
+      handleDatabaseError(res, error, "Public dataset meta query error");
+    }
+  });
 
   router.get("/players/search", async (req: Request, res: Response) => {
     const rawQuery = req.query.q;

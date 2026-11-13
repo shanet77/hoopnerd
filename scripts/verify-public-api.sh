@@ -166,6 +166,12 @@ check_status "GET /health" 200 "$code"
 code="$(req GET /api/version)"
 check_status "GET /api/version" 200 "$code"
 
+section "Dataset meta"
+code="$(req GET /api/v1/meta)"
+check_status "GET /api/v1/meta" 200 "$code"
+check_key "meta version" "data.datasetVersion"
+check_key "meta counts" "data.counts.players"
+
 section "Discover fixtures"
 code="$(req GET /api/v1/seasons)"
 check_status "GET /api/v1/seasons" 200 "$code"

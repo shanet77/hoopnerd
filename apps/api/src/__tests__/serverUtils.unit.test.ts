@@ -9,6 +9,7 @@ import {
   parseAllowedOrigins,
   parseTimezone,
   parseWindowDays,
+  resolveBuildId,
 } from "../serverUtils";
 
 describe("serverUtils", () => {
@@ -80,5 +81,25 @@ describe("serverUtils", () => {
     expect(hasPlayerBeenUsed(room, 1)).toBe(true);
     expect(hasPlayerBeenUsed(room, 2)).toBe(true);
     expect(hasPlayerBeenUsed(room, 3)).toBe(false);
+  });
+});
+
+describe("resolveBuildId", () => {
+  const fallback = () => "fallback";
+
+  it("uses a short form of the git sha", () => {
+    expect(
+      resolveBuildId("f8fd0b2c9a1e4d7b8c6f5a3e2d1c0b9a8f7e6d5c", fallback),
+    ).toBe("f8fd0b2c9a1e");
+  });
+
+  it("falls back when the sha is missing or unknown", () => {
+    expect(resolveBuildId(undefined, fallback)).toBe("fallback");
+    expect(resolveBuildId("", fallback)).toBe("fallback");
+    expect(resolveBuildId("unknown", fallback)).toBe("fallback");
+  });
+
+  it("falls back when the sha could break the ETag", () => {
+    expect(resolveBuildId('abc"def', fallback)).toBe("fallback");
   });
 });

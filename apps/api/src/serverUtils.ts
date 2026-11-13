@@ -119,3 +119,14 @@ export const hasPlayerBeenUsed = (room: GameRoomState, playerId: number) => {
   }
   return room.moves.some((move) => move.playerId === playerId);
 };
+
+const BUILD_ID_PATTERN = /^[0-9A-Za-z._-]{1,64}$/;
+
+export function resolveBuildId(
+  gitSha: string | undefined,
+  fallback: () => string = () => Date.now().toString(36),
+): string {
+  return gitSha && gitSha !== "unknown" && BUILD_ID_PATTERN.test(gitSha)
+    ? gitSha.slice(0, 12)
+    : fallback();
+}

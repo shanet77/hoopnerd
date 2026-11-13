@@ -5,6 +5,8 @@ import { createPublicApiRouter, PUBLIC_CACHE_CONTROL } from "../publicApi";
 import type { PlayersRepository } from "@repo/database";
 import type { PublicGraphQueries } from "../../services/publicGraph/PublicGraphService";
 import type { PublicTeamQueries } from "../../services/publicTeams/PublicTeamService";
+import type { PublicDatasetQueries } from "../../services/publicDataset/PublicDatasetService";
+import type { PublicDatasetMeta } from "@repo/types";
 
 const lakers = {
   id: 14,
@@ -21,6 +23,16 @@ const samplePlayer = {
   position: "SF",
 };
 
+const sampleMeta: PublicDatasetMeta = {
+  datasetVersion: "abc123def4567890",
+  updatedAt: "2026-11-01T12:00:00.000Z",
+  coverage: {
+    firstSeason: { seasonYear: 1947, seasonLabel: "1946-47" },
+    lastSeason: { seasonYear: 2027, seasonLabel: "2026-27" },
+  },
+  counts: { players: 5000, teams: 30, seasons: 81, rosterEntries: 32000 },
+};
+
 const sampleRosterPlayer = {
   ...samplePlayer,
   age: 27,
@@ -32,6 +44,7 @@ function createTestApp(
   overrides: Partial<PlayersRepository> = {},
   graphOverrides: Partial<PublicGraphQueries> = {},
   teamOverrides: Partial<PublicTeamQueries> = {},
+  datasetOverrides: Partial<PublicDatasetQueries> = {},
 ) {
   const players = {
     searchPublicPlayers: vi.fn().mockResolvedValue([]),
@@ -55,11 +68,19 @@ function createTestApp(
     rosterChanges: vi.fn().mockResolvedValue(null),
     ...teamOverrides,
   };
+  const dataset: PublicDatasetQueries = {
+    meta: vi.fn().mockResolvedValue(sampleMeta),
+    etag: vi.fn().mockResolvedValue('W/"abc123def4567890-build1"'),
+    ...datasetOverrides,
+  };
 
   const app = express();
   app.use(express.json());
-  app.use("/api/v1", createPublicApiRouter({ players, graph, teams }));
-  return { app, players, graph, teams };
+  app.use(
+    "/api/v1",
+    createPublicApiRouter({ players, graph, teams, dataset }),
+  );
+  return { app, players, graph, teams, dataset };
 }
 
 beforeEach(() => {
@@ -993,6 +1014,28 @@ describe("unknown public API paths", () => {
     const res = await supertest(app).post("/api/v1/teams").expect(404);
 
     expect(res.body.error.code).toBe("INVALID_REQUEST");
+  });
+});
+
+describe("GET /api/v1/meta", () => {
+  it("returns the dataset meta", async () => {
+    const { app } = createTestApp();
+
+    const res = await supertest(app).get("/api/v1/meta").expect(200);
+
+    expect(res.body).toEqual({ data: sampleMeta });
+    expect(res.headers["cache-control"]).toBe(PUBLIC_CACHE_CONTROL);
+  });
+
+  it("returns 500 when the dataset cannot be described", async () => {
+    const { app } = createTestApp({}, {}, {}, {
+      meta: vi.fn().mockRejectedValue(new Error("boom")),
+    });
+
+    const res = await supertest(app).get("/api/v1/meta").expect(500);
+
+    expect(res.body.error.code).toBe("INTERNAL_ERROR");
+    expect(res.headers["cache-control"]).toBeUndefined();
   });
 });
 

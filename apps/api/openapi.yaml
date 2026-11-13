@@ -20,10 +20,38 @@ servers:
   - url: http://localhost:3001
     description: Local development
 tags:
+  - name: Dataset
   - name: Players
   - name: Teams
   - name: Seasons
 paths:
+  /api/v1/meta:
+    get:
+      tags: [Dataset]
+      summary: Describe the served dataset
+      description: |
+        Version, update time, season coverage and counts for the dataset the API
+        is serving. `datasetVersion` changes whenever the served data changes, so
+        clients can poll this endpoint to decide when to refresh cached data.
+      operationId: getDatasetMeta
+      responses:
+        "200":
+          description: The current dataset release.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PublicDatasetMeta"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/v1/players/search:
     get:
       tags: [Players]
@@ -737,6 +765,47 @@ components:
           type: string
           description: Display label for the season.
           example: 2023-24
+    PublicDatasetMeta:
+      type: object
+      required: [datasetVersion, updatedAt, coverage, counts]
+      properties:
+        datasetVersion:
+          type: string
+          description: Content fingerprint of the served data. Changes whenever the data changes.
+          example: 10dc0a782e9e130c
+        updatedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When this dataset version was first published, or null if unknown.
+          example: "2026-11-01T12:00:00.000Z"
+        coverage:
+          description: First and last seasons with roster data, or null for an empty dataset.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [firstSeason, lastSeason]
+              properties:
+                firstSeason:
+                  $ref: "#/components/schemas/PublicSeason"
+                lastSeason:
+                  $ref: "#/components/schemas/PublicSeason"
+        counts:
+          type: object
+          required: [players, teams, seasons, rosterEntries]
+          properties:
+            players:
+              type: integer
+              example: 5012
+            teams:
+              type: integer
+              example: 30
+            seasons:
+              type: integer
+              example: 81
+            rosterEntries:
+              type: integer
+              description: Player-team-season roster rows.
+              example: 32150
     PublicSharedStint:
       type: object
       description: A team-season two players were rostered on together.
