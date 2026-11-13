@@ -11,6 +11,7 @@ import type {
   PublicPlayer,
   PublicPlayerDetail,
   PublicRosterPlayer,
+  PublicSeasonTeamRoster,
   PublicTeam,
   PublicTeammates,
 } from "@repo/types";
@@ -93,6 +94,7 @@ export interface PlayersRepository {
     teamId: number,
     seasonYear: number,
   ): Promise<PublicRosterPlayer[]>;
+  getSeasonRosters(seasonYear: number): Promise<PublicSeasonTeamRoster[]>;
   getPublicTeammates(
     playerId: number,
     seasonYearMin?: number,

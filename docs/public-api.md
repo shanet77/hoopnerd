@@ -438,7 +438,8 @@ GET /api/v1/seasons
 ```
 
 Returns the distinct seasons present in the dataset, newest first, each with
-its ending year and display label. Useful for building season pickers.
+its ending year and display label. Useful for building season pickers, and
+for iterating [season rosters](#season-rosters).
 
 ```bash
 curl "http://localhost:3001/api/v1/seasons"
@@ -452,6 +453,57 @@ curl "http://localhost:3001/api/v1/seasons"
   ]
 }
 ```
+
+### Season rosters
+
+```
+GET /api/v1/seasons/:year/rosters
+```
+
+| Param  | Required | Rules |
+| ------ | -------- | ----- |
+| `year` | yes      | Four-digit season ending year, e.g. `2024` for 2023-24. |
+
+Returns every team's roster for one season in a single response, so a client
+can load a whole league snapshot without one request per team. Teams are
+ordered by name, then id; players within each team by name, then id. Only
+teams with at least one rostered player appear. A season with no rosters is
+**not** an error: it returns `200` with an empty `teams` array.
+
+A player traded mid-season appears on the roster of every team they played
+for that season. Each player carries the same `age`, `experience`, and
+`seasonPosition` as the single-team roster endpoint.
+
+```bash
+curl "http://localhost:3001/api/v1/seasons/2024/rosters"
+```
+
+```json
+{
+  "data": {
+    "seasonYear": 2024,
+    "seasonLabel": "2023-24",
+    "teams": [
+      {
+        "team": { "id": 13, "abbreviation": "LAL", "name": "Lakers", "city": "Los Angeles", "slug": "lal" },
+        "players": [
+          {
+            "id": 42,
+            "slug": "lebron-james",
+            "name": "LeBron James",
+            "position": "F",
+            "age": 39,
+            "experience": 21,
+            "seasonPosition": "PF"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Errors: `400 INVALID_REQUEST` for a `year` that is not four digits.
 
 ---
 

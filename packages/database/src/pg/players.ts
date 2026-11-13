@@ -6,6 +6,7 @@ import type {
   PublicPlayer,
   PublicPlayerDetail,
   PublicRosterPlayer,
+  PublicSeasonTeamRoster,
   PublicSharedStint,
   PublicTeam,
   PublicTeammates,
@@ -418,6 +419,55 @@ export class PgPlayersRepository
       [teamId, seasonYear],
     );
     return result.rows;
+  }
+
+  async getSeasonRosters(
+    seasonYear: number,
+  ): Promise<PublicSeasonTeamRoster[]> {
+    const result = await this.pool.query(
+      `
+      SELECT t.id AS team_id, t.abbreviation, t.team_name, t.city,
+             LOWER(t.abbreviation) AS team_slug,
+             p.id, p.slug, p.player_name AS name, p.position,
+             ps.age, ps.experience, ps.position AS season_position
+      FROM rosters r
+      JOIN teams t ON t.id = r.team_id
+      JOIN players p ON p.id = r.player_id
+      LEFT JOIN player_seasons ps
+        ON ps.player_id = p.id AND ps.season_year = r.season_year
+      WHERE r.season_year = $1
+      ORDER BY t.team_name, t.id, p.player_name, p.id
+    `,
+      [seasonYear],
+    );
+
+    const rosters: PublicSeasonTeamRoster[] = [];
+    for (const row of result.rows) {
+      let current = rosters[rosters.length - 1];
+      if (current?.team.id !== row.team_id) {
+        current = {
+          team: {
+            id: row.team_id,
+            abbreviation: row.abbreviation,
+            name: row.team_name,
+            city: row.city,
+            slug: row.team_slug,
+          },
+          players: [],
+        };
+        rosters.push(current);
+      }
+      current.players.push({
+        id: row.id,
+        slug: row.slug,
+        name: row.name,
+        position: row.position,
+        age: row.age,
+        experience: row.experience,
+        seasonPosition: row.season_position,
+      });
+    }
+    return rosters;
   }
 
   async getPublicTeammates(

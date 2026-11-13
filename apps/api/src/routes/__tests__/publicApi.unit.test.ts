@@ -39,6 +39,7 @@ function createTestApp(
     getTeamByAbbreviation: vi.fn().mockResolvedValue(null),
     getTeamRoster: vi.fn().mockResolvedValue([]),
     getSeasons: vi.fn().mockResolvedValue([]),
+    getSeasonRosters: vi.fn().mockResolvedValue([]),
     getPublicTeammates: vi.fn().mockResolvedValue(null),
     ...overrides,
   } as unknown as PlayersRepository;
@@ -733,6 +734,68 @@ describe("GET /api/v1/seasons", () => {
     });
 
     const res = await supertest(app).get("/api/v1/seasons").expect(500);
+    expect(res.body.error.code).toBe("INTERNAL_ERROR");
+  });
+});
+
+describe("GET /api/v1/seasons/:year/rosters", () => {
+  it("returns every team roster for the season", async () => {
+    const { app, players } = createTestApp({
+      getSeasonRosters: vi
+        .fn()
+        .mockResolvedValue([{ team: lakers, players: [sampleRosterPlayer] }]),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/seasons/2025/rosters")
+      .expect(200);
+
+    expect(res.body).toEqual({
+      data: {
+        seasonYear: 2025,
+        seasonLabel: "2024-25",
+        teams: [{ team: lakers, players: [sampleRosterPlayer] }],
+      },
+    });
+    expect(players.getSeasonRosters).toHaveBeenCalledWith(2025);
+  });
+
+  it("returns 200 with no teams for a season without rosters", async () => {
+    const { app } = createTestApp();
+
+    const res = await supertest(app)
+      .get("/api/v1/seasons/1900/rosters")
+      .expect(200);
+
+    expect(res.body.data).toEqual({
+      seasonYear: 1900,
+      seasonLabel: "1899-00",
+      teams: [],
+    });
+  });
+
+  it.each([["abc"], ["25"], ["20250"], ["0000"]])(
+    "returns 400 for a malformed year (%s)",
+    async (year) => {
+      const { app, players } = createTestApp();
+      const res = await supertest(app)
+        .get(`/api/v1/seasons/${year}/rosters`)
+        .expect(400);
+
+      expect(res.body.error.code).toBe("INVALID_REQUEST");
+      expect(players.getSeasonRosters).not.toHaveBeenCalled();
+    },
+  );
+
+  it("returns 500 with the error envelope when the query fails", async () => {
+    const { app } = createTestApp({
+      getSeasonRosters: vi.fn().mockRejectedValue(new Error("boom")),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/seasons/2025/rosters")
+      .expect(500);
+
     expect(res.body.error.code).toBe("INTERNAL_ERROR");
   });
 });

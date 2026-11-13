@@ -4,6 +4,7 @@ import type {
   PublicPlayer,
   PublicPlayerDetail,
   PublicRosterPlayer,
+  PublicSeasonTeamRoster,
   PublicSharedStint,
   PublicTeam,
   PublicTeammate,
@@ -191,6 +192,10 @@ export class RosterGraphPlayersRepository implements PlayersRepository {
     seasonYear: number,
   ): Promise<PublicRosterPlayer[]> {
     return this.inner.getTeamRoster(teamId, seasonYear);
+  }
+
+  getSeasonRosters(seasonYear: number): Promise<PublicSeasonTeamRoster[]> {
+    return this.inner.getSeasonRosters(seasonYear);
   }
 
   async getPublicTeammates(

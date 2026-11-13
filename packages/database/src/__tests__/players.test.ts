@@ -176,6 +176,33 @@ describe("InMemoryPlayersRepository public queries", () => {
   it("returns an empty roster for a valid team and unknown season", async () => {
     await expect(build().getTeamRoster(10, 1999)).resolves.toEqual([]);
   });
+
+  it("returns every team's roster for a season, ordered by team name", async () => {
+    const rosters = await build().getSeasonRosters(2020);
+    expect(
+      rosters.map((r) => [r.team.abbreviation, r.players.map((p) => p.name)]),
+    ).toEqual([
+      ["BOS", ["Bravo", "Delta"]],
+      ["LAL", ["Alpha", "Bravo"]],
+    ]);
+  });
+
+  it("attaches per-season attributes to season roster players", async () => {
+    const [, lakers] = await build().getSeasonRosters(2020);
+    expect(lakers?.players[0]).toEqual({
+      id: 2,
+      slug: "alpha",
+      name: "Alpha",
+      position: "F",
+      age: 24,
+      experience: null,
+      seasonPosition: "PF",
+    });
+  });
+
+  it("returns no rosters for an unknown season", async () => {
+    await expect(build().getSeasonRosters(1999)).resolves.toEqual([]);
+  });
 });
 
 describe("InMemoryPlayersRepository.getPublicTeammates", () => {

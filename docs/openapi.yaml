@@ -497,6 +497,47 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/v1/seasons/{year}/rosters:
+    get:
+      tags: [Seasons]
+      summary: Get every team's roster for a season
+      description: |
+        Returns every team's roster for one season. Teams are ordered by name,
+        then id; players within each team by name, then id. Only teams with at
+        least one rostered player appear. A season with no rosters returns
+        `200` with an empty `teams` array. A player traded mid-season appears
+        on every team they played for that season.
+      operationId: getSeasonRosters
+      parameters:
+        - name: year
+          in: path
+          required: true
+          description: Four-digit season ending year (2024 = 2023-24 season).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9999
+          example: 2024
+      responses:
+        "200":
+          description: Every team roster for the season.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PublicSeasonRosters"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   headers:
     CacheControl:
@@ -742,6 +783,34 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PublicRosterPlayer"
+    PublicSeasonTeamRoster:
+      type: object
+      required: [team, players]
+      properties:
+        team:
+          $ref: "#/components/schemas/PublicTeam"
+        players:
+          type: array
+          description: Ordered by name, then id.
+          items:
+            $ref: "#/components/schemas/PublicRosterPlayer"
+    PublicSeasonRosters:
+      type: object
+      required: [seasonYear, seasonLabel, teams]
+      properties:
+        seasonYear:
+          type: integer
+          description: Season ending year (2024 = 2023-24 season).
+          example: 2024
+        seasonLabel:
+          type: string
+          description: Display label for the season.
+          example: 2023-24
+        teams:
+          type: array
+          description: Teams with a roster that season, ordered by name, then id.
+          items:
+            $ref: "#/components/schemas/PublicSeasonTeamRoster"
     ApiError:
       type: object
       required: [error]

@@ -77,6 +77,17 @@ export interface PublicTeamRoster {
   players: PublicRosterPlayer[];
 }
 
+export interface PublicSeasonTeamRoster {
+  team: PublicTeam;
+  players: PublicRosterPlayer[];
+}
+
+export interface PublicSeasonRosters {
+  seasonYear: number;
+  seasonLabel: string;
+  teams: PublicSeasonTeamRoster[];
+}
+
 /** A season present in the dataset. */
 export interface PublicSeason {
   /** The season's ending calendar year. `2024` means the 2023-24 season. */

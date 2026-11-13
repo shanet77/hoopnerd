@@ -11,6 +11,7 @@ import type {
   PublicRosterEntry,
   PublicRosterPlayer,
   PublicSeason,
+  PublicSeasonRosters,
   PublicSharedStint,
   PublicTeam,
   PublicTeammate,
@@ -154,6 +155,21 @@ describe("@repo/types public API contracts", () => {
       "seasonPosition",
       "slug",
     ]);
+  });
+
+  it("groups a season's rosters by team", () => {
+    const rosters: PublicSeasonRosters = {
+      seasonYear: 2025,
+      seasonLabel: "2024-25",
+      teams: [{ team: buildTeam(), players: [] }],
+    };
+
+    expect(Object.keys(rosters).sort()).toEqual([
+      "seasonLabel",
+      "seasonYear",
+      "teams",
+    ]);
+    expect(Object.keys(rosters.teams[0]).sort()).toEqual(["players", "team"]);
   });
 
   it("models a season with its year and label", () => {

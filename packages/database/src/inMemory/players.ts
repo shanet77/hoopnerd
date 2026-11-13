@@ -6,6 +6,7 @@ import type {
   PublicPlayerDetail,
   PublicRosterEntry,
   PublicRosterPlayer,
+  PublicSeasonTeamRoster,
   PublicSharedStint,
   PublicTeam,
   PublicTeammate,
@@ -364,6 +365,25 @@ export class InMemoryPlayersRepository implements PlayersRepository {
           seasonPosition: season.position,
         };
       });
+  }
+
+  async getSeasonRosters(
+    seasonYear: number,
+  ): Promise<PublicSeasonTeamRoster[]> {
+    const teamIds = new Set(
+      this.rosters
+        .filter((r) => r.seasonYear === seasonYear)
+        .map((r) => r.teamId),
+    );
+    const teams = (await this.listTeams()).filter((team) =>
+      teamIds.has(team.id),
+    );
+    return Promise.all(
+      teams.map(async (team) => ({
+        team,
+        players: await this.getTeamRoster(team.id, seasonYear),
+      })),
+    );
   }
 
   async getPublicTeammates(

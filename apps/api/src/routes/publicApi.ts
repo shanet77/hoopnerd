@@ -6,6 +6,7 @@ import type {
   ApiError,
   PublicApiErrorCode,
   PublicSeason,
+  PublicSeasonRosters,
   PublicTeamRoster,
 } from "@repo/types";
 
@@ -275,6 +276,30 @@ export function createPublicApiRouter(
       sendData(res, data);
     } catch (error) {
       handleDatabaseError(res, error, "Public seasons query error");
+    }
+  });
+
+  router.get("/seasons/:year/rosters", async (req: Request, res: Response) => {
+    const seasonYear = parseSeasonYear(req.params.year);
+    if (seasonYear === null) {
+      return sendError(
+        res,
+        400,
+        "INVALID_REQUEST",
+        'Path parameter "year" must be a four-digit season year.',
+      );
+    }
+
+    try {
+      const teams = await players.getSeasonRosters(seasonYear);
+      const data: PublicSeasonRosters = {
+        seasonYear,
+        seasonLabel: formatSeasonLabel(seasonYear),
+        teams,
+      };
+      sendData(res, data);
+    } catch (error) {
+      handleDatabaseError(res, error, "Public season rosters query error");
     }
   });
 
