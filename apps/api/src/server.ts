@@ -15,6 +15,9 @@ import { SocketMatchEventSink } from "./socket/MatchSocketAdapter";
 import { createSocketIOServer, setupSocketIO } from "./socket";
 import { createApiRouter } from "./routes/api";
 import { createPublicApiRouter } from "./routes/publicApi";
+import { createDocsRouter, OPENAPI_SPEC_PATH } from "./routes/docs";
+import { readFileSync } from "fs";
+import path from "path";
 import { ConnectionSolver } from "./services/puzzle/ConnectionSolver";
 import { PublicGraphService } from "./services/publicGraph/PublicGraphService";
 import { PublicTeamService } from "./services/publicTeams/PublicTeamService";
@@ -22,7 +25,10 @@ import { createRateLimiter, parseRateLimitMax } from "./middleware/rateLimit";
 
 type CreateServerDependencies = {
   repositories?: Repositories;
+  openApiSpec?: string;
 };
+
+const DEFAULT_OPENAPI_SPEC_FILE = path.resolve(__dirname, "../openapi.yaml");
 
 /**
  * Composition root – wires all dependencies together.
@@ -58,6 +64,14 @@ export const createServer = (
   const legacyCors = cors(buildCorsConfig(allowedOrigins));
 
   app.use("/api/v1", publicCors);
+  app.use(OPENAPI_SPEC_PATH, publicCors);
+  app.use(
+    createDocsRouter({
+      spec:
+        dependencies.openApiSpec ??
+        readFileSync(DEFAULT_OPENAPI_SPEC_FILE, "utf8"),
+    }),
+  );
   app.use((req, res, next) => {
     if (isPublicApiPath(req.path)) {
       next();
