@@ -229,7 +229,7 @@ paths:
         - name: idOrSlug
           in: path
           required: true
-          description: Starting player: HoopNerd player id (positive integer) or player slug.
+          description: "Starting player: HoopNerd player id (positive integer) or player slug."
           schema:
             oneOf:
               - type: integer
@@ -241,7 +241,7 @@ paths:
         - name: targetIdOrSlug
           in: path
           required: true
-          description: Target player: HoopNerd player id (positive integer) or player slug.
+          description: "Target player: HoopNerd player id (positive integer) or player slug."
           schema:
             oneOf:
               - type: integer
@@ -317,7 +317,7 @@ paths:
         - name: idOrSlug
           in: path
           required: true
-          description: First player: HoopNerd player id (positive integer) or player slug.
+          description: "First player: HoopNerd player id (positive integer) or player slug."
           schema:
             oneOf:
               - type: integer
@@ -329,7 +329,7 @@ paths:
         - name: otherIdOrSlug
           in: path
           required: true
-          description: Second player: HoopNerd player id (positive integer) or player slug.
+          description: "Second player: HoopNerd player id (positive integer) or player slug."
           schema:
             oneOf:
               - type: integer
