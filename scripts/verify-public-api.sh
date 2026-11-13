@@ -252,12 +252,14 @@ check_json_eq "  error code" "error.code" '"TEAM_NOT_FOUND"'
 
 section "Headers"
 code="$(req GET /api/v1/teams)"
-check_header_eq "success is cacheable" "cache-control" "public, max-age=300"
+check_header_eq "success is cacheable" "cache-control" "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400"
 
 ETAG="$(header_value etag)"
 if [ -n "$ETAG" ]; then
   code="$(req GET /api/v1/teams -H "If-None-Match: $ETAG")"
   check_status "conditional GET returns 304" 304 "$code"
+  code="$(req GET /api/v1/seasons)"
+  check_header_eq "ETag tracks the dataset, not the body" "etag" "$ETAG"
 else
   bad "ETag header missing on successful response"
 fi

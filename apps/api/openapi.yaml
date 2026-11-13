@@ -11,7 +11,9 @@ info:
       never need to apply the year convention themselves.
     - Success responses are wrapped as `{ "data": ... }`.
     - Error responses are wrapped as `{ "error": { "code", "message" } }`.
-    - Successful responses are cacheable for 300 seconds; errors are not.
+    - Successful responses are cacheable for an hour (a day in shared caches)
+      and carry a weak `ETag` tied to the dataset version and API build; a
+      matching `If-None-Match` returns `304`. Errors are not cached.
     - Requests under `/api` are rate limited to 60 requests/minute per client IP
       by default.
 servers:
@@ -705,7 +707,7 @@ components:
       description: Cache directive for successful responses.
       schema:
         type: string
-      example: public, max-age=300
+      example: public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400
   schemas:
     PublicTeam:
       type: object

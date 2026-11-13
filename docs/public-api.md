@@ -92,12 +92,22 @@ the message `Unknown endpoint.`
 Successful (`200`) `/api/v1` responses carry:
 
 ```
-Cache-Control: public, max-age=300
+Cache-Control: public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400
+ETag: W/"<datasetVersion>-<build>"
 ```
 
-Errors (4xx/5xx, including `429`) are never cached. Standard Express `ETag`
-behavior is preserved, so conditional requests with `If-None-Match` can receive
-`304 Not Modified`.
+The data only changes when a new dataset is deployed, so responses are
+long-lived: browsers may reuse them for an hour and shared caches for a day.
+
+The `ETag` is derived from the dataset version and the API build, not from the
+response body, so every endpoint shares it until the next deploy. A request
+with a matching `If-None-Match` gets `304 Not Modified` before any query runs.
+The header is exposed to browser clients through CORS. To detect new data
+without revalidating each URL, poll [`/meta`](#dataset-meta) and compare
+`datasetVersion`.
+
+Errors (4xx/5xx, including `429`) are never cached and do not carry the
+dataset `ETag`.
 
 ## CORS
 

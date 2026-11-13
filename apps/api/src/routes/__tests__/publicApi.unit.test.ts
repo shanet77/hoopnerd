@@ -33,6 +33,8 @@ const sampleMeta: PublicDatasetMeta = {
   counts: { players: 5000, teams: 30, seasons: 81, rosterEntries: 32000 },
 };
 
+const sampleEtag = 'W/"abc123def4567890-build1"';
+
 const sampleRosterPlayer = {
   ...samplePlayer,
   age: 27,
@@ -70,7 +72,7 @@ function createTestApp(
   };
   const dataset: PublicDatasetQueries = {
     meta: vi.fn().mockResolvedValue(sampleMeta),
-    etag: vi.fn().mockResolvedValue('W/"abc123def4567890-build1"'),
+    etag: vi.fn().mockResolvedValue(sampleEtag),
     ...datasetOverrides,
   };
 
@@ -1070,5 +1072,84 @@ describe("public API caching", () => {
 
     const res = await supertest(app).get("/api/v1/seasons").expect(500);
     expect(res.headers["cache-control"]).toBeUndefined();
+  });
+});
+
+describe("public API conditional requests", () => {
+  it("tags successful responses with the dataset ETag", async () => {
+    const { app } = createTestApp({
+      listTeams: vi.fn().mockResolvedValue([lakers]),
+    });
+
+    const res = await supertest(app).get("/api/v1/teams").expect(200);
+
+    expect(res.headers.etag).toBe(sampleEtag);
+  });
+
+  it("answers a matching If-None-Match with 304 without querying", async () => {
+    const { app, players } = createTestApp();
+
+    const res = await supertest(app)
+      .get("/api/v1/teams")
+      .set("If-None-Match", sampleEtag)
+      .expect(304);
+
+    expect(res.headers.etag).toBe(sampleEtag);
+    expect(res.headers["cache-control"]).toBe(PUBLIC_CACHE_CONTROL);
+    expect(players.listTeams).not.toHaveBeenCalled();
+  });
+
+  it("matches a validator inside an If-None-Match list", async () => {
+    const { app } = createTestApp();
+
+    await supertest(app)
+      .get("/api/v1/seasons")
+      .set("If-None-Match", `W/"stale-build0", ${sampleEtag}`)
+      .expect(304);
+  });
+
+  it("serves a full response for a stale validator", async () => {
+    const { app, players } = createTestApp({
+      listTeams: vi.fn().mockResolvedValue([lakers]),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/teams")
+      .set("If-None-Match", 'W/"stale-build0"')
+      .expect(200);
+
+    expect(res.body).toEqual({ data: [lakers] });
+    expect(players.listTeams).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not short-circuit a wildcard If-None-Match for a missing resource", async () => {
+    const { app } = createTestApp();
+
+    await supertest(app)
+      .get("/api/v1/players/999")
+      .set("If-None-Match", "*")
+      .expect(404);
+  });
+
+  it("does not tag error responses", async () => {
+    const { app } = createTestApp();
+
+    const res = await supertest(app).get("/api/v1/players/999").expect(404);
+
+    expect(res.headers.etag).not.toBe(sampleEtag);
+  });
+
+  it("still serves data when the dataset version is unavailable", async () => {
+    const { app } = createTestApp(
+      { listTeams: vi.fn().mockResolvedValue([lakers]) },
+      {},
+      {},
+      { etag: vi.fn().mockRejectedValue(new Error("db down")) },
+    );
+
+    const res = await supertest(app).get("/api/v1/teams").expect(200);
+
+    expect(res.body).toEqual({ data: [lakers] });
+    expect(res.headers.etag).not.toBe(sampleEtag);
   });
 });

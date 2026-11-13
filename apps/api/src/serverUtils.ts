@@ -54,6 +54,7 @@ export const buildPublicCorsConfig = (): CorsOptions => ({
   origin: "*",
   credentials: false,
   methods: ["GET", "HEAD", "OPTIONS"],
+  exposedHeaders: ["ETag"],
 });
 
 /**

@@ -1,4 +1,4 @@
-import { Router, Request, Response } from "express";
+import { Router, Request, Response, NextFunction } from "express";
 import type { PlayersRepository } from "@repo/database";
 import type { PublicGraphQueries } from "../services/publicGraph/PublicGraphService";
 import type { PublicTeamQueries } from "../services/publicTeams/PublicTeamService";
@@ -21,7 +21,8 @@ type PublicApiRouterDependencies = {
 
 export const DEFAULT_SEARCH_LIMIT = 20;
 export const MAX_SEARCH_LIMIT = 50;
-export const PUBLIC_CACHE_CONTROL = "public, max-age=300";
+export const PUBLIC_CACHE_CONTROL =
+  "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400";
 
 export const INT4_MAX = 2_147_483_647;
 export const MAX_SLUG_LENGTH = 160;
@@ -43,6 +44,20 @@ export function createPublicApiRouter(
 ): Router {
   const router = Router();
   const { players, graph, teams, dataset } = dependencies;
+
+  router.use(async (req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== "GET" && req.method !== "HEAD") return next();
+    try {
+      res.set("ETag", await dataset.etag());
+    } catch {
+      return next();
+    }
+    if (req.get("If-None-Match")?.trim() !== "*" && req.fresh) {
+      res.set("Cache-Control", PUBLIC_CACHE_CONTROL).status(304).end();
+      return;
+    }
+    next();
+  });
 
   router.get("/meta", async (_req: Request, res: Response) => {
     try {
@@ -375,6 +390,7 @@ const sendError = (
   message: string,
 ): void => {
   const body: ApiError = { error: { code, message } };
+  res.removeHeader("ETag");
   res.status(status).json(body);
 };
 

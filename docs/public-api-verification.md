@@ -31,7 +31,7 @@ It checks:
 - `400 INVALID_REQUEST` for bad query/path params (missing/empty `q`, bad
   `limit`, non-integer id, bad abbreviation/season).
 - `404 PLAYER_NOT_FOUND` / `404 TEAM_NOT_FOUND`.
-- Headers: `Cache-Control: public, max-age=300` on success, `ETag` → `304`,
+- Headers: `Cache-Control: public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400` on success, a dataset `ETag` shared across endpoints → `304`,
   `Access-Control-Allow-Origin: *`, and no `Cache-Control` on errors.
 
 Exits non-zero on any failure. It **does not** test `429` — that is a deliberate,

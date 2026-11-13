@@ -52,6 +52,7 @@ describe("serverUtils", () => {
       origin: "*",
       credentials: false,
       methods: ["GET", "HEAD", "OPTIONS"],
+      exposedHeaders: ["ETag"],
     });
   });
 
