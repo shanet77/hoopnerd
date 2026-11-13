@@ -27,6 +27,9 @@ export const MAX_SLUG_LENGTH = 160;
 const ABBREVIATION_MESSAGE =
   'Path parameter "abbreviation" must be a three-letter team code.';
 
+const SEASON_MESSAGE =
+  'Query parameter "season" must be a four-digit season year.';
+
 const SEASON_RANGE_MESSAGE =
   'Query parameters "seasonMin" and "seasonMax" must both be four-digit season years when present, and seasonMin must not be later than seasonMax.';
 
@@ -233,12 +236,7 @@ export function createPublicApiRouter(
 
       const seasonYear = parseSeasonYear(req.query.season);
       if (seasonYear === null) {
-        return sendError(
-          res,
-          400,
-          "INVALID_REQUEST",
-          'Query parameter "season" must be a four-digit season year.',
-        );
+        return sendError(res, 400, "INVALID_REQUEST", SEASON_MESSAGE);
       }
 
       try {
@@ -257,6 +255,31 @@ export function createPublicApiRouter(
         sendData(res, roster);
       } catch (error) {
         handleDatabaseError(res, error, "Public team roster query error");
+      }
+    },
+  );
+
+  router.get(
+    "/teams/:abbreviation/roster/changes",
+    async (req: Request, res: Response) => {
+      const abbreviation = parseTeamAbbreviation(req.params.abbreviation);
+      if (abbreviation === null) {
+        return sendError(res, 400, "INVALID_REQUEST", ABBREVIATION_MESSAGE);
+      }
+
+      const seasonYear = parseSeasonYear(req.query.season);
+      if (seasonYear === null) {
+        return sendError(res, 400, "INVALID_REQUEST", SEASON_MESSAGE);
+      }
+
+      try {
+        const changes = await teams.rosterChanges(abbreviation, seasonYear);
+        if (changes === null) {
+          return sendError(res, 404, "TEAM_NOT_FOUND", "Team not found.");
+        }
+        sendData(res, changes);
+      } catch (error) {
+        handleDatabaseError(res, error, "Public roster changes query error");
       }
     },
   );

@@ -9,6 +9,7 @@ import type {
   PublicPathStep,
   PublicPlayer,
   PublicPlayerDetail,
+  PublicRosterChanges,
   PublicRosterEntry,
   PublicRosterPlayer,
   PublicSeason,
@@ -209,6 +210,41 @@ describe("@repo/types public API contracts", () => {
       "seasonCount",
       "seasons",
     ]);
+  });
+
+  it("models roster changes against the previous season", () => {
+    const rosterPlayer = {
+      id: 1,
+      slug: "example-player",
+      name: "Example Player",
+      position: "G",
+      age: 25,
+      experience: 3,
+      seasonPosition: "PG",
+    };
+    const changes: PublicRosterChanges = {
+      team: buildTeam(),
+      seasonYear: 2025,
+      seasonLabel: "2024-25",
+      previousSeasonYear: 2024,
+      previousSeasonLabel: "2023-24",
+      arrivals: [{ player: rosterPlayer, from: [buildTeam({ id: 2 })] }],
+      departures: [{ player: { ...rosterPlayer, id: 2 }, to: [] }],
+      retained: [{ ...rosterPlayer, id: 3 }],
+    };
+
+    expect(Object.keys(changes).sort()).toEqual([
+      "arrivals",
+      "departures",
+      "previousSeasonLabel",
+      "previousSeasonYear",
+      "retained",
+      "seasonLabel",
+      "seasonYear",
+      "team",
+    ]);
+    expect(Object.keys(changes.arrivals[0]).sort()).toEqual(["from", "player"]);
+    expect(Object.keys(changes.departures[0]).sort()).toEqual(["player", "to"]);
   });
 
   it("models a season with its year and label", () => {

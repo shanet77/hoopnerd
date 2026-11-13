@@ -431,6 +431,104 @@ curl "http://localhost:3001/api/v1/teams/LAL/roster?season=2024"
 Errors: `400 INVALID_REQUEST` for a non-three-letter abbreviation or a
 non-four-digit season; `404 TEAM_NOT_FOUND` for an unknown abbreviation.
 
+### Team roster changes
+
+```
+GET /api/v1/teams/:abbreviation/roster/changes?season=<year>
+```
+
+| Param          | Required | Rules |
+| -------------- | -------- | ----- |
+| `abbreviation` | yes      | Three letters, case-insensitive. Current or former code. |
+| `season`       | yes      | Four-digit season ending year, e.g. `2025` for 2024-25. |
+
+Compares a franchise's roster in `season` with the season before it:
+
+- `arrivals`: on the roster this season but not last season. `from` lists the
+  other teams the player was rostered on last season; it is empty for rookies
+  and players returning after time away.
+- `departures`: on the roster last season but not this season. `to` lists the
+  teams the player is rostered on this season; it is empty for players who
+  retired or left the league.
+- `retained`: on the roster in both seasons.
+
+Rosters are compared by franchise, the same way as
+[franchise players](#franchise-players), so the first season after a relocation
+compares against the old city: `OKC` in `2009` compares against the 2007-08
+`SEA` roster.
+
+Changes are based on who was rostered at any point in each season, not on
+dates. A player traded away mid-season still counts as on the roster for that
+season, so a player who stays through one season and is traded during the next
+appears in `retained`.
+
+Arrivals and retained players carry this season's `age`, `experience`, and
+`seasonPosition`; departures carry last season's. Every list is ordered by
+name, then id; `from` and `to` by team name, then id. A season with no rosters
+is not an error: it returns `200` with empty lists.
+
+```bash
+curl "http://localhost:3001/api/v1/teams/MIA/roster/changes?season=2011"
+```
+
+```json
+{
+  "data": {
+    "team": { "id": 15, "abbreviation": "MIA", "name": "Heat", "city": "Miami", "slug": "mia" },
+    "seasonYear": 2011,
+    "seasonLabel": "2010-11",
+    "previousSeasonYear": 2010,
+    "previousSeasonLabel": "2009-10",
+    "arrivals": [
+      {
+        "player": {
+          "id": 102,
+          "slug": "chris-bosh",
+          "name": "Chris Bosh",
+          "position": "F",
+          "age": 26,
+          "experience": 8,
+          "seasonPosition": "PF"
+        },
+        "from": [
+          { "id": 28, "abbreviation": "TOR", "name": "Raptors", "city": "Toronto", "slug": "tor" }
+        ]
+      }
+    ],
+    "departures": [
+      {
+        "player": {
+          "id": 140,
+          "slug": "michael-beasley",
+          "name": "Michael Beasley",
+          "position": "F",
+          "age": 21,
+          "experience": 2,
+          "seasonPosition": "PF"
+        },
+        "to": [
+          { "id": 18, "abbreviation": "MIN", "name": "Timberwolves", "city": "Minnesota", "slug": "min" }
+        ]
+      }
+    ],
+    "retained": [
+      {
+        "id": 61,
+        "slug": "dwyane-wade",
+        "name": "Dwyane Wade",
+        "position": "G",
+        "age": 29,
+        "experience": 8,
+        "seasonPosition": "SG"
+      }
+    ]
+  }
+}
+```
+
+Errors: `400 INVALID_REQUEST` for a non-three-letter abbreviation or a missing
+or non-four-digit `season`; `404 TEAM_NOT_FOUND` for an unknown abbreviation.
+
 ### Franchise players
 
 ```

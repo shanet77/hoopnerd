@@ -34,6 +34,71 @@ const buildService = () => {
   });
 };
 
+describe("PublicTeamService.rosterChanges", () => {
+  const names = (players: { name: string }[] | undefined) =>
+    players?.map((player) => player.name);
+
+  it("compares a franchise's roster with the previous season", async () => {
+    const result = await buildService().rosterChanges("SEA", 2008);
+
+    expect(result?.seasonLabel).toBe("2007-08");
+    expect(result?.previousSeasonLabel).toBe("2006-07");
+    expect(result?.arrivals).toEqual([]);
+    expect(result?.departures).toEqual([]);
+    expect(names(result?.retained)).toEqual(["Alpha", "Bravo"]);
+  });
+
+  it("follows the franchise across a relocation", async () => {
+    const result = await buildService().rosterChanges("OKC", 2009);
+
+    expect(result?.team.abbreviation).toBe("OKC");
+    expect(names(result?.retained)).toEqual(["Alpha"]);
+    expect(result?.arrivals.map((a) => [a.player.name, a.from])).toEqual([
+      ["Charlie", []],
+    ]);
+    expect(
+      result?.departures.map((d) => [
+        d.player.name,
+        d.to.map((team) => team.abbreviation),
+      ]),
+    ).toEqual([["Bravo", ["BOS"]]]);
+  });
+
+  it("names the teams an arrival played for the season before", async () => {
+    const result = await buildService().rosterChanges("BOS", 2009);
+
+    expect(
+      result?.arrivals.map((a) => [
+        a.player.name,
+        a.from.map((team) => team.abbreviation),
+      ]),
+    ).toEqual([
+      ["Bravo", ["SEA"]],
+      ["Charlie", []],
+    ]);
+  });
+
+  it("carries each player's season attributes", async () => {
+    const result = await buildService().rosterChanges("OKC", 2009);
+
+    expect(result?.arrivals[0]?.player).toEqual(
+      expect.objectContaining({ id: 3, age: null, seasonPosition: null }),
+    );
+  });
+
+  it("returns empty changes for a season without rosters", async () => {
+    const result = await buildService().rosterChanges("OKC", 1990);
+
+    expect(result).toEqual(
+      expect.objectContaining({ arrivals: [], departures: [], retained: [] }),
+    );
+  });
+
+  it("returns null for an unknown team", async () => {
+    await expect(buildService().rosterChanges("XXX", 2009)).resolves.toBeNull();
+  });
+});
+
 describe("PublicTeamService.franchisePlayers", () => {
   it("returns players across every abbreviation of the franchise", async () => {
     const result = await buildService().franchisePlayers("OKC");

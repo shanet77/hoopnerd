@@ -165,6 +165,27 @@ export interface PublicFranchisePlayers {
   players: PublicFranchisePlayer[];
 }
 
+export interface PublicRosterArrival {
+  player: PublicRosterPlayer;
+  from: PublicTeam[];
+}
+
+export interface PublicRosterDeparture {
+  player: PublicRosterPlayer;
+  to: PublicTeam[];
+}
+
+export interface PublicRosterChanges {
+  team: PublicTeam;
+  seasonYear: number;
+  seasonLabel: string;
+  previousSeasonYear: number;
+  previousSeasonLabel: string;
+  arrivals: PublicRosterArrival[];
+  departures: PublicRosterDeparture[];
+  retained: PublicRosterPlayer[];
+}
+
 /** Documented public API error codes. */
 export type PublicApiErrorCode =
   | "PLAYER_NOT_FOUND"

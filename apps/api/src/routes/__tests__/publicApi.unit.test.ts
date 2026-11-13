@@ -52,6 +52,7 @@ function createTestApp(
   };
   const teams: PublicTeamQueries = {
     franchisePlayers: vi.fn().mockResolvedValue(null),
+    rosterChanges: vi.fn().mockResolvedValue(null),
     ...teamOverrides,
   };
 
@@ -713,6 +714,81 @@ describe("GET /api/v1/teams/:abbreviation/roster", () => {
 
     const res = await supertest(app)
       .get("/api/v1/teams/LAL/roster?season=2025")
+      .expect(500);
+
+    expect(res.body.error.code).toBe("INTERNAL_ERROR");
+  });
+});
+
+describe("GET /api/v1/teams/:abbreviation/roster/changes", () => {
+  const changes = {
+    team: lakers,
+    seasonYear: 2025,
+    seasonLabel: "2024-25",
+    previousSeasonYear: 2024,
+    previousSeasonLabel: "2023-24",
+    arrivals: [{ player: sampleRosterPlayer, from: [] }],
+    departures: [],
+    retained: [],
+  };
+
+  it("returns roster changes for an uppercased abbreviation", async () => {
+    const { app, teams } = createTestApp({}, {}, {
+      rosterChanges: vi.fn().mockResolvedValue(changes),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/teams/lal/roster/changes?season=2025")
+      .expect(200);
+
+    expect(res.body).toEqual({ data: changes });
+    expect(teams.rosterChanges).toHaveBeenCalledWith("LAL", 2025);
+  });
+
+  it.each([["LA"], ["LALX"], ["L1L"]])(
+    "returns 400 for a malformed abbreviation (%s)",
+    async (abbreviation) => {
+      const { app, teams } = createTestApp();
+      const res = await supertest(app)
+        .get(`/api/v1/teams/${abbreviation}/roster/changes?season=2025`)
+        .expect(400);
+
+      expect(res.body.error.code).toBe("INVALID_REQUEST");
+      expect(teams.rosterChanges).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([[""], ["?season=abc"], ["?season=25"]])(
+    "returns 400 for a missing or malformed season (%s)",
+    async (query) => {
+      const { app } = createTestApp();
+      const res = await supertest(app)
+        .get(`/api/v1/teams/LAL/roster/changes${query}`)
+        .expect(400);
+
+      expect(res.body.error.code).toBe("INVALID_REQUEST");
+    },
+  );
+
+  it("returns 404 for an unknown team", async () => {
+    const { app } = createTestApp();
+
+    const res = await supertest(app)
+      .get("/api/v1/teams/XXX/roster/changes?season=2025")
+      .expect(404);
+
+    expect(res.body).toEqual({
+      error: { code: "TEAM_NOT_FOUND", message: "Team not found." },
+    });
+  });
+
+  it("returns 500 with the error envelope when the query fails", async () => {
+    const { app } = createTestApp({}, {}, {
+      rosterChanges: vi.fn().mockRejectedValue(new Error("boom")),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/teams/LAL/roster/changes?season=2025")
       .expect(500);
 
     expect(res.body.error.code).toBe("INTERNAL_ERROR");

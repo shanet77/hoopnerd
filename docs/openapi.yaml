@@ -471,6 +471,68 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/v1/teams/{abbreviation}/roster/changes:
+    get:
+      tags: [Teams]
+      summary: Compare a franchise's roster with the previous season
+      description: |
+        Lists arrivals (rostered this season but not last), departures
+        (rostered last season but not this one), and retained players. Rosters
+        are compared by franchise, so the first season after a relocation
+        compares against the old city. Membership means rostered at any point
+        in the season. `from` names the other teams an arrival was rostered on
+        last season; `to` names the teams a departure is rostered on this
+        season. Lists are ordered by name, then id. A season with no rosters
+        returns `200` with empty lists.
+      operationId: getTeamRosterChanges
+      parameters:
+        - name: abbreviation
+          in: path
+          required: true
+          description: Current or former three-letter team code (case-insensitive).
+          schema:
+            type: string
+            pattern: "^[A-Za-z]{3}$"
+          example: MIA
+        - name: season
+          in: query
+          required: true
+          description: Four-digit season ending year (2025 = 2024-25 season).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9999
+          example: 2011
+      responses:
+        "200":
+          description: Roster changes between the season and the one before.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PublicRosterChanges"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          description: No team with the given abbreviation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: TEAM_NOT_FOUND
+                  message: Team not found.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/v1/teams/{abbreviation}/players:
     get:
       tags: [Teams]
@@ -932,6 +994,69 @@ components:
           description: Ordered by seasonCount desc, then name, then id.
           items:
             $ref: "#/components/schemas/PublicFranchisePlayer"
+    PublicRosterArrival:
+      type: object
+      required: [player, from]
+      properties:
+        player:
+          $ref: "#/components/schemas/PublicRosterPlayer"
+        from:
+          type: array
+          description: Other teams the player was rostered on last season; empty when none.
+          items:
+            $ref: "#/components/schemas/PublicTeam"
+    PublicRosterDeparture:
+      type: object
+      required: [player, to]
+      properties:
+        player:
+          $ref: "#/components/schemas/PublicRosterPlayer"
+        to:
+          type: array
+          description: Teams the player is rostered on this season; empty when none.
+          items:
+            $ref: "#/components/schemas/PublicTeam"
+    PublicRosterChanges:
+      type: object
+      required:
+        - team
+        - seasonYear
+        - seasonLabel
+        - previousSeasonYear
+        - previousSeasonLabel
+        - arrivals
+        - departures
+        - retained
+      properties:
+        team:
+          $ref: "#/components/schemas/PublicTeam"
+        seasonYear:
+          type: integer
+          example: 2011
+        seasonLabel:
+          type: string
+          example: 2010-11
+        previousSeasonYear:
+          type: integer
+          example: 2010
+        previousSeasonLabel:
+          type: string
+          example: 2009-10
+        arrivals:
+          type: array
+          description: Players carry this season's attributes.
+          items:
+            $ref: "#/components/schemas/PublicRosterArrival"
+        departures:
+          type: array
+          description: Players carry last season's attributes.
+          items:
+            $ref: "#/components/schemas/PublicRosterDeparture"
+        retained:
+          type: array
+          description: Players carry this season's attributes.
+          items:
+            $ref: "#/components/schemas/PublicRosterPlayer"
     ApiError:
       type: object
       required: [error]
