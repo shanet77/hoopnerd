@@ -431,6 +431,68 @@ curl "http://localhost:3001/api/v1/teams/LAL/roster?season=2024"
 Errors: `400 INVALID_REQUEST` for a non-three-letter abbreviation or a
 non-four-digit season; `404 TEAM_NOT_FOUND` for an unknown abbreviation.
 
+### Franchise players
+
+```
+GET /api/v1/teams/:abbreviation/players
+```
+
+| Param          | Required | Rules |
+| -------------- | -------- | ----- |
+| `abbreviation` | yes      | Three letters, case-insensitive. Current or former code. |
+| `seasonMin`    | no       | Four-digit season year; must be given with `seasonMax`. |
+| `seasonMax`    | no       | Four-digit season year; not earlier than `seasonMin`. |
+
+Returns everyone who ever played for a franchise, with their tenure. A
+franchise spans every abbreviation it has used after relocations and renames,
+so `OKC` and `SEA` return the same players, as do `BRK` and `NJN`.
+`franchiseTeams` lists those abbreviations, oldest first, and `team` echoes the
+one you asked for. A team with no known lineage is its own franchise.
+
+The lineage follows the NBA's official franchise histories. In particular,
+Charlotte (`CHO`) owns the 1988–2002 Hornets (`CHH`) and the Bobcats (`CHA`),
+and New Orleans (`NOP`) owns the 2002–13 Hornets (`NOH`, `NOK`).
+
+Each player carries `seasonCount` (distinct seasons with the franchise),
+`firstSeason`, `lastSeason`, and every team-season with the franchise, newest
+first. Players are ordered by `seasonCount` (most first), then name, then id.
+With `seasonMin` / `seasonMax`, only team-seasons inside the range count.
+
+```bash
+curl "http://localhost:3001/api/v1/teams/OKC/players"
+curl "http://localhost:3001/api/v1/teams/sea/players?seasonMin=2005&seasonMax=2010"
+```
+
+```json
+{
+  "data": {
+    "team": { "id": 21, "abbreviation": "OKC", "name": "Thunder", "city": "Oklahoma City", "slug": "okc" },
+    "franchiseTeams": [
+      { "id": 27, "abbreviation": "SEA", "name": "SuperSonics", "city": "Seattle", "slug": "sea" },
+      { "id": 21, "abbreviation": "OKC", "name": "Thunder", "city": "Oklahoma City", "slug": "okc" }
+    ],
+    "players": [
+      {
+        "player": { "id": 88, "slug": "nick-collison", "name": "Nick Collison", "position": "F" },
+        "seasonCount": 14,
+        "firstSeason": { "seasonYear": 2005, "seasonLabel": "2004-05" },
+        "lastSeason": { "seasonYear": 2018, "seasonLabel": "2017-18" },
+        "seasons": [
+          {
+            "seasonYear": 2018,
+            "seasonLabel": "2017-18",
+            "team": { "id": 21, "abbreviation": "OKC", "name": "Thunder", "city": "Oklahoma City", "slug": "okc" }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Errors: `400 INVALID_REQUEST` for a non-three-letter abbreviation or an
+invalid season range; `404 TEAM_NOT_FOUND` for an unknown abbreviation.
+
 ### List seasons
 
 ```

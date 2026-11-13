@@ -11,7 +11,11 @@ import type {
   PublicTeammates,
 } from "@repo/types";
 import { formatSeasonLabel } from "@repo/types";
-import type { PlayersRepository, RosterSnapshotSource } from "../repository";
+import type {
+  PlayersRepository,
+  RosterSnapshotSource,
+  TeamStint,
+} from "../repository";
 import {
   comparePublicSharedStints,
   comparePublicTeammates,
@@ -196,6 +200,14 @@ export class RosterGraphPlayersRepository implements PlayersRepository {
 
   getSeasonRosters(seasonYear: number): Promise<PublicSeasonTeamRoster[]> {
     return this.inner.getSeasonRosters(seasonYear);
+  }
+
+  getTeamStints(
+    teamIds: number[],
+    seasonYearMin?: number,
+    seasonYearMax?: number,
+  ): Promise<TeamStint[]> {
+    return this.inner.getTeamStints(teamIds, seasonYearMin, seasonYearMax);
   }
 
   async getPublicTeammates(

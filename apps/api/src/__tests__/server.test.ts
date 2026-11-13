@@ -40,6 +40,7 @@ vi.mock("@repo/database", async () => {
     __esModule: true,
     default: { query: vi.fn() },
     createPgRepositories: actual.createPgRepositories,
+    createFranchiseResolver: actual.createFranchiseResolver,
     RosterGraphPlayersRepository: actual.RosterGraphPlayersRepository,
   };
 });

@@ -46,6 +46,12 @@ export interface DailyResultRecord {
   movesUsed: number;
 }
 
+export interface TeamStint {
+  player: PublicPlayer;
+  teamId: number;
+  seasonYear: number;
+}
+
 export interface PlayersRepository {
   searchPlayers(query: string): Promise<Player[]>;
   getRandomPlayer(): Promise<Player | null>;
@@ -95,6 +101,11 @@ export interface PlayersRepository {
     seasonYear: number,
   ): Promise<PublicRosterPlayer[]>;
   getSeasonRosters(seasonYear: number): Promise<PublicSeasonTeamRoster[]>;
+  getTeamStints(
+    teamIds: number[],
+    seasonYearMin?: number,
+    seasonYearMax?: number,
+  ): Promise<TeamStint[]>;
   getPublicTeammates(
     playerId: number,
     seasonYearMin?: number,

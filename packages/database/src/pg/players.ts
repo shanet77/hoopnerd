@@ -11,7 +11,11 @@ import type {
   PublicTeam,
   PublicTeammates,
 } from "@repo/types";
-import type { PlayersRepository, RosterSnapshotSource } from "../repository";
+import type {
+  PlayersRepository,
+  RosterSnapshotSource,
+  TeamStint,
+} from "../repository";
 import type { RosterSnapshot } from "../rosterGraph/RosterGraph";
 import {
   comparePublicSharedStints,
@@ -468,6 +472,35 @@ export class PgPlayersRepository
       });
     }
     return rosters;
+  }
+
+  async getTeamStints(
+    teamIds: number[],
+    seasonYearMin?: number,
+    seasonYearMax?: number,
+  ): Promise<TeamStint[]> {
+    const ranged = seasonYearMin !== undefined && seasonYearMax !== undefined;
+    const result = await this.pool.query(
+      `
+      SELECT p.id, p.slug, p.player_name AS name, p.position,
+             r.team_id, r.season_year
+      FROM rosters r
+      JOIN players p ON p.id = r.player_id
+      WHERE r.team_id = ANY($1::int[])
+        AND ($2::int IS NULL OR r.season_year BETWEEN $2 AND $3)
+    `,
+      [teamIds, ranged ? seasonYearMin : null, ranged ? seasonYearMax : null],
+    );
+    return result.rows.map((row) => ({
+      player: {
+        id: row.id,
+        slug: row.slug,
+        name: row.name,
+        position: row.position,
+      },
+      teamId: row.team_id,
+      seasonYear: row.season_year,
+    }));
   }
 
   async getPublicTeammates(

@@ -145,6 +145,26 @@ export interface PublicCommonTeammates {
   teammates: PublicCommonTeammate[];
 }
 
+export interface PublicTeamSeason {
+  seasonYear: number;
+  seasonLabel: string;
+  team: PublicTeam;
+}
+
+export interface PublicFranchisePlayer {
+  player: PublicPlayer;
+  seasonCount: number;
+  firstSeason: PublicSeason;
+  lastSeason: PublicSeason;
+  seasons: PublicTeamSeason[];
+}
+
+export interface PublicFranchisePlayers {
+  team: PublicTeam;
+  franchiseTeams: PublicTeam[];
+  players: PublicFranchisePlayer[];
+}
+
 /** Documented public API error codes. */
 export type PublicApiErrorCode =
   | "PLAYER_NOT_FOUND"

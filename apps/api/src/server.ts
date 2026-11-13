@@ -2,6 +2,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import cors from "cors";
 import { Server as HttpServer } from "http";
 import databasePool, {
+  createFranchiseResolver,
   createPgRepositories,
   RosterGraphPlayersRepository,
 } from "@repo/database";
@@ -16,6 +17,7 @@ import { createApiRouter } from "./routes/api";
 import { createPublicApiRouter } from "./routes/publicApi";
 import { ConnectionSolver } from "./services/puzzle/ConnectionSolver";
 import { PublicGraphService } from "./services/publicGraph/PublicGraphService";
+import { PublicTeamService } from "./services/publicTeams/PublicTeamService";
 import { createRateLimiter, parseRateLimitMax } from "./middleware/rateLimit";
 
 type CreateServerDependencies = {
@@ -72,7 +74,11 @@ export const createServer = (
   app.use(createApiRouter({ players, stats, solo }));
   const solver = new ConnectionSolver(players);
   const graph = new PublicGraphService({ players, solver });
-  app.use("/api/v1", createPublicApiRouter({ players, graph }));
+  const teams = new PublicTeamService({
+    players,
+    resolveFranchise: createFranchiseResolver(),
+  });
+  app.use("/api/v1", createPublicApiRouter({ players, graph, teams }));
 
   app.use(
     (error: unknown, _req: Request, res: Response, next: NextFunction) => {

@@ -34,6 +34,8 @@ export { RosterGraph } from "./rosterGraph/RosterGraph";
 export type { RosterSnapshot } from "./rosterGraph/RosterGraph";
 export { RosterGraphPlayersRepository } from "./rosterGraph/RosterGraphPlayersRepository";
 export { createInMemoryRepositories } from "./inMemory";
+export { createFranchiseResolver, FRANCHISE_LINEAGES } from "./franchises";
+export type { FranchiseLineage } from "./franchises";
 export type { InMemoryRepositories } from "./inMemory";
 export type {
   Repositories,
@@ -42,6 +44,7 @@ export type {
   StatsRepository,
   SoloRepository,
   RosterSnapshotSource,
+  TeamStint,
   SoloRunRecord,
   SoloRunRecordResult,
   DailyPuzzleRecord,

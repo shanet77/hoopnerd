@@ -12,7 +12,7 @@ import type {
   PublicTeammate,
   PublicTeammates,
 } from "@repo/types";
-import type { PlayersRepository } from "../repository";
+import type { PlayersRepository, TeamStint } from "../repository";
 import { planPlayerSlugs } from "../playerSlugs";
 import {
   comparePublicSharedStints,
@@ -384,6 +384,43 @@ export class InMemoryPlayersRepository implements PlayersRepository {
         players: await this.getTeamRoster(team.id, seasonYear),
       })),
     );
+  }
+
+  async getTeamStints(
+    teamIds: number[],
+    seasonYearMin?: number,
+    seasonYearMax?: number,
+  ): Promise<TeamStint[]> {
+    const teams = new Set(teamIds);
+    const ranged = seasonYearMin !== undefined && seasonYearMax !== undefined;
+    const seen = new Set<string>();
+    const stints: TeamStint[] = [];
+    for (const r of this.rosters) {
+      if (!teams.has(r.teamId)) continue;
+      if (
+        ranged &&
+        (r.seasonYear < seasonYearMin || r.seasonYear > seasonYearMax)
+      ) {
+        continue;
+      }
+      for (const playerId of [r.playerId, r.teammateId]) {
+        const key = `${playerId}:${r.teamId}:${r.seasonYear}`;
+        const player = this.players.get(playerId);
+        if (seen.has(key) || !player) continue;
+        seen.add(key);
+        stints.push({
+          player: {
+            id: player.id,
+            slug: this.slugOf(player.id),
+            name: player.name,
+            position: player.position,
+          },
+          teamId: r.teamId,
+          seasonYear: r.seasonYear,
+        });
+      }
+    }
+    return stints;
   }
 
   async getPublicTeammates(

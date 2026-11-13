@@ -4,6 +4,7 @@ import express from "express";
 import { createPublicApiRouter, PUBLIC_CACHE_CONTROL } from "../publicApi";
 import type { PlayersRepository } from "@repo/database";
 import type { PublicGraphQueries } from "../../services/publicGraph/PublicGraphService";
+import type { PublicTeamQueries } from "../../services/publicTeams/PublicTeamService";
 
 const lakers = {
   id: 14,
@@ -30,6 +31,7 @@ const sampleRosterPlayer = {
 function createTestApp(
   overrides: Partial<PlayersRepository> = {},
   graphOverrides: Partial<PublicGraphQueries> = {},
+  teamOverrides: Partial<PublicTeamQueries> = {},
 ) {
   const players = {
     searchPublicPlayers: vi.fn().mockResolvedValue([]),
@@ -48,11 +50,15 @@ function createTestApp(
     commonTeammates: vi.fn().mockResolvedValue(null),
     ...graphOverrides,
   };
+  const teams: PublicTeamQueries = {
+    franchisePlayers: vi.fn().mockResolvedValue(null),
+    ...teamOverrides,
+  };
 
   const app = express();
   app.use(express.json());
-  app.use("/api/v1", createPublicApiRouter({ players, graph }));
-  return { app, players, graph };
+  app.use("/api/v1", createPublicApiRouter({ players, graph, teams }));
+  return { app, players, graph, teams };
 }
 
 beforeEach(() => {
@@ -707,6 +713,99 @@ describe("GET /api/v1/teams/:abbreviation/roster", () => {
 
     const res = await supertest(app)
       .get("/api/v1/teams/LAL/roster?season=2025")
+      .expect(500);
+
+    expect(res.body.error.code).toBe("INTERNAL_ERROR");
+  });
+});
+
+describe("GET /api/v1/teams/:abbreviation/players", () => {
+  const franchise = {
+    team: lakers,
+    franchiseTeams: [lakers],
+    players: [
+      {
+        player: samplePlayer,
+        seasonCount: 1,
+        firstSeason: { seasonYear: 2025, seasonLabel: "2024-25" },
+        lastSeason: { seasonYear: 2025, seasonLabel: "2024-25" },
+        seasons: [{ seasonYear: 2025, seasonLabel: "2024-25", team: lakers }],
+      },
+    ],
+  };
+
+  it("returns the franchise's players for an uppercased abbreviation", async () => {
+    const { app, teams } = createTestApp({}, {}, {
+      franchisePlayers: vi.fn().mockResolvedValue(franchise),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/teams/lal/players")
+      .expect(200);
+
+    expect(res.body).toEqual({ data: franchise });
+    expect(teams.franchisePlayers).toHaveBeenCalledWith("LAL", undefined);
+  });
+
+  it("passes a season range through", async () => {
+    const { app, teams } = createTestApp({}, {}, {
+      franchisePlayers: vi.fn().mockResolvedValue(franchise),
+    });
+
+    await supertest(app)
+      .get("/api/v1/teams/LAL/players?seasonMin=2000&seasonMax=2010")
+      .expect(200);
+
+    expect(teams.franchisePlayers).toHaveBeenCalledWith("LAL", {
+      min: 2000,
+      max: 2010,
+    });
+  });
+
+  it.each([["LA"], ["LALX"], ["L1L"]])(
+    "returns 400 for a malformed abbreviation (%s)",
+    async (abbreviation) => {
+      const { app, teams } = createTestApp();
+      const res = await supertest(app)
+        .get(`/api/v1/teams/${abbreviation}/players`)
+        .expect(400);
+
+      expect(res.body.error.code).toBe("INVALID_REQUEST");
+      expect(teams.franchisePlayers).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([["seasonMin=2010"], ["seasonMin=2010&seasonMax=2000"]])(
+    "returns 400 for an invalid season range (%s)",
+    async (query) => {
+      const { app } = createTestApp();
+      const res = await supertest(app)
+        .get(`/api/v1/teams/LAL/players?${query}`)
+        .expect(400);
+
+      expect(res.body.error.code).toBe("INVALID_REQUEST");
+    },
+  );
+
+  it("returns 404 for an unknown team", async () => {
+    const { app } = createTestApp();
+
+    const res = await supertest(app)
+      .get("/api/v1/teams/XXX/players")
+      .expect(404);
+
+    expect(res.body).toEqual({
+      error: { code: "TEAM_NOT_FOUND", message: "Team not found." },
+    });
+  });
+
+  it("returns 500 with the error envelope when the query fails", async () => {
+    const { app } = createTestApp({}, {}, {
+      franchisePlayers: vi.fn().mockRejectedValue(new Error("boom")),
+    });
+
+    const res = await supertest(app)
+      .get("/api/v1/teams/LAL/players")
       .expect(500);
 
     expect(res.body.error.code).toBe("INTERNAL_ERROR");

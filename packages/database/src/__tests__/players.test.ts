@@ -203,6 +203,30 @@ describe("InMemoryPlayersRepository public queries", () => {
   it("returns no rosters for an unknown season", async () => {
     await expect(build().getSeasonRosters(1999)).resolves.toEqual([]);
   });
+
+  it("lists each player-team-season once for the requested teams", async () => {
+    const stints = await build().getTeamStints([20]);
+    expect(
+      stints
+        .map((s) => [s.player.slug, s.teamId, s.seasonYear])
+        .sort((a, b) => String(a).localeCompare(String(b))),
+    ).toEqual([
+      ["alpha", 20, 2010],
+      ["bravo", 20, 2010],
+      ["bravo", 20, 2020],
+      ["delta", 20, 2020],
+    ]);
+  });
+
+  it("filters team stints by season range", async () => {
+    const stints = await build().getTeamStints([10, 20], 2015, 2025);
+    expect(stints.every((s) => s.seasonYear === 2020)).toBe(true);
+    expect(stints).toHaveLength(4);
+  });
+
+  it("returns no team stints for unknown teams", async () => {
+    await expect(build().getTeamStints([99])).resolves.toEqual([]);
+  });
 });
 
 describe("InMemoryPlayersRepository.getPublicTeammates", () => {

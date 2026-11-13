@@ -5,6 +5,7 @@ import type {
   PublicCommonTeammate,
   PublicCommonTeammates,
   PublicConnectionPath,
+  PublicFranchisePlayers,
   PublicPathStep,
   PublicPlayer,
   PublicPlayerDetail,
@@ -170,6 +171,44 @@ describe("@repo/types public API contracts", () => {
       "teams",
     ]);
     expect(Object.keys(rosters.teams[0]).sort()).toEqual(["players", "team"]);
+  });
+
+  it("models a franchise's players with tenure and team-seasons", () => {
+    const seattle = buildTeam({ id: 7, abbreviation: "SEA", slug: "sea" });
+    const franchise: PublicFranchisePlayers = {
+      team: seattle,
+      franchiseTeams: [seattle, buildTeam({ id: 8, abbreviation: "OKC" })],
+      players: [
+        {
+          player: {
+            id: 1,
+            slug: "example-player",
+            name: "Example Player",
+            position: "G",
+          },
+          seasonCount: 2,
+          firstSeason: { seasonYear: 2008, seasonLabel: "2007-08" },
+          lastSeason: { seasonYear: 2009, seasonLabel: "2008-09" },
+          seasons: [
+            { seasonYear: 2009, seasonLabel: "2008-09", team: buildTeam() },
+            { seasonYear: 2008, seasonLabel: "2007-08", team: seattle },
+          ],
+        },
+      ],
+    };
+
+    expect(Object.keys(franchise).sort()).toEqual([
+      "franchiseTeams",
+      "players",
+      "team",
+    ]);
+    expect(Object.keys(franchise.players[0]).sort()).toEqual([
+      "firstSeason",
+      "lastSeason",
+      "player",
+      "seasonCount",
+      "seasons",
+    ]);
   });
 
   it("models a season with its year and label", () => {

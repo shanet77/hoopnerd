@@ -1,6 +1,7 @@
 import { Router, Request, Response } from "express";
 import type { PlayersRepository } from "@repo/database";
 import type { PublicGraphQueries } from "../services/publicGraph/PublicGraphService";
+import type { PublicTeamQueries } from "../services/publicTeams/PublicTeamService";
 import { formatSeasonLabel } from "@repo/types";
 import type {
   ApiError,
@@ -13,6 +14,7 @@ import type {
 type PublicApiRouterDependencies = {
   players: PlayersRepository;
   graph: PublicGraphQueries;
+  teams: PublicTeamQueries;
 };
 
 export const DEFAULT_SEARCH_LIMIT = 20;
@@ -21,6 +23,9 @@ export const PUBLIC_CACHE_CONTROL = "public, max-age=300";
 
 export const INT4_MAX = 2_147_483_647;
 export const MAX_SLUG_LENGTH = 160;
+
+const ABBREVIATION_MESSAGE =
+  'Path parameter "abbreviation" must be a three-letter team code.';
 
 const SEASON_RANGE_MESSAGE =
   'Query parameters "seasonMin" and "seasonMax" must both be four-digit season years when present, and seasonMin must not be later than seasonMax.';
@@ -32,7 +37,7 @@ export function createPublicApiRouter(
   dependencies: PublicApiRouterDependencies,
 ): Router {
   const router = Router();
-  const { players, graph } = dependencies;
+  const { players, graph, teams } = dependencies;
 
   router.get("/players/search", async (req: Request, res: Response) => {
     const rawQuery = req.query.q;
@@ -221,17 +226,9 @@ export function createPublicApiRouter(
   router.get(
     "/teams/:abbreviation/roster",
     async (req: Request, res: Response) => {
-      const abbreviation = req.params.abbreviation;
-      if (
-        typeof abbreviation !== "string" ||
-        !/^[A-Za-z]{3}$/.test(abbreviation)
-      ) {
-        return sendError(
-          res,
-          400,
-          "INVALID_REQUEST",
-          'Path parameter "abbreviation" must be a three-letter team code.',
-        );
+      const abbreviation = parseTeamAbbreviation(req.params.abbreviation);
+      if (abbreviation === null) {
+        return sendError(res, 400, "INVALID_REQUEST", ABBREVIATION_MESSAGE);
       }
 
       const seasonYear = parseSeasonYear(req.query.season);
@@ -245,9 +242,7 @@ export function createPublicApiRouter(
       }
 
       try {
-        const team = await players.getTeamByAbbreviation(
-          abbreviation.toUpperCase(),
-        );
+        const team = await players.getTeamByAbbreviation(abbreviation);
         if (team === null) {
           return sendError(res, 404, "TEAM_NOT_FOUND", "Team not found.");
         }
@@ -262,6 +257,31 @@ export function createPublicApiRouter(
         sendData(res, roster);
       } catch (error) {
         handleDatabaseError(res, error, "Public team roster query error");
+      }
+    },
+  );
+
+  router.get(
+    "/teams/:abbreviation/players",
+    async (req: Request, res: Response) => {
+      const abbreviation = parseTeamAbbreviation(req.params.abbreviation);
+      if (abbreviation === null) {
+        return sendError(res, 400, "INVALID_REQUEST", ABBREVIATION_MESSAGE);
+      }
+
+      const range = parseSeasonRange(req.query);
+      if (range === null) {
+        return sendError(res, 400, "INVALID_REQUEST", SEASON_RANGE_MESSAGE);
+      }
+
+      try {
+        const franchise = await teams.franchisePlayers(abbreviation, range);
+        if (franchise === null) {
+          return sendError(res, 404, "TEAM_NOT_FOUND", "Team not found.");
+        }
+        sendData(res, franchise);
+      } catch (error) {
+        handleDatabaseError(res, error, "Public franchise players query error");
       }
     },
   );
@@ -347,6 +367,11 @@ const parsePlayerRef = (value: unknown): number | string | null => {
   if (slug.length > MAX_SLUG_LENGTH) return null;
   return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ? slug : null;
 };
+
+const parseTeamAbbreviation = (value: unknown): string | null =>
+  typeof value === "string" && /^[A-Za-z]{3}$/.test(value)
+    ? value.toUpperCase()
+    : null;
 
 const parseSeasonYear = (value: unknown): number | null => {
   if (typeof value !== "string" || !/^\d{4}$/.test(value)) return null;

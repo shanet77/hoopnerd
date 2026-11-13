@@ -471,6 +471,77 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/v1/teams/{abbreviation}/players:
+    get:
+      tags: [Teams]
+      summary: List everyone who played for a franchise
+      description: |
+        Returns every player who played for the franchise, with tenure. A
+        franchise spans every abbreviation it has used after relocations and
+        renames (for example `SEA` and `OKC`), listed oldest first in
+        `franchiseTeams`. A team with no known lineage is its own franchise.
+        Players are ordered by `seasonCount` (most first), then name, then id;
+        each player's team-seasons are newest first.
+      operationId: listFranchisePlayers
+      parameters:
+        - name: abbreviation
+          in: path
+          required: true
+          description: Current or former three-letter team code (case-insensitive).
+          schema:
+            type: string
+            pattern: "^[A-Za-z]{3}$"
+          example: OKC
+        - name: seasonMin
+          in: query
+          required: false
+          description: |
+            Earliest season ending year to consider. Must be given together
+            with `seasonMax` and no later than it.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9999
+        - name: seasonMax
+          in: query
+          required: false
+          description: |
+            Latest season ending year to consider. Must be given together with
+            `seasonMin` and no earlier than it.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9999
+      responses:
+        "200":
+          description: The franchise and its players with tenure.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PublicFranchisePlayers"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          description: No team with the given abbreviation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: TEAM_NOT_FOUND
+                  message: Team not found.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/v1/seasons:
     get:
       tags: [Seasons]
@@ -811,6 +882,56 @@ components:
           description: Teams with a roster that season, ordered by name, then id.
           items:
             $ref: "#/components/schemas/PublicSeasonTeamRoster"
+    PublicTeamSeason:
+      type: object
+      description: A season a player spent with a team.
+      required: [seasonYear, seasonLabel, team]
+      properties:
+        seasonYear:
+          type: integer
+          description: Season ending year (2024 = 2023-24 season).
+          example: 2018
+        seasonLabel:
+          type: string
+          description: Display label for the season.
+          example: 2017-18
+        team:
+          $ref: "#/components/schemas/PublicTeam"
+    PublicFranchisePlayer:
+      type: object
+      required: [player, seasonCount, firstSeason, lastSeason, seasons]
+      properties:
+        player:
+          $ref: "#/components/schemas/PublicPlayer"
+        seasonCount:
+          type: integer
+          description: Distinct seasons with the franchise.
+          example: 14
+        firstSeason:
+          $ref: "#/components/schemas/PublicSeason"
+        lastSeason:
+          $ref: "#/components/schemas/PublicSeason"
+        seasons:
+          type: array
+          description: Team-seasons with the franchise, newest first.
+          items:
+            $ref: "#/components/schemas/PublicTeamSeason"
+    PublicFranchisePlayers:
+      type: object
+      required: [team, franchiseTeams, players]
+      properties:
+        team:
+          $ref: "#/components/schemas/PublicTeam"
+        franchiseTeams:
+          type: array
+          description: Every abbreviation of the franchise, oldest first.
+          items:
+            $ref: "#/components/schemas/PublicTeam"
+        players:
+          type: array
+          description: Ordered by seasonCount desc, then name, then id.
+          items:
+            $ref: "#/components/schemas/PublicFranchisePlayer"
     ApiError:
       type: object
       required: [error]
