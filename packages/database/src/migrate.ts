@@ -204,6 +204,19 @@ export async function runMigrations(): Promise<void> {
     ON active_games (kind, updated_at);
   `);
 
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS dataset_releases (
+      id SERIAL PRIMARY KEY,
+      version VARCHAR(64) NOT NULL,
+      released_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS dataset_releases_version_idx
+    ON dataset_releases (version, id DESC);
+  `);
+
   // Previously created for a CPU difficulty that was never built; unused.
   await pool.query(`
     DROP MATERIALIZED VIEW IF EXISTS player_connection_counts;

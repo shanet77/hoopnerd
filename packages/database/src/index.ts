@@ -30,6 +30,8 @@ const pool = process.env.DATABASE_URL
 export { runMigrations } from "./migrate";
 export { createPgRepositories } from "./pg";
 export type { PgRepositories } from "./pg";
+export { PgDatasetRepository } from "./pg/dataset";
+export { InMemoryDatasetRepository } from "./inMemory/dataset";
 export { RosterGraph } from "./rosterGraph/RosterGraph";
 export type { RosterSnapshot } from "./rosterGraph/RosterGraph";
 export { RosterGraphPlayersRepository } from "./rosterGraph/RosterGraphPlayersRepository";
@@ -40,6 +42,8 @@ export type { InMemoryRepositories } from "./inMemory";
 export type {
   Repositories,
   PlayersRepository,
+  DatasetRepository,
+  DatasetSnapshot,
   GameStateRepository,
   StatsRepository,
   SoloRepository,

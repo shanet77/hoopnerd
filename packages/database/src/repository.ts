@@ -152,8 +152,26 @@ export interface SoloRepository {
   saveDailyResult(record: DailyResultRecord): Promise<void>;
 }
 
+export interface DatasetSnapshot {
+  version: string;
+  updatedAt: Date | null;
+  firstSeasonYear: number | null;
+  lastSeasonYear: number | null;
+  counts: {
+    players: number;
+    teams: number;
+    seasons: number;
+    rosterEntries: number;
+  };
+}
+
+export interface DatasetRepository {
+  getDatasetSnapshot(): Promise<DatasetSnapshot>;
+}
+
 export interface Repositories {
   players: PlayersRepository;
+  dataset: DatasetRepository;
   stats: StatsRepository;
   gameStates: GameStateRepository;
   solo: SoloRepository;

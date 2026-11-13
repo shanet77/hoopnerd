@@ -8,6 +8,7 @@ import { splitTeamName } from './teamName';
 import { runMigrations } from './migrate';
 import { applyTopScorerRanks } from './topScorers';
 import { applyPlayerSlugs } from './playerSlugs';
+import { PgDatasetRepository } from './pg/dataset';
 import { normalizeTeams, upsertTeam } from './teamNormalization';
 import { PER_GAME_DATASETS, parsePerGameRow, type PerGameRow } from './perGameStats';
 import { reconcilePerGamePlayers } from './playerReconciliation';
@@ -206,6 +207,13 @@ async function seedDatabase() {
 
     const slugged = await withTransaction((client) => applyPlayerSlugs(client));
     console.log(`Updated slugs for ${slugged} players.`);
+
+    const release = await new PgDatasetRepository(pool).recordDatasetRelease();
+    console.log(
+      release.recorded
+        ? `Recorded dataset release ${release.version}.`
+        : `Dataset unchanged at ${release.version}.`
+    );
   } catch (error) {
     console.error('Error during seeding:', error);
     process.exit(1);
