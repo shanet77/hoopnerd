@@ -104,6 +104,13 @@ describe("RosterGraphPlayersRepository", () => {
     expect(source.loadRosterSnapshot).toHaveBeenCalledTimes(1);
   });
 
+  it("serves its cached snapshot to other consumers", async () => {
+    const { repo, source } = build();
+    await repo.warm();
+    await expect(repo.loadRosterSnapshot()).resolves.toBe(snapshot);
+    expect(source.loadRosterSnapshot).toHaveBeenCalledTimes(1);
+  });
+
   it("retries loading after a failure", async () => {
     const source: RosterSnapshotSource = {
       loadRosterSnapshot: vi

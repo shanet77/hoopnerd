@@ -52,7 +52,7 @@ export interface TeamStint {
   seasonYear: number;
 }
 
-export interface PlayersRepository {
+export interface PlayersRepository extends RosterSnapshotSource {
   searchPlayers(query: string): Promise<Player[]>;
   getRandomPlayer(): Promise<Player | null>;
   getRandomTopScorer(
@@ -91,7 +91,6 @@ export interface PlayersRepository {
     seasonYearMax?: number,
   ): Promise<boolean>;
   getSeasons(): Promise<number[]>;
-  searchPublicPlayers(query: string, limit: number): Promise<PublicPlayer[]>;
   getPublicPlayerDetail(id: number): Promise<PublicPlayerDetail | null>;
   getPlayerIdBySlug(slug: string): Promise<number | null>;
   listTeams(): Promise<PublicTeam[]>;

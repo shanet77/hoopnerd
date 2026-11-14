@@ -55,18 +55,6 @@ describe("InMemoryPlayersRepository public queries", () => {
     return repo;
   };
 
-  it("searches by substring, ordered by name then id", async () => {
-    const repo = build();
-    const all = await repo.searchPublicPlayers("a", 20);
-    expect(all.map((p) => p.id)).toEqual([2, 1, 3, 4]);
-  });
-
-  it("caps search results at the requested limit", async () => {
-    const repo = build();
-    const limited = await repo.searchPublicPlayers("a", 2);
-    expect(limited.map((p) => p.id)).toEqual([2, 1]);
-  });
-
   it("keeps every team for a traded player in one season", async () => {
     const detail = await build().getPublicPlayerDetail(1);
     expect(detail).not.toBeNull();
@@ -125,11 +113,11 @@ describe("InMemoryPlayersRepository public queries", () => {
     const repo = build();
     repo.seedPlayers([{ id: 5, name: "Alpha", position: "G" }]);
 
-    const results = await repo.searchPublicPlayers("alpha", 20);
-    expect(results.map((p) => [p.id, p.slug])).toEqual([
-      [2, "alpha"],
-      [5, "alpha-2"],
+    const [first, second] = await Promise.all([
+      repo.getPublicPlayerDetail(2),
+      repo.getPublicPlayerDetail(5),
     ]);
+    expect([first?.slug, second?.slug]).toEqual(["alpha", "alpha-2"]);
     await expect(repo.getPlayerIdBySlug("alpha-2")).resolves.toBe(5);
     await expect(repo.getPlayerIdBySlug("nobody")).resolves.toBeNull();
   });
@@ -370,5 +358,32 @@ describe("InMemorySoloRepository modes", () => {
     });
 
     expect(await repo.getSoloBest("user-1")).toBe(4);
+  });
+});
+
+describe("InMemoryPlayersRepository.loadRosterSnapshot", () => {
+  it("exposes players with slugs, teams and deduplicated stints", async () => {
+    const repo = new InMemoryPlayersRepository();
+    repo.seedPlayers([
+      { id: 1, name: "Alpha", position: "G" },
+      { id: 2, name: "Bravo", position: "F" },
+    ]);
+    repo.seedTeams([
+      { id: 10, abbreviation: "LAL", name: "Lakers", city: "Los Angeles" },
+    ]);
+    repo.seedRoster(1, 2, 2020, 10, "Lakers");
+    repo.seedRoster(2, 1, 2020, 10, "Lakers");
+
+    const snapshot = await repo.loadRosterSnapshot();
+
+    expect(snapshot.players).toEqual([
+      { id: 1, slug: "alpha", name: "Alpha", position: "G" },
+      { id: 2, slug: "bravo", name: "Bravo", position: "F" },
+    ]);
+    expect(snapshot.teams.map((t) => t.abbreviation)).toEqual(["LAL"]);
+    expect(snapshot.stints).toEqual([
+      { playerId: 1, teamId: 10, seasonYear: 2020 },
+      { playerId: 2, teamId: 10, seasonYear: 2020 },
+    ]);
   });
 });

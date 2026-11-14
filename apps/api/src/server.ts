@@ -22,6 +22,7 @@ import { ConnectionSolver } from "./services/puzzle/ConnectionSolver";
 import { PublicGraphService } from "./services/publicGraph/PublicGraphService";
 import { PublicTeamService } from "./services/publicTeams/PublicTeamService";
 import { PublicDatasetService } from "./services/publicDataset/PublicDatasetService";
+import { PublicSearchService } from "./services/publicSearch/PublicSearchService";
 import { createRateLimiter, parseRateLimitMax } from "./middleware/rateLimit";
 
 type CreateServerDependencies = {
@@ -94,13 +95,12 @@ export const createServer = (
   app.use(createApiRouter({ players, stats, solo }));
   const solver = new ConnectionSolver(players);
   const graph = new PublicGraphService({ players, solver });
-  const teams = new PublicTeamService({
-    players,
-    resolveFranchise: createFranchiseResolver(),
-  });
+  const resolveFranchise = createFranchiseResolver();
+  const teams = new PublicTeamService({ players, resolveFranchise });
+  const search = new PublicSearchService({ source: players, resolveFranchise });
   app.use(
     "/api/v1",
-    createPublicApiRouter({ players, graph, teams, dataset }),
+    createPublicApiRouter({ players, graph, teams, dataset, search }),
   );
 
   app.use(
@@ -137,7 +137,7 @@ export const createServer = (
     matchEngine,
     soloEngine,
     warmUp: async () => {
-      await Promise.all([warmUp(), dataset.meta()]);
+      await Promise.all([warmUp(), dataset.meta(), search.warm()]);
     },
   };
 };

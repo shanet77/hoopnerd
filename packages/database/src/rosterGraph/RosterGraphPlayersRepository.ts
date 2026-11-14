@@ -1,7 +1,6 @@
 import type {
   Player,
   PlayerConnection,
-  PublicPlayer,
   PublicPlayerDetail,
   PublicRosterPlayer,
   PublicSeasonTeamRoster,
@@ -16,6 +15,7 @@ import type {
   RosterSnapshotSource,
   TeamStint,
 } from "../repository";
+import type { RosterSnapshot } from "./RosterGraph";
 import {
   comparePublicSharedStints,
   comparePublicTeammates,
@@ -32,6 +32,7 @@ import { RosterGraph, toSeasonRange } from "./RosterGraph";
  * lazily on first use; call `warm()` at boot to keep that off a request path.
  */
 export class RosterGraphPlayersRepository implements PlayersRepository {
+  private snapshotPromise: Promise<RosterSnapshot> | null = null;
   private graphPromise: Promise<RosterGraph> | null = null;
 
   constructor(
@@ -43,13 +44,22 @@ export class RosterGraphPlayersRepository implements PlayersRepository {
     await this.graph();
   }
 
+  loadRosterSnapshot(): Promise<RosterSnapshot> {
+    if (!this.snapshotPromise) {
+      this.snapshotPromise = this.source.loadRosterSnapshot().catch((error) => {
+        this.snapshotPromise = null;
+        throw error;
+      });
+    }
+    return this.snapshotPromise;
+  }
+
   private graph(): Promise<RosterGraph> {
     if (!this.graphPromise) {
-      this.graphPromise = this.source
-        .loadRosterSnapshot()
+      this.graphPromise = this.loadRosterSnapshot()
         .then((snapshot) => new RosterGraph(snapshot))
         .catch((error) => {
-          this.graphPromise = null; // retry on next call
+          this.graphPromise = null;
           throw error;
         });
     }
@@ -169,10 +179,6 @@ export class RosterGraphPlayersRepository implements PlayersRepository {
 
   getSeasons(): Promise<number[]> {
     return this.inner.getSeasons();
-  }
-
-  searchPublicPlayers(query: string, limit: number): Promise<PublicPlayer[]> {
-    return this.inner.searchPublicPlayers(query, limit);
   }
 
   getPublicPlayerDetail(id: number): Promise<PublicPlayerDetail | null> {

@@ -58,16 +58,35 @@ paths:
     get:
       tags: [Players]
       summary: Search players by name
-      description: Case-insensitive substring match on player name. Ordered by name, then id.
+      description: |
+        Accent-insensitive, typo-tolerant name search: `jokic` finds
+        `Nikola Jokić`, `steph cury` finds `Stephen Curry`, and `oneal` finds
+        `Shaquille O'Neal`. Every word of `q` must match a word of the name
+        exactly, as a prefix, as a substring or within a small number of edits
+        (none for words of up to three letters, one for four to seven, two for
+        eight or more).
+
+        Results can be narrowed by `team`, by `season` or
+        `seasonMin`/`seasonMax`, and by `active`. When both a team and seasons
+        are given, the player must have been rostered by that team during those
+        seasons. `q` may be omitted when at least one filter is given.
+
+        Ordered by match quality, then most recent season played (latest
+        first), then name, then id.
       operationId: searchPlayers
       parameters:
         - name: q
           in: query
-          required: true
-          description: Non-empty search string (trimmed).
+          required: false
+          description: |
+            Search string (trimmed). Required unless a filter is given.
           schema:
             type: string
-            minLength: 1
+          examples:
+            accentInsensitive:
+              value: jokic
+            typo:
+              value: steph cury
         - name: limit
           in: query
           required: false
@@ -77,6 +96,53 @@ paths:
             minimum: 1
             maximum: 50
             default: 20
+        - name: team
+          in: query
+          required: false
+          description: |
+            Three-letter team code (case-insensitive). Includes the franchise's
+            former identities, so `OKC` also matches SuperSonics players.
+          schema:
+            type: string
+            pattern: "^[A-Za-z]{3}$"
+        - name: season
+          in: query
+          required: false
+          description: |
+            Only players rostered in this season ending year. Cannot be
+            combined with `seasonMin`/`seasonMax`.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9999
+        - name: seasonMin
+          in: query
+          required: false
+          description: |
+            Earliest season ending year. Must be given together with
+            `seasonMax` and no later than it.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9999
+        - name: seasonMax
+          in: query
+          required: false
+          description: |
+            Latest season ending year. Must be given together with `seasonMin`
+            and no earlier than it.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9999
+        - name: active
+          in: query
+          required: false
+          description: |
+            `true` keeps only players rostered in the dataset's latest season;
+            `false` keeps only everyone else.
+          schema:
+            type: boolean
       responses:
         "200":
           description: Matching players.
@@ -95,6 +161,16 @@ paths:
                       $ref: "#/components/schemas/PublicPlayer"
         "400":
           $ref: "#/components/responses/InvalidRequest"
+        "404":
+          description: The `team` filter matched no team.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error:
+                  code: TEAM_NOT_FOUND
+                  message: Team not found.
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":

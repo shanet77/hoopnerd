@@ -6,6 +6,7 @@ import type { PlayersRepository } from "@repo/database";
 import type { PublicGraphQueries } from "../../services/publicGraph/PublicGraphService";
 import type { PublicTeamQueries } from "../../services/publicTeams/PublicTeamService";
 import type { PublicDatasetQueries } from "../../services/publicDataset/PublicDatasetService";
+import type { PublicSearchQueries } from "../../services/publicSearch/PublicSearchService";
 import type { PublicDatasetMeta } from "@repo/types";
 
 const lakers = {
@@ -47,9 +48,9 @@ function createTestApp(
   graphOverrides: Partial<PublicGraphQueries> = {},
   teamOverrides: Partial<PublicTeamQueries> = {},
   datasetOverrides: Partial<PublicDatasetQueries> = {},
+  searchOverrides: Partial<PublicSearchQueries> = {},
 ) {
   const players = {
-    searchPublicPlayers: vi.fn().mockResolvedValue([]),
     getPublicPlayerDetail: vi.fn().mockResolvedValue(null),
     getPlayerIdBySlug: vi.fn().mockResolvedValue(null),
     listTeams: vi.fn().mockResolvedValue([]),
@@ -75,14 +76,18 @@ function createTestApp(
     etag: vi.fn().mockResolvedValue(sampleEtag),
     ...datasetOverrides,
   };
+  const search: PublicSearchQueries = {
+    searchPlayers: vi.fn().mockResolvedValue([]),
+    ...searchOverrides,
+  };
 
   const app = express();
   app.use(express.json());
   app.use(
     "/api/v1",
-    createPublicApiRouter({ players, graph, teams, dataset }),
+    createPublicApiRouter({ players, graph, teams, dataset, search }),
   );
-  return { app, players, graph, teams, dataset };
+  return { app, players, graph, teams, dataset, search };
 }
 
 beforeEach(() => {
@@ -94,33 +99,71 @@ afterEach(() => {
 });
 
 describe("GET /api/v1/players/search", () => {
+  const searchApp = (searchPlayers = vi.fn().mockResolvedValue([])) =>
+    createTestApp({}, {}, {}, {}, { searchPlayers });
+
   it("returns players with the default limit", async () => {
-    const { app, players } = createTestApp({
-      searchPublicPlayers: vi.fn().mockResolvedValue([samplePlayer]),
-    });
+    const { app, search } = searchApp(vi.fn().mockResolvedValue([samplePlayer]));
 
     const res = await supertest(app)
-      .get("/api/v1/players/search?q=example")
+      .get("/api/v1/players/search?q=%20jokic%20")
       .expect(200);
 
     expect(res.body).toEqual({ data: [samplePlayer] });
-    expect(players.searchPublicPlayers).toHaveBeenCalledWith("example", 20);
+    expect(search.searchPlayers).toHaveBeenCalledWith({
+      query: "jokic",
+      team: undefined,
+      seasons: undefined,
+      active: undefined,
+      limit: 20,
+    });
   });
 
-  it("passes an explicit limit through", async () => {
-    const { app, players } = createTestApp();
+  it("passes an explicit limit and filters through", async () => {
+    const { app, search } = searchApp();
 
     await supertest(app)
-      .get("/api/v1/players/search?q=example&limit=5")
+      .get("/api/v1/players/search?q=example&limit=5&team=den&season=2026&active=true")
       .expect(200);
 
-    expect(players.searchPublicPlayers).toHaveBeenCalledWith("example", 5);
+    expect(search.searchPlayers).toHaveBeenCalledWith({
+      query: "example",
+      team: "DEN",
+      seasons: { min: 2026, max: 2026 },
+      active: true,
+      limit: 5,
+    });
   });
 
-  it.each([[""], ["?q="], ["?q=%20"]])(
-    "returns 400 for a missing or empty query (%s)",
+  it("accepts a season range", async () => {
+    const { app, search } = searchApp();
+
+    await supertest(app)
+      .get("/api/v1/players/search?q=example&seasonMin=1990&seasonMax=1999")
+      .expect(200);
+
+    expect(search.searchPlayers).toHaveBeenCalledWith(
+      expect.objectContaining({ seasons: { min: 1990, max: 1999 } }),
+    );
+  });
+
+  it.each([["?team=SAS"], ["?season=2026"], ["?active=false"], ["?q=&seasonMin=2000&seasonMax=2001"]])(
+    "allows omitting q when a filter is given (%s)",
     async (queryString) => {
-      const { app } = createTestApp();
+      const { app, search } = searchApp();
+
+      await supertest(app).get(`/api/v1/players/search${queryString}`).expect(200);
+
+      expect(search.searchPlayers).toHaveBeenCalledWith(
+        expect.objectContaining({ query: undefined }),
+      );
+    },
+  );
+
+  it.each([[""], ["?q="], ["?q=%20"], ["?q=a&q=b"]])(
+    "returns 400 for a missing or empty query without filters (%s)",
+    async (queryString) => {
+      const { app } = searchApp();
       const res = await supertest(app)
         .get(`/api/v1/players/search${queryString}`)
         .expect(400);
@@ -132,7 +175,7 @@ describe("GET /api/v1/players/search", () => {
   it.each([["abc"], ["0"], ["51"], ["-1"]])(
     "returns 400 for a malformed limit (%s)",
     async (limit) => {
-      const { app } = createTestApp();
+      const { app } = searchApp();
       const res = await supertest(app)
         .get(`/api/v1/players/search?q=example&limit=${limit}`)
         .expect(400);
@@ -141,10 +184,37 @@ describe("GET /api/v1/players/search", () => {
     },
   );
 
+  it.each([
+    ["team=LA"],
+    ["team=LAKERS"],
+    ["season=26"],
+    ["season=2026&seasonMin=2020&seasonMax=2026"],
+    ["seasonMin=2020"],
+    ["seasonMin=2026&seasonMax=2020"],
+    ["active=yes"],
+    ["active=1"],
+  ])("returns 400 for an invalid filter (%s)", async (filter) => {
+    const { app, search } = searchApp();
+    const res = await supertest(app)
+      .get(`/api/v1/players/search?q=example&${filter}`)
+      .expect(400);
+
+    expect(res.body.error.code).toBe("INVALID_REQUEST");
+    expect(search.searchPlayers).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when the team filter matches no team", async () => {
+    const { app } = searchApp(vi.fn().mockResolvedValue(null));
+
+    const res = await supertest(app)
+      .get("/api/v1/players/search?q=example&team=XYZ")
+      .expect(404);
+
+    expect(res.body.error.code).toBe("TEAM_NOT_FOUND");
+  });
+
   it("returns 500 with the error envelope when the query fails", async () => {
-    const { app } = createTestApp({
-      searchPublicPlayers: vi.fn().mockRejectedValue(new Error("boom")),
-    });
+    const { app } = searchApp(vi.fn().mockRejectedValue(new Error("boom")));
 
     const res = await supertest(app)
       .get("/api/v1/players/search?q=example")

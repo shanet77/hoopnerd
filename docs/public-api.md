@@ -137,33 +137,51 @@ by default. The exact budget may change.
 ### Search players
 
 ```
-GET /api/v1/players/search?q=<query>&limit=<n>
+GET /api/v1/players/search?q=<query>&limit=<n>&team=<abbr>&season=<year>&active=<bool>
 ```
 
-Case-insensitive substring match on player name.
+Accent-insensitive, typo-tolerant name search. `jokic` finds `Nikola Jokić`,
+`steph cury` finds `Stephen Curry`, and `oneal` finds `Shaquille O'Neal`. Each
+word of `q` must match a word of the name exactly, as a prefix, as a substring,
+or within a small number of typos: none for words of up to three letters, one
+for four to seven letters, two for eight or more.
 
-| Param   | Required | Rules |
-| ------- | -------- | ----- |
-| `q`     | yes      | Non-empty string (trimmed). |
-| `limit` | no       | Integer `1`–`50`. Default `20`. |
+| Param                   | Required | Rules |
+| ----------------------- | -------- | ----- |
+| `q`                     | no*      | Search string (trimmed). |
+| `limit`                 | no       | Integer `1`–`50`. Default `20`. |
+| `team`                  | no       | Three-letter team code, case-insensitive. Includes former franchise identities (`OKC` also matches SuperSonics players). |
+| `season`                | no       | Four-digit season ending year. Cannot be combined with `seasonMin` / `seasonMax`. |
+| `seasonMin` / `seasonMax` | no     | Four-digit season years, given together, with `seasonMin` not later than `seasonMax`. |
+| `active`                | no       | `true` keeps only players rostered in the dataset's latest season; `false` keeps only everyone else. |
 
-Results are ordered by name, then id.
+\* `q` may be omitted when at least one filter is given, for example
+`?team=SAS&active=true` lists the current Spurs roster. When both a team and
+seasons are given, the player must have played for that team during those
+seasons.
+
+Results are ordered by match quality, then most recent season played (latest
+first), then name, then id.
 
 ```bash
-curl "http://localhost:3001/api/v1/players/search?q=james&limit=2"
+curl "http://localhost:3001/api/v1/players/search?q=jokic&limit=2"
+curl "http://localhost:3001/api/v1/players/search?q=kevin&team=OKC&seasonMin=2010&seasonMax=2016"
 ```
 
 ```json
 {
   "data": [
-    { "id": 42, "slug": "lebron-james", "name": "LeBron James", "position": "F" },
-    { "id": 77, "slug": "james-harden", "name": "James Harden", "position": "G" }
+    { "id": 1201, "slug": "nikola-jokic", "name": "Nikola Jokić", "position": "C" },
+    { "id": 1388, "slug": "nikola-jovic", "name": "Nikola Jović", "position": "F" }
   ]
 }
 ```
 
-Errors: `400 INVALID_REQUEST` for a missing/empty `q` or an out-of-range or
-non-integer `limit`.
+Errors: `400 INVALID_REQUEST` for a missing/empty `q` with no filters, an
+out-of-range or non-integer `limit`, a malformed `team`, `season` or
+`seasonMin` / `seasonMax`, `season` combined with a range, or an `active`
+value other than `true` / `false`. `404 TEAM_NOT_FOUND` when `team` matches no
+team.
 
 ### Player detail
 

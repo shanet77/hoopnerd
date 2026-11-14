@@ -307,23 +307,6 @@ export class PgPlayersRepository
     return result.rows.map((row: { season_year: number }) => row.season_year);
   }
 
-  async searchPublicPlayers(
-    query: string,
-    limit: number,
-  ): Promise<PublicPlayer[]> {
-    const result = await this.pool.query(
-      `
-      SELECT id, slug, player_name AS name, position
-      FROM players
-      WHERE player_name ILIKE $1
-      ORDER BY player_name, id
-      LIMIT $2
-    `,
-      [`%${query.trim()}%`, limit],
-    );
-    return result.rows;
-  }
-
   async getPublicPlayerDetail(
     id: number,
   ): Promise<PublicPlayerDetail | null> {

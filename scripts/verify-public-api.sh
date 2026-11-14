@@ -200,6 +200,10 @@ code="$(req GET "/api/v1/players/search?q=jam&limit=5")"
 check_status "GET player search" 200 "$code"
 check_key "search data" "data.0"
 
+code="$(req GET "/api/v1/players/search?team=$TEAM_ABBR&season=$SEASON&limit=5")"
+check_status "GET player search, filters only" 200 "$code"
+check_key "filtered search data" "data"
+
 code="$(req GET "/api/v1/players/$PLAYER_ID")"
 check_status "GET player detail" 200 "$code"
 check_key "player rosters" "data.rosters"
@@ -229,6 +233,9 @@ done <<EOF
 /api/v1/players/search?q=jam&limit=0
 /api/v1/players/search?q=jam&limit=51
 /api/v1/players/search?q=jam&limit=abc
+/api/v1/players/search?q=jam&team=LA
+/api/v1/players/search?q=jam&active=yes
+/api/v1/players/search?q=jam&season=$SEASON&seasonMin=$SEASON&seasonMax=$SEASON
 /api/v1/players/abc_def
 /api/v1/players/0
 /api/v1/teams/LA/roster?season=$SEASON

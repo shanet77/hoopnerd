@@ -2,7 +2,6 @@ import { formatSeasonLabel } from "@repo/types";
 import type {
   Player,
   PlayerConnection,
-  PublicPlayer,
   PublicPlayerDetail,
   PublicRosterEntry,
   PublicRosterPlayer,
@@ -13,6 +12,7 @@ import type {
   PublicTeammates,
 } from "@repo/types";
 import type { PlayersRepository, TeamStint } from "../repository";
+import type { RosterSnapshot } from "../rosterGraph/RosterGraph";
 import { planPlayerSlugs } from "../playerSlugs";
 import {
   comparePublicSharedStints,
@@ -101,6 +101,29 @@ export class InMemoryPlayersRepository implements PlayersRepository {
       this.playerSeasons.get(`${playerId}:${seasonYear}`) ??
       UNKNOWN_PLAYER_SEASON
     );
+  }
+
+  async loadRosterSnapshot(): Promise<RosterSnapshot> {
+    const stints = new Map<string, RosterSnapshot["stints"][number]>();
+    for (const r of this.rosters) {
+      for (const playerId of [r.playerId, r.teammateId]) {
+        stints.set(`${playerId}:${r.teamId}:${r.seasonYear}`, {
+          playerId,
+          teamId: r.teamId,
+          seasonYear: r.seasonYear,
+        });
+      }
+    }
+    return {
+      players: Array.from(this.players.values()).map((p) => ({
+        id: p.id,
+        slug: this.slugOf(p.id),
+        name: p.name,
+        position: p.position,
+      })),
+      teams: Array.from(this.teams.values()),
+      stints: Array.from(stints.values()),
+    };
   }
 
   async searchPlayers(query: string): Promise<Player[]> {
@@ -254,23 +277,6 @@ export class InMemoryPlayersRepository implements PlayersRepository {
   async getSeasons(): Promise<number[]> {
     const years = new Set(this.rosters.map((r) => r.seasonYear));
     return Array.from(years).sort((a, b) => b - a);
-  }
-
-  async searchPublicPlayers(
-    query: string,
-    limit: number,
-  ): Promise<PublicPlayer[]> {
-    const q = query.trim().toLowerCase();
-    return Array.from(this.players.values())
-      .filter((p) => p.name.toLowerCase().includes(q))
-      .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
-      .slice(0, limit)
-      .map((p) => ({
-        id: p.id,
-        slug: this.slugOf(p.id),
-        name: p.name,
-        position: p.position,
-      }));
   }
 
   async getPublicPlayerDetail(

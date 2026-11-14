@@ -3,6 +3,7 @@ import type { PlayersRepository } from "@repo/database";
 import type { PublicGraphQueries } from "../services/publicGraph/PublicGraphService";
 import type { PublicTeamQueries } from "../services/publicTeams/PublicTeamService";
 import type { PublicDatasetQueries } from "../services/publicDataset/PublicDatasetService";
+import type { PublicSearchQueries } from "../services/publicSearch/PublicSearchService";
 import { formatSeasonLabel } from "@repo/types";
 import type {
   ApiError,
@@ -17,6 +18,7 @@ type PublicApiRouterDependencies = {
   graph: PublicGraphQueries;
   teams: PublicTeamQueries;
   dataset: PublicDatasetQueries;
+  search: PublicSearchQueries;
 };
 
 export const DEFAULT_SEARCH_LIMIT = 20;
@@ -33,6 +35,18 @@ const ABBREVIATION_MESSAGE =
 const SEASON_MESSAGE =
   'Query parameter "season" must be a four-digit season year.';
 
+const SEARCH_FILTER_MESSAGE =
+  'Query parameter "q" is required and must not be empty unless "team", "season", "seasonMin"/"seasonMax" or "active" is given.';
+
+const SEARCH_TEAM_MESSAGE =
+  'Query parameter "team" must be a three-letter team code.';
+
+const SEARCH_SEASON_MESSAGE =
+  'Use either "season" or "seasonMin"/"seasonMax", not both.';
+
+const SEARCH_ACTIVE_MESSAGE =
+  'Query parameter "active" must be "true" or "false".';
+
 const SEASON_RANGE_MESSAGE =
   'Query parameters "seasonMin" and "seasonMax" must both be four-digit season years when present, and seasonMin must not be later than seasonMax.';
 
@@ -43,7 +57,7 @@ export function createPublicApiRouter(
   dependencies: PublicApiRouterDependencies,
 ): Router {
   const router = Router();
-  const { players, graph, teams, dataset } = dependencies;
+  const { players, graph, teams, dataset, search } = dependencies;
 
   router.use(async (req: Request, res: Response, next: NextFunction) => {
     if (req.method !== "GET" && req.method !== "HEAD") return next();
@@ -69,14 +83,10 @@ export function createPublicApiRouter(
 
   router.get("/players/search", async (req: Request, res: Response) => {
     const rawQuery = req.query.q;
-    if (typeof rawQuery !== "string" || rawQuery.trim() === "") {
-      return sendError(
-        res,
-        400,
-        "INVALID_REQUEST",
-        'Query parameter "q" is required and must not be empty.',
-      );
+    if (rawQuery !== undefined && typeof rawQuery !== "string") {
+      return sendError(res, 400, "INVALID_REQUEST", SEARCH_FILTER_MESSAGE);
     }
+    const query = rawQuery?.trim() || undefined;
 
     const limit = parseSearchLimit(req.query.limit);
     if (limit === null) {
@@ -88,8 +98,44 @@ export function createPublicApiRouter(
       );
     }
 
+    const team =
+      req.query.team === undefined
+        ? undefined
+        : parseTeamAbbreviation(req.query.team);
+    if (team === null) {
+      return sendError(res, 400, "INVALID_REQUEST", SEARCH_TEAM_MESSAGE);
+    }
+
+    const seasons = parseSearchSeasons(req.query);
+    if (typeof seasons === "string") {
+      return sendError(res, 400, "INVALID_REQUEST", seasons);
+    }
+
+    const active = parseOptionalBoolean(req.query.active);
+    if (active === null) {
+      return sendError(res, 400, "INVALID_REQUEST", SEARCH_ACTIVE_MESSAGE);
+    }
+
+    if (
+      query === undefined &&
+      team === undefined &&
+      seasons === undefined &&
+      active === undefined
+    ) {
+      return sendError(res, 400, "INVALID_REQUEST", SEARCH_FILTER_MESSAGE);
+    }
+
     try {
-      const data = await players.searchPublicPlayers(rawQuery.trim(), limit);
+      const data = await search.searchPlayers({
+        query,
+        team,
+        seasons,
+        active,
+        limit,
+      });
+      if (data === null) {
+        return sendError(res, 404, "TEAM_NOT_FOUND", "Team not found.");
+      }
       sendData(res, data);
     } catch (error) {
       handleDatabaseError(res, error, "Public player search query error");
@@ -452,4 +498,26 @@ const parseSearchLimit = (value: unknown): number | null => {
   const parsed = Number.parseInt(value, 10);
   if (parsed < 1 || parsed > MAX_SEARCH_LIMIT) return null;
   return parsed;
+};
+
+const parseSearchSeasons = (
+  query: Request["query"],
+): { min: number; max: number } | undefined | string => {
+  const hasRange =
+    query.seasonMin !== undefined || query.seasonMax !== undefined;
+  if (query.season === undefined) {
+    if (!hasRange) return undefined;
+    return parseSeasonRange(query) ?? SEASON_RANGE_MESSAGE;
+  }
+  if (hasRange) return SEARCH_SEASON_MESSAGE;
+  const seasonYear = parseSeasonYear(query.season);
+  if (seasonYear === null) return SEASON_MESSAGE;
+  return { min: seasonYear, max: seasonYear };
+};
+
+const parseOptionalBoolean = (value: unknown): boolean | undefined | null => {
+  if (value === undefined) return undefined;
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return null;
 };
