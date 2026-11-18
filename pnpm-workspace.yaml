@@ -13,7 +13,7 @@ onlyBuiltDependencies:
 catalog:
   # Shared toolchain & testing
   typescript: 6.0.2
-  vitest: ^4.1.11
+  vitest: ^4.1.12
   "@types/node": ^25.9.9
 
   # Database
@@ -21,11 +21,11 @@ catalog:
   "@types/pg": ^8.23.1
 
   # Frontend & UI
-  react: ^19.3.0
-  react-dom: ^19.3.0
+  react: ^19.3.1
+  react-dom: ^19.3.1
   "@types/react": ^19.3.0
   "@types/react-dom": ^19.3.0
-  lucide-react: ^1.55.0
+  lucide-react: ^1.73.0
   jsdom: ^29.1.1
   "@testing-library/react": ^16.3.3
   "@testing-library/jest-dom": ^6.10.0
