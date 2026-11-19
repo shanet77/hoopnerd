@@ -54,6 +54,35 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/v1/players:
+    get:
+      tags: [Players]
+      summary: List every player
+      description: |
+        Returns every player in the dataset, ordered by id. Use it to build an
+        index of player pages or a local lookup table; use search for
+        name matching.
+      operationId: listPlayers
+      responses:
+        "200":
+          description: All players.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PublicPlayer"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/v1/players/search:
     get:
       tags: [Players]

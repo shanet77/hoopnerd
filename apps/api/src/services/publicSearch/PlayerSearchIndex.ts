@@ -61,6 +61,12 @@ export class PlayerSearchIndex {
     });
   }
 
+  all(): PublicPlayer[] {
+    return this.entries
+      .map((entry) => entry.player)
+      .sort((a, b) => a.id - b.id);
+  }
+
   teamIdsFor(abbreviations: readonly string[]): Set<number> {
     const ids = new Set<number>();
     for (const abbreviation of abbreviations) {

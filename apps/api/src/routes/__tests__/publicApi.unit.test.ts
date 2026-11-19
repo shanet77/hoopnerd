@@ -78,6 +78,7 @@ function createTestApp(
   };
   const search: PublicSearchQueries = {
     searchPlayers: vi.fn().mockResolvedValue([]),
+    listPlayers: vi.fn().mockResolvedValue([]),
     ...searchOverrides,
   };
 
@@ -96,6 +97,27 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe("GET /api/v1/players", () => {
+  it("returns every player with public cache headers", async () => {
+    const { app } = createTestApp({}, {}, {}, {}, {
+      listPlayers: vi.fn().mockResolvedValue([samplePlayer]),
+    });
+
+    const res = await supertest(app).get("/api/v1/players").expect(200);
+
+    expect(res.body).toEqual({ data: [samplePlayer] });
+    expect(res.headers["cache-control"]).toBe(PUBLIC_CACHE_CONTROL);
+  });
+
+  it("returns 500 when the player list cannot be loaded", async () => {
+    const { app } = createTestApp({}, {}, {}, {}, {
+      listPlayers: vi.fn().mockRejectedValue(new Error("db down")),
+    });
+
+    await supertest(app).get("/api/v1/players").expect(500);
+  });
 });
 
 describe("GET /api/v1/players/search", () => {

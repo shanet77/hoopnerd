@@ -81,6 +81,14 @@ export function createPublicApiRouter(
     }
   });
 
+  router.get("/players", async (_req: Request, res: Response) => {
+    try {
+      sendData(res, await search.listPlayers());
+    } catch (error) {
+      handleDatabaseError(res, error, "Public player list query error");
+    }
+  });
+
   router.get("/players/search", async (req: Request, res: Response) => {
     const rawQuery = req.query.q;
     if (rawQuery !== undefined && typeof rawQuery !== "string") {

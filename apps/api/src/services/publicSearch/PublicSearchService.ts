@@ -16,6 +16,7 @@ export interface PlayerSearchRequest {
 
 export interface PublicSearchQueries {
   searchPlayers(request: PlayerSearchRequest): Promise<PublicPlayer[] | null>;
+  listPlayers(): Promise<PublicPlayer[]>;
 }
 
 type PublicSearchServiceDependencies = {
@@ -49,6 +50,11 @@ export class PublicSearchService implements PublicSearchQueries {
       criteria.teamIds = teamIds;
     }
     return index.search(criteria, request.limit);
+  }
+
+  async listPlayers(): Promise<PublicPlayer[]> {
+    const index = await this.index();
+    return index.all();
   }
 
   private index(): Promise<PlayerSearchIndex> {

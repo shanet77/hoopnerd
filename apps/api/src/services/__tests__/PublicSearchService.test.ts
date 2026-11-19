@@ -217,3 +217,33 @@ describe("PublicSearchService.searchPlayers", () => {
     expect(source.loadRosterSnapshot).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("PublicSearchService.listPlayers", () => {
+  it("returns every player ordered by id", async () => {
+    const { service } = build();
+    const reversed = new PublicSearchService({
+      source: {
+        loadRosterSnapshot: vi.fn().mockResolvedValue({
+          ...snapshot,
+          players: [...snapshot.players].reverse(),
+        }),
+      },
+      resolveFranchise: createFranchiseResolver(),
+    });
+
+    const fromBuilt = await service.listPlayers();
+    const fromReversed = await reversed.listPlayers();
+
+    expect(fromBuilt.map((p) => p.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(fromReversed).toEqual(fromBuilt);
+  });
+
+  it("shares the index with search", async () => {
+    const { service, source } = build();
+
+    await service.listPlayers();
+    await service.searchPlayers({ query: "jokic", limit: 1 });
+
+    expect(source.loadRosterSnapshot).toHaveBeenCalledTimes(1);
+  });
+});
