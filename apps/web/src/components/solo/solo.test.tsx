@@ -135,6 +135,22 @@ describe("SoloEndScreen", () => {
     message: "",
   };
 
+  it("renders the share slot above the actions", () => {
+    render(
+      <SoloEndScreen
+        endInfo={{ ...baseInfo, endReason: "solved", solved: true }}
+        personalBest={0}
+        isDaily
+        share={<button type="button">Share Result</button>}
+        onNewRun={() => {}}
+        onLeave={() => {}}
+      />,
+    );
+
+    const buttons = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(buttons).toEqual(["Share Result", "Back to Lobby"]);
+  });
+
   it("celebrates a solved puzzle and reveals the solution", () => {
     render(
       <SoloEndScreen
@@ -234,6 +250,19 @@ describe("SoloEndScreen", () => {
 });
 
 describe("SoloDailyDoneCard", () => {
+  it("renders the share slot when provided", () => {
+    render(
+      <SoloDailyDoneCard
+        result={{ puzzleDate: "2026-01-01", solved: true, movesUsed: 3 }}
+        share={<button type="button">Share Result</button>}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Share Result" }),
+    ).toBeInTheDocument();
+  });
+
   it("reports a solved daily", () => {
     render(
       <SoloDailyDoneCard

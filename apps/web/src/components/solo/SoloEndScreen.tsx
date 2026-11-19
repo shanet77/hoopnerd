@@ -4,6 +4,7 @@ import { Trophy } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { FeedbackBanner } from "@repo/ui/feedback-banner";
 import type { Player, SoloEndReason } from "@repo/types";
+import type { ReactNode } from "react";
 
 const END_REASON_COPY: Record<SoloEndReason, string> = {
   stuck: "No players left to connect — dead end.",
@@ -19,6 +20,7 @@ export function SoloEndScreen({
   personalBest,
   isPuzzle = false,
   isDaily = false,
+  share,
   onNewRun,
   onLeave,
 }: {
@@ -34,6 +36,7 @@ export function SoloEndScreen({
   personalBest: number;
   isPuzzle?: boolean;
   isDaily?: boolean;
+  share?: ReactNode;
   onNewRun: () => void;
   onLeave: () => void;
 }) {
@@ -110,6 +113,7 @@ export function SoloEndScreen({
           Come back tomorrow for a new puzzle.
         </p>
       )}
+      {share}
       <div className="flex gap-3">
         {!isDaily && (
           <Button variant="primary" className="flex-1" onClick={onNewRun}>

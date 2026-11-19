@@ -2,8 +2,15 @@
 
 import { CalendarCheck } from "lucide-react";
 import type { DailyPuzzleResult } from "@repo/types";
+import type { ReactNode } from "react";
 
-export function SoloDailyDoneCard({ result }: { result: DailyPuzzleResult }) {
+export function SoloDailyDoneCard({
+  result,
+  share,
+}: {
+  result: DailyPuzzleResult;
+  share?: ReactNode;
+}) {
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-6 text-center space-y-2 dark:border-gray-700 dark:bg-gray-800">
       <CalendarCheck
@@ -25,6 +32,7 @@ export function SoloDailyDoneCard({ result }: { result: DailyPuzzleResult }) {
       <p className="text-sm text-gray-500 dark:text-gray-400">
         Come back tomorrow for a new puzzle.
       </p>
+      {share && <div className="pt-2">{share}</div>}
     </div>
   );
 }

@@ -20,6 +20,13 @@ import { SoloPuzzleStatusCard } from "../../components/solo/SoloPuzzleStatusCard
 import { SoloModePicker } from "../../components/solo/SoloModePicker";
 import { SoloDailyDoneCard } from "../../components/solo/SoloDailyDoneCard";
 import { SoloEndScreen } from "../../components/solo/SoloEndScreen";
+import { ShareResultButton } from "../../components/solo/ShareResultButton";
+import {
+  buildShareText,
+  toShareableResult,
+  type ShareableResult,
+} from "../lib/shareResult";
+import { SITE_URL } from "../lib/seo";
 
 const MODE_INTRO: Record<SoloMode, { title: string; Icon: typeof Flame }> = {
   daily: { title: "Daily Puzzle", Icon: CalendarDays },
@@ -150,6 +157,19 @@ function SoloPage() {
   const isPuzzle = Boolean(runState?.puzzle);
   const puzzle = runState?.puzzle;
   const showStreakBadges = !isDaily && !isPuzzle;
+  const renderShare = (
+    result: ShareableResult | null,
+    variant: "primary" | "basketball",
+  ) =>
+    result ? (
+      <ShareResultButton
+        text={buildShareText(result, SITE_URL)}
+        variant={variant}
+        onShare={(outcome) =>
+          trackEvent("solo_share", { mode: result.kind, outcome })
+        }
+      />
+    ) : undefined;
 
   return (
     <main
@@ -214,6 +234,10 @@ function SoloPage() {
             personalBest={personalBest}
             isPuzzle={isPuzzle}
             isDaily={isDaily}
+            share={renderShare(
+              toShareableResult({ endInfo, isDaily, puzzle }),
+              isDaily ? "primary" : "basketball",
+            )}
             onNewRun={() => {
               trackEvent("solo_play_again", {});
               handleNewRun();
@@ -221,7 +245,10 @@ function SoloPage() {
             onLeave={onLeave}
           />
         ) : dailyResult ? (
-          <SoloDailyDoneCard result={dailyResult} />
+          <SoloDailyDoneCard
+            result={dailyResult}
+            share={renderShare({ kind: "daily", ...dailyResult }, "primary")}
+          />
         ) : runState ? (
           <GameBoard
             roomState={runState}
