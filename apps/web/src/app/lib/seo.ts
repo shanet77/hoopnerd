@@ -65,13 +65,27 @@ export function noindexMetadata(title: string): Metadata {
   };
 }
 
+const ROBOTS_DISALLOW = ["/room/", "/embed/"];
+
+export const THROTTLED_CRAWLERS = ["Bingbot", "YandexBot"];
+
+export const CRAWL_DELAY_SECONDS = 2;
+
 export function buildRobots(siteUrl: string): MetadataRoute.Robots {
   return {
-    rules: {
-      userAgent: "*",
-      allow: "/",
-      disallow: ["/room/", "/embed/"],
-    },
+    rules: [
+      {
+        userAgent: "*",
+        allow: "/",
+        disallow: ROBOTS_DISALLOW,
+      },
+      {
+        userAgent: THROTTLED_CRAWLERS,
+        allow: "/",
+        disallow: ROBOTS_DISALLOW,
+        crawlDelay: CRAWL_DELAY_SECONDS,
+      },
+    ],
     sitemap: `${siteUrl}/sitemap.xml`,
   };
 }

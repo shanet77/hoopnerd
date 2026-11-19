@@ -53,12 +53,23 @@ describe("buildRobots", () => {
   it("keeps crawlers out of live game routes and points to the sitemap", () => {
     const robots = buildRobots("https://example.com");
 
-    expect(robots.rules).toEqual({
+    expect(robots.rules).toContainEqual({
       userAgent: "*",
       allow: "/",
       disallow: ["/room/", "/embed/"],
     });
     expect(robots.sitemap).toBe("https://example.com/sitemap.xml");
+  });
+
+  it("throttles crawlers that honor crawl-delay without loosening disallows", () => {
+    const robots = buildRobots("https://example.com");
+
+    expect(robots.rules).toContainEqual({
+      userAgent: ["Bingbot", "YandexBot"],
+      allow: "/",
+      disallow: ["/room/", "/embed/"],
+      crawlDelay: 2,
+    });
   });
 });
 
