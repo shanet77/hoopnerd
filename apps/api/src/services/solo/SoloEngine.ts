@@ -112,7 +112,10 @@ export class SoloEngine {
     displayName: string,
   ): Promise<DailyRunCreation> {
     const puzzleDate = this.dailyPuzzle.getToday();
-    const existing = await this.deps.solo.getDailyResult(userId, puzzleDate);
+    const [existing, puzzleRecord] = await Promise.all([
+      this.deps.solo.getDailyResult(userId, puzzleDate),
+      this.deps.solo.getDailyPuzzle(puzzleDate),
+    ]);
     if (existing) {
       return {
         kind: "already_played",
@@ -120,6 +123,7 @@ export class SoloEngine {
           puzzleDate,
           solved: existing.solved,
           movesUsed: existing.movesUsed,
+          ...(puzzleRecord ? { maxMoves: puzzleRecord.maxMoves } : {}),
         },
       };
     }

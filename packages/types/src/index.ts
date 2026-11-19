@@ -116,6 +116,7 @@ export interface DailyPuzzleResult {
   puzzleDate: string;
   solved: boolean;
   movesUsed: number;
+  maxMoves?: number;
 }
 
 export interface SoloRunState extends GameRoomState {

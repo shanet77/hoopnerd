@@ -65,11 +65,13 @@ export function useSoloRun(
   const activeRunRef = useRef<ActiveSoloRun | null>(null);
   const runEndedRef = useRef(false);
   const bootstrapKeyRef = useRef("");
-  const dailyPuzzleDateRef = useRef<string | undefined>(undefined);
+  const dailyPuzzleRef = useRef<
+    { puzzleDate?: string; maxMoves: number } | undefined
+  >(undefined);
 
   useEffect(() => {
-    dailyPuzzleDateRef.current = runState?.puzzle?.puzzleDate;
-  }, [runState?.puzzle?.puzzleDate]);
+    dailyPuzzleRef.current = runState?.puzzle;
+  }, [runState?.puzzle]);
 
   useEffect(() => {
     userIdRef.current = getUserId();
@@ -96,12 +98,13 @@ export function useSoloRun(
   const applyEnd = useCallback((info: SoloEndInfo) => {
     runEndedRef.current = true;
     clearStoredSoloRun();
-    const puzzleDate = dailyPuzzleDateRef.current;
-    if (puzzleDate) {
+    const dailyPuzzle = dailyPuzzleRef.current;
+    if (dailyPuzzle?.puzzleDate) {
       setStoredDailyResult({
-        puzzleDate,
+        puzzleDate: dailyPuzzle.puzzleDate,
         solved: info.solved === true,
         movesUsed: info.streak,
+        maxMoves: dailyPuzzle.maxMoves,
       });
     }
     setEndInfo(info);

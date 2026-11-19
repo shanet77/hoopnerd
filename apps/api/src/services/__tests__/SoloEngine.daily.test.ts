@@ -130,6 +130,29 @@ describe("SoloEngine daily mode", () => {
     });
   });
 
+  it("includes the puzzle's move limit in an already-played result", async () => {
+    const first = await engine.createDaily("user-1", "Shane");
+    if (first.kind !== "created") throw new Error("expected created run");
+    mockRepo.getDailyResult.mockResolvedValue({
+      userId: "user-2",
+      puzzleDate: first.run.puzzle?.puzzleDate,
+      solved: false,
+      movesUsed: 5,
+    });
+
+    const creation = await engine.createDaily("user-2", "Alex");
+
+    expect(creation).toEqual({
+      kind: "already_played",
+      result: {
+        puzzleDate: first.run.puzzle?.puzzleDate,
+        solved: false,
+        movesUsed: 5,
+        maxMoves: 5,
+      },
+    });
+  });
+
   it("records the daily result when the puzzle is solved", async () => {
     const creation = await engine.createDaily("user-1", "Shane");
     if (creation.kind !== "created") throw new Error("expected created run");

@@ -35,8 +35,28 @@ describe("daily result storage", () => {
     expect(getTodaysDailyResult(new Date("2026-11-08T18:00:00Z"))).toBeNull();
   });
 
+  it("keeps the puzzle's move limit with the result", () => {
+    setStoredDailyResult({
+      puzzleDate: "2026-11-07",
+      solved: false,
+      movesUsed: 5,
+      maxMoves: 5,
+    });
+    expect(getStoredDailyResult()).toEqual({
+      puzzleDate: "2026-11-07",
+      solved: false,
+      movesUsed: 5,
+      maxMoves: 5,
+    });
+  });
+
   it("rejects malformed stored data", () => {
     localStorage.setItem("hoopnerd_daily_result", "{\"puzzleDate\":1}");
+    expect(getStoredDailyResult()).toBeNull();
+    localStorage.setItem(
+      "hoopnerd_daily_result",
+      "{\"puzzleDate\":\"2026-11-07\",\"solved\":true,\"movesUsed\":3,\"maxMoves\":\"5\"}",
+    );
     expect(getStoredDailyResult()).toBeNull();
     localStorage.setItem("hoopnerd_daily_result", "not json");
     expect(getStoredDailyResult()).toBeNull();

@@ -82,7 +82,8 @@ export const getStoredDailyResult = (): DailyPuzzleResult | null => {
     if (
       typeof parsed.puzzleDate !== "string" ||
       typeof parsed.solved !== "boolean" ||
-      typeof parsed.movesUsed !== "number"
+      typeof parsed.movesUsed !== "number" ||
+      (parsed.maxMoves !== undefined && typeof parsed.maxMoves !== "number")
     ) {
       return null;
     }
@@ -110,6 +111,7 @@ export const setStoredDailyResult = (result: DailyPuzzleResult): void => {
         puzzleDate: result.puzzleDate,
         solved: result.solved,
         movesUsed: result.movesUsed,
+        maxMoves: result.maxMoves,
       }),
     );
   } catch {}
