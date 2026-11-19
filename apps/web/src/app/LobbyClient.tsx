@@ -15,24 +15,23 @@ import { SecondaryActions } from "../components/lobby/SecondaryActions";
 import { LeaderboardPanel } from "../components/lobby/LeaderboardPanel";
 import { DailyPuzzleCard } from "../components/lobby/DailyPuzzleCard";
 import { SoloModeTiles } from "../components/lobby/SoloModeTiles";
+import type { ReactNode } from "react";
 
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "unknown";
 
-export default function Web() {
-	return (
-		<SocketProviderWrapper />
-	);
+interface LobbyProps {
+	about?: ReactNode;
 }
 
-function SocketProviderWrapper() {
+export default function LobbyClient({ about }: LobbyProps) {
 	return (
 		<SocketProvider>
-			<LobbyPage />
+			<LobbyPage about={about} />
 		</SocketProvider>
 	);
 }
 
-function LobbyPage() {
+function LobbyPage({ about }: LobbyProps) {
 	const { stats, error: statsError } = useLobbyStats();
 	const { entries: soloEntries, error: soloError } = useSoloLeaderboard();
 	const { puzzleDate, dailyResult, personalBest } = useLocalSoloStatus();
@@ -62,12 +61,15 @@ function LobbyPage() {
 			className="min-h-screen bg-gray-50 dark:bg-gray-900 py-10 px-4"
 		>
 			<div className="max-w-md mx-auto">
-				<div className="flex items-center justify-center gap-4 mb-8">
+				<div className="flex items-center justify-center gap-4">
 					<h1 className="font-title text-4xl font-bold text-gray-800 dark:text-gray-100 tracking-tight uppercase">
 						HoopNerd
 					</h1>
 					<ThemeToggle />
 				</div>
+				<p className="mt-2 mb-8 text-center text-sm font-medium text-gray-600 dark:text-gray-400">
+					The NBA trivia game where you connect teammates
+				</p>
 
 				{feedbackMessage && (
 					<FeedbackBanner variant="warning">
@@ -184,12 +186,10 @@ function LobbyPage() {
 						/>
 					</section>
 
+					{about}
+
 					<section className="pt-5">
-						<p className="text-center text-xs text-gray-600 dark:text-gray-400 font-medium">
-							How to play: Connect players who played together on the
-							same team in the same season.
-						</p>
-						<p className="mt-4 text-center text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">
+						<p className="text-center text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">
 							v{APP_VERSION}
 						</p>
 					</section>

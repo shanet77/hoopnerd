@@ -1,5 +1,14 @@
 import type { Metadata } from "next";
-import { HOME_TITLE, SITE_DESCRIPTION, pageMetadata } from "./lib/seo";
+import { HomeAbout } from "../components/home/HomeAbout";
+import { HOME_FAQ } from "./lib/homeFaq";
+import {
+  HOME_TITLE,
+  SITE_DESCRIPTION,
+  SITE_URL,
+  buildHomeJsonLd,
+  pageMetadata,
+  serializeJsonLd,
+} from "./lib/seo";
 import LobbyClient from "./LobbyClient";
 
 export const metadata: Metadata = {
@@ -12,5 +21,15 @@ export const metadata: Metadata = {
 };
 
 export default function HomePage() {
-  return <LobbyClient />;
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(buildHomeJsonLd(SITE_URL, HOME_FAQ)),
+        }}
+      />
+      <LobbyClient about={<HomeAbout faq={HOME_FAQ} />} />
+    </>
+  );
 }
