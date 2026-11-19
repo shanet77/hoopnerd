@@ -79,6 +79,20 @@ describe("buildSitemap", () => {
 
     expect(urls).toEqual(["https://example.com", "https://example.com/solo"]);
   });
+
+  it("adds a page for every player", () => {
+    const urls = buildSitemap("https://example.com", [
+      { slug: "lebron-james" },
+      { slug: "kobe-bryant" },
+    ]).map((entry) => entry.url);
+
+    expect(urls).toEqual([
+      "https://example.com",
+      "https://example.com/solo",
+      "https://example.com/players/lebron-james",
+      "https://example.com/players/kobe-bryant",
+    ]);
+  });
 });
 
 describe("buildHomeJsonLd", () => {

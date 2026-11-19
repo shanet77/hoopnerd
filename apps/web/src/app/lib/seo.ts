@@ -1,4 +1,5 @@
 import type { Metadata, MetadataRoute } from "next";
+import type { PublicPlayer } from "@repo/types";
 
 export interface FaqEntry {
   question: string;
@@ -90,10 +91,19 @@ export function buildRobots(siteUrl: string): MetadataRoute.Robots {
   };
 }
 
-export function buildSitemap(siteUrl: string): MetadataRoute.Sitemap {
+export function buildSitemap(
+  siteUrl: string,
+  players: readonly Pick<PublicPlayer, "slug">[] = [],
+): MetadataRoute.Sitemap {
   return [
     { url: siteUrl, changeFrequency: "daily" },
     { url: `${siteUrl}/solo`, changeFrequency: "daily" },
+    ...players.map(
+      ({ slug }): MetadataRoute.Sitemap[number] => ({
+        url: `${siteUrl}/players/${slug}`,
+        changeFrequency: "monthly",
+      }),
+    ),
   ];
 }
 
