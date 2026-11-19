@@ -6,6 +6,10 @@ module.exports = {
   transpilePackages: ["@repo/ui"],
   output: "standalone",
   outputFileTracingRoot: path.join(__dirname, "../../"),
+  cacheMaxMemorySize: 32 * 1024 * 1024,
+  experimental: {
+    isrFlushToDisk: false,
+  },
   // The only <Image> usage is an inline SVG (larry_obrien.svg), which Next
   // serves unoptimized anyway. Disabling the optimizer keeps sharp/libvips
   // (~16MB) out of the runtime image.

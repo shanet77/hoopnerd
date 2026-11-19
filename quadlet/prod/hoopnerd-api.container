@@ -24,6 +24,8 @@ PodmanArgs=--cap-drop=ALL
 PodmanArgs=--read-only
 PodmanArgs=--tmpfs=/tmp
 PodmanArgs=--init
+PodmanArgs=--memory=512m
+PodmanArgs=--cpus=1
 
 # Used by scripts/deploy-quadlet.sh to gate deploys (and roll back on failure).
 # busybox wget ships in the node:alpine runtime image.
