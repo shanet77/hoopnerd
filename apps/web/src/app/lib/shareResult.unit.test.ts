@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   buildShareText,
+  describeOutcome,
   formatShareDate,
-  moveGrid,
   shareText,
   toShareableResult,
 } from "./shareResult";
@@ -19,17 +19,18 @@ describe("formatShareDate", () => {
   });
 });
 
-describe("moveGrid", () => {
-  it("ends a solved chain on the target and pads unused moves", () => {
-    expect(moveGrid(true, 3, 5)).toBe("🏀🏀🎯⬜⬜");
+describe("describeOutcome", () => {
+  it("compares moves used against the limit", () => {
+    expect(describeOutcome(true, 3, 5)).toBe("Solved in 3 of 5 moves");
   });
 
-  it("marks an unsolved chain with a miss", () => {
-    expect(moveGrid(false, 5, 5)).toBe("🏀🏀🏀🏀🏀❌");
+  it("reports a miss against the limit", () => {
+    expect(describeOutcome(false, 5, 5)).toBe("Didn't solve it in 5 moves");
   });
 
-  it("omits padding when the move limit is unknown", () => {
-    expect(moveGrid(true, 2)).toBe("🏀🎯");
+  it("falls back to a plain count when the limit is unknown", () => {
+    expect(describeOutcome(true, 1)).toBe("Solved in 1 move");
+    expect(describeOutcome(false, 4)).toBe("Didn't solve it");
   });
 });
 
@@ -47,11 +48,11 @@ describe("buildShareText", () => {
         SITE,
       ),
     ).toBe(
-      "HoopNerd Daily · Nov 18, 2026\n🏀🏀🎯⬜⬜ 3/5\nhttps://example.com/solo?mode=daily",
+      "HoopNerd Daily · Nov 18, 2026\nSolved in 3 of 5 moves\nhttps://example.com/solo?mode=daily",
     );
   });
 
-  it("scores a failed daily as X", () => {
+  it("reports a failed daily", () => {
     const text = buildShareText(
       {
         kind: "daily",
@@ -63,7 +64,7 @@ describe("buildShareText", () => {
       SITE,
     );
 
-    expect(text.split("\n")[1]).toBe("🏀🏀🏀🏀🏀❌ X/5");
+    expect(text.split("\n")[1]).toBe("Didn't solve it in 5 moves");
   });
 
   it("spells out moves when the daily move limit is unknown", () => {
@@ -72,7 +73,7 @@ describe("buildShareText", () => {
       SITE,
     );
 
-    expect(text.split("\n")[1]).toBe("🎯 1 move");
+    expect(text.split("\n")[1]).toBe("Solved in 1 move");
   });
 
   it("links puzzle results back to the same difficulty", () => {
@@ -82,15 +83,19 @@ describe("buildShareText", () => {
     );
 
     expect(text).toBe(
-      "HoopNerd Puzzle · 3 moves\n🏀🎯⬜ 2/3\nhttps://example.com/solo?mode=puzzle&moves=3",
+      "HoopNerd Puzzle\nSolved in 2 of 3 moves\nhttps://example.com/solo?mode=puzzle&moves=3",
     );
   });
 
   it("calls out a new personal best streak", () => {
     expect(
+      buildShareText({ kind: "streak", streak: 1, isNewBest: false }, SITE),
+    ).toContain("\n1 teammate in a row\n");
+
+    expect(
       buildShareText({ kind: "streak", streak: 12, isNewBest: true }, SITE),
     ).toBe(
-      "HoopNerd Streak\n🔥 12 teammates in a row · new PB!\nhttps://example.com/solo?mode=streak",
+      "HoopNerd Streak\n12 teammates in a row (new personal best)\nhttps://example.com/solo?mode=streak",
     );
   });
 });

@@ -19,11 +19,6 @@ export interface ShareEnvironment {
   prefersNativeShare: boolean;
 }
 
-const MOVE = "🏀";
-const TARGET = "🎯";
-const UNUSED = "⬜";
-const MISS = "❌";
-
 export function formatShareDate(puzzleDate: string): string {
   const date = new Date(`${puzzleDate}T12:00:00Z`);
   if (Number.isNaN(date.getTime())) return puzzleDate;
@@ -35,24 +30,22 @@ export function formatShareDate(puzzleDate: string): string {
   }).format(date);
 }
 
-export function moveGrid(
+const plural = (count: number, word: string) =>
+  `${count} ${count === 1 ? word : `${word}s`}`;
+
+export function describeOutcome(
   solved: boolean,
   movesUsed: number,
   maxMoves?: number,
 ): string {
-  const used = Math.max(0, movesUsed);
   if (!solved) {
-    return `${MOVE.repeat(used)}${MISS}`;
+    return maxMoves === undefined
+      ? "Didn't solve it"
+      : `Didn't solve it in ${plural(maxMoves, "move")}`;
   }
-  const unused = maxMoves === undefined ? 0 : Math.max(0, maxMoves - used);
-  return `${MOVE.repeat(Math.max(0, used - 1))}${TARGET}${UNUSED.repeat(unused)}`;
-}
-
-function score(solved: boolean, movesUsed: number, maxMoves?: number): string {
-  const result = solved ? String(movesUsed) : "X";
-  if (maxMoves !== undefined) return `${result}/${maxMoves}`;
-  if (!solved) return result;
-  return `${movesUsed} ${movesUsed === 1 ? "move" : "moves"}`;
+  return maxMoves === undefined
+    ? `Solved in ${plural(movesUsed, "move")}`
+    : `Solved in ${movesUsed} of ${plural(maxMoves, "move")}`;
 }
 
 export function buildShareText(result: ShareableResult, siteUrl: string): string {
@@ -60,19 +53,19 @@ export function buildShareText(result: ShareableResult, siteUrl: string): string
     case "daily":
       return [
         `HoopNerd Daily · ${formatShareDate(result.puzzleDate)}`,
-        `${moveGrid(result.solved, result.movesUsed, result.maxMoves)} ${score(result.solved, result.movesUsed, result.maxMoves)}`,
+        describeOutcome(result.solved, result.movesUsed, result.maxMoves),
         `${siteUrl}${soloHref("daily")}`,
       ].join("\n");
     case "puzzle":
       return [
-        `HoopNerd Puzzle · ${result.maxMoves} moves`,
-        `${moveGrid(result.solved, result.movesUsed, result.maxMoves)} ${score(result.solved, result.movesUsed, result.maxMoves)}`,
+        "HoopNerd Puzzle",
+        describeOutcome(result.solved, result.movesUsed, result.maxMoves),
         `${siteUrl}${soloHref("puzzle", result.maxMoves)}`,
       ].join("\n");
     case "streak":
       return [
         "HoopNerd Streak",
-        `🔥 ${result.streak} ${result.streak === 1 ? "teammate" : "teammates"} in a row${result.isNewBest ? " · new PB!" : ""}`,
+        `${plural(result.streak, "teammate")} in a row${result.isNewBest ? " (new personal best)" : ""}`,
         `${siteUrl}${soloHref("streak")}`,
       ].join("\n");
   }
