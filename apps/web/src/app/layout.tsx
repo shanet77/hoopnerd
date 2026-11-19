@@ -7,6 +7,13 @@ import UmamiPageviewTracker from "./lib/UmamiPageviewTracker";
 import { isUmamiEnabled, umamiWebsiteId } from "./lib/analytics";
 import { isGoatCounterEnabled } from "./lib/goatcounter";
 import { ThemeProvider } from "./lib/theme";
+import {
+	HOME_TITLE,
+	SITE_DESCRIPTION,
+	SITE_KEYWORDS,
+	SITE_NAME,
+	SITE_URL,
+} from "./lib/seo";
 
 const oswald = Oswald({
 	subsets: ["latin"],
@@ -25,9 +32,26 @@ const barlow = Barlow({
 const apiHost = process.env.NEXT_PUBLIC_API_HOST;
 
 export const metadata: Metadata = {
-	title: "HoopNerd: An NBA Connection Game",
-	description:
-		"Connect NBA players who were teammates on the same team in the same season. Play solo streaks, challenge the CPU, or face friends.",
+	metadataBase: new URL(SITE_URL),
+	title: {
+		default: HOME_TITLE,
+		template: `%s | ${SITE_NAME}`,
+	},
+	description: SITE_DESCRIPTION,
+	applicationName: SITE_NAME,
+	keywords: SITE_KEYWORDS,
+	openGraph: {
+		type: "website",
+		siteName: SITE_NAME,
+		locale: "en_US",
+		title: HOME_TITLE,
+		description: SITE_DESCRIPTION,
+	},
+	twitter: {
+		card: "summary_large_image",
+		title: HOME_TITLE,
+		description: SITE_DESCRIPTION,
+	},
 	icons: {
 		icon: "/basketball_favicon.png",
 		shortcut: "/basketball_favicon.png",
