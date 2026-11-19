@@ -3,11 +3,17 @@ import express from "express";
 import supertest from "supertest";
 import { createInMemoryRepositories } from "@repo/database";
 import { createServer } from "../server";
-import { createRateLimiter, parseRateLimitMax, RATE_LIMIT_MAX } from "../middleware/rateLimit";
+import {
+  createRateLimiter,
+  INTERNAL_TOKEN_HEADER,
+  parseInternalToken,
+  parseRateLimitMax,
+  RATE_LIMIT_MAX,
+} from "../middleware/rateLimit";
 
-const buildLimitedApp = (limit: number) => {
+const buildLimitedApp = (limit: number, internalToken?: string) => {
   const app = express();
-  app.use("/api", createRateLimiter({ windowMs: 60_000, limit }));
+  app.use("/api", createRateLimiter({ windowMs: 60_000, limit, internalToken }));
   app.get("/api/seasons", (_req, res) => res.json({ data: [] }));
   app.get("/api/version", (_req, res) => res.json({ version: "test" }));
   return app;
@@ -26,6 +32,18 @@ describe("parseRateLimitMax", () => {
 
   it("accepts a positive integer", () => {
     expect(parseRateLimitMax("120")).toBe(120);
+  });
+});
+
+describe("parseInternalToken", () => {
+  it("treats unset or blank values as no token", () => {
+    expect(parseInternalToken(undefined)).toBeUndefined();
+    expect(parseInternalToken("")).toBeUndefined();
+    expect(parseInternalToken("   ")).toBeUndefined();
+  });
+
+  it("trims a configured token", () => {
+    expect(parseInternalToken(" secret ")).toBe("secret");
   });
 });
 
@@ -72,6 +90,46 @@ describe("rate limiter middleware", () => {
     await supertest(app).get("/api/seasons").expect(429);
   });
 
+  it("exempts requests carrying the internal token", async () => {
+    const app = buildLimitedApp(1, "secret");
+
+    for (let i = 0; i < 5; i += 1) {
+      await supertest(app)
+        .get("/api/seasons")
+        .set(INTERNAL_TOKEN_HEADER, "secret")
+        .expect(200);
+    }
+
+    await supertest(app).get("/api/seasons").expect(200);
+    await supertest(app).get("/api/seasons").expect(429);
+  });
+
+  it("limits requests carrying a wrong internal token", async () => {
+    const app = buildLimitedApp(1, "secret");
+
+    await supertest(app)
+      .get("/api/seasons")
+      .set(INTERNAL_TOKEN_HEADER, "guess")
+      .expect(200);
+    await supertest(app)
+      .get("/api/seasons")
+      .set(INTERNAL_TOKEN_HEADER, "guess")
+      .expect(429);
+  });
+
+  it("ignores the header when no internal token is configured", async () => {
+    const app = buildLimitedApp(1);
+
+    await supertest(app)
+      .get("/api/seasons")
+      .set(INTERNAL_TOKEN_HEADER, "anything")
+      .expect(200);
+    await supertest(app)
+      .get("/api/seasons")
+      .set(INTERNAL_TOKEN_HEADER, "anything")
+      .expect(429);
+  });
+
   it("tracks separate budgets per client IP", async () => {
     const app = buildLimitedApp(1);
     app.set("trust proxy", 1);
@@ -108,6 +166,26 @@ describe("rate limiter wiring", () => {
 
     for (let i = 0; i < 65; i += 1) {
       await supertest(app).get("/api/version").expect(200);
+    }
+  });
+
+  it("exempts INTERNAL_API_TOKEN holders from the shared budget", async () => {
+    const original = process.env.INTERNAL_API_TOKEN;
+    process.env.INTERNAL_API_TOKEN = "secret";
+    try {
+      const app = buildServerApp();
+      for (let i = 0; i < 65; i += 1) {
+        await supertest(app)
+          .get("/api/v1/seasons")
+          .set(INTERNAL_TOKEN_HEADER, "secret")
+          .expect(200);
+      }
+    } finally {
+      if (original === undefined) {
+        delete process.env.INTERNAL_API_TOKEN;
+      } else {
+        process.env.INTERNAL_API_TOKEN = original;
+      }
     }
   });
 

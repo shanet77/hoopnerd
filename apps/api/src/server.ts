@@ -23,7 +23,7 @@ import { PublicGraphService } from "./services/publicGraph/PublicGraphService";
 import { PublicTeamService } from "./services/publicTeams/PublicTeamService";
 import { PublicDatasetService } from "./services/publicDataset/PublicDatasetService";
 import { PublicSearchService } from "./services/publicSearch/PublicSearchService";
-import { createRateLimiter, parseRateLimitMax } from "./middleware/rateLimit";
+import { createRateLimiter, parseInternalToken, parseRateLimitMax } from "./middleware/rateLimit";
 
 type CreateServerDependencies = {
   repositories?: Repositories;
@@ -90,7 +90,10 @@ export const createServer = (
 
   app.use(
     "/api",
-    createRateLimiter({ limit: parseRateLimitMax(process.env.RATE_LIMIT_MAX) }),
+    createRateLimiter({
+      limit: parseRateLimitMax(process.env.RATE_LIMIT_MAX),
+      internalToken: parseInternalToken(process.env.INTERNAL_API_TOKEN),
+    }),
   );
   app.use(createApiRouter({ players, stats, solo }));
   const solver = new ConnectionSolver(players);

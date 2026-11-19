@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
 import type { Request, Response } from "express";
 import type { ApiError } from "@repo/types";
@@ -16,6 +17,28 @@ export const parseRateLimitMax = (raw: string | undefined): number => {
   return parsed;
 };
 
+export const INTERNAL_TOKEN_HEADER = "x-internal-token";
+
+const digest = (value: string): Buffer =>
+  createHash("sha256").update(value).digest();
+
+export const parseInternalToken = (
+  raw: string | undefined,
+): string | undefined => {
+  const token = raw?.trim();
+  return token ? token : undefined;
+};
+
+export const hasInternalToken = (
+  req: Request,
+  expected: string | undefined,
+): boolean => {
+  if (expected === undefined) return false;
+  const provided = req.get(INTERNAL_TOKEN_HEADER);
+  if (!provided) return false;
+  return timingSafeEqual(digest(provided), digest(expected));
+};
+
 const EXEMPT_PATHS = new Set(["/health", "/api/version"]);
 
 /**
@@ -31,6 +54,7 @@ export const isRateLimitExempt = (req: Request): boolean => {
 export type RateLimiterOptions = {
   windowMs?: number;
   limit?: number;
+  internalToken?: string;
 };
 
 /**
@@ -43,7 +67,8 @@ export const createRateLimiter = (options: RateLimiterOptions = {}) =>
     limit: options.limit ?? RATE_LIMIT_MAX,
     standardHeaders: "draft-8",
     legacyHeaders: false,
-    skip: isRateLimitExempt,
+    skip: (req: Request) =>
+      isRateLimitExempt(req) || hasInternalToken(req, options.internalToken),
     handler: (_req: Request, res: Response) => {
       const body: ApiError = {
         error: {
