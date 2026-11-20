@@ -13,9 +13,8 @@ describe("analytics", () => {
   });
 
   it("does not throw when umami is disabled", async () => {
-    const { trackEvent, trackPageview } = await import("./analytics");
+    const { trackEvent } = await import("./analytics");
     expect(() => trackEvent("event")).not.toThrow();
-    expect(() => trackPageview()).not.toThrow();
   });
 
   it("warns when umami is enabled but missing", async () => {

@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import { Barlow, Oswald } from "next/font/google";
 import GoatCounterPageviewTracker from "./lib/GoatCounterPageviewTracker";
-import UmamiPageviewTracker from "./lib/UmamiPageviewTracker";
 import { isUmamiEnabled, umamiWebsiteId } from "./lib/analytics";
 import { isGoatCounterEnabled } from "./lib/goatcounter";
 import { ThemeProvider } from "./lib/theme";
@@ -84,7 +83,6 @@ export default function RootLayout({
 								data-website-id={umamiWebsiteId}
 								strategy="afterInteractive"
 							/>
-							<UmamiPageviewTracker />
 						</>
 					) : null}
 					{isGoatCounterEnabled ? (

@@ -31,14 +31,6 @@ const callUmami = (eventName: string, eventData?: UmamiEventData) => {
   window.umami.track(eventName, eventData);
 };
 
-export const trackPageview = (path?: string) => {
-  if (path) {
-    callUmami("pageview", { url: path });
-    return;
-  }
-  callUmami("pageview");
-};
-
 export const trackEvent = (
   eventName: string,
   props?: Record<string, UmamiValue>,
