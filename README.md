@@ -141,7 +141,7 @@ allows all origins (see `buildAllowedOrigins` in
 - `DEPLOY_HOST` (Racknerd host/IP)
 - `DEPLOY_USER`
 - `DEPLOY_SSH_KEY` (raw OpenSSH/PEM private key with access to `DEPLOY_USER@DEPLOY_HOST`)
-- `DEPLOY_KNOWN_HOSTS` (pinned `known_hosts` line(s) for `DEPLOY_HOST`; the deploy fails without it)
+- `DEPLOY_HOST_KEY` (owner-level; pinned `known_hosts` line(s) for `DEPLOY_HOST`; the deploy fails without it)
 - `DEPLOY_PATH` (repo checkout path on the VPS)
 - `IMAGE_BASE` (image prefix, e.g. `registry.example.com/hoopnerd`)
 - `REGISTRY_URL` (registry host)

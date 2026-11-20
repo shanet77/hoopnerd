@@ -130,7 +130,7 @@ jobs:
           host: ${{ secrets.DEPLOY_HOST }}
           user: ${{ secrets.DEPLOY_USER }}
           ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
-          known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          known-hosts: ${{ secrets.DEPLOY_HOST_KEY }}
           path: ${{ secrets.DEPLOY_PATH }}
           env: |
             TARGET_SHA=${{ env.TARGET_SHA }}
