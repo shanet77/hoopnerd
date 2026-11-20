@@ -15,7 +15,6 @@ build_args=(
   --build-arg NODE_VERSION="${node_version}"
   --build-arg NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL:-}"
   --build-arg NEXT_PUBLIC_API_HOST="${NEXT_PUBLIC_API_HOST:-}"
-  --build-arg NEXT_PUBLIC_UMAMI_WEBSITE_ID="${NEXT_PUBLIC_UMAMI_WEBSITE_ID:-}"
   --build-arg NEXT_PUBLIC_APP_VERSION="${VERSION}"
   --build-arg APP_VERSION="${VERSION}"
   --build-arg GIT_SHA="${IMAGE_TAG}"

@@ -47,4 +47,17 @@ describe("goatcounter", () => {
       path: `${window.location.host}/room/:id`,
     });
   });
+
+  it("counts events by name, prefixed with the host", async () => {
+    (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+    const count = vi.fn();
+    window.goatcounter = { count };
+    const { countEvent } = await import("./goatcounter");
+    countEvent("solo_run_created");
+
+    expect(count).toHaveBeenCalledWith({
+      path: `${window.location.host}/solo_run_created`,
+      event: true,
+    });
+  });
 });

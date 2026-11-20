@@ -1,30 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+const countEvent = vi.fn();
+
+vi.mock("./goatcounter", () => ({ countEvent }));
 
 describe("analytics", () => {
-  beforeEach(() => {
-    vi.resetModules();
-    delete (global as any).window;
-  });
-
-  afterEach(() => {
-    warnSpy.mockClear();
-  });
-
-  it("does not throw when umami is disabled", async () => {
-    const { trackEvent } = await import("./analytics");
-    expect(() => trackEvent("event")).not.toThrow();
-  });
-
-  it("warns when umami is enabled but missing", async () => {
-    process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID = "cacf2f84-0344-43eb-b0ee-f5c7dd0e0f65";
-    (global as any).window = {};
-
+  it("sends events to GoatCounter by name", async () => {
     const { trackEvent } = await import("./analytics");
     trackEvent("room_created", { mode: "public" });
-
-    expect(warnSpy).toHaveBeenCalled();
-    delete process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID;
+    expect(countEvent).toHaveBeenCalledWith("room_created");
   });
 });

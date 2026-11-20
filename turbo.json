@@ -17,7 +17,6 @@
       "dependsOn": ["^build"],
       "env": [
         "NEXT_PUBLIC_API_HOST",
-        "NEXT_PUBLIC_UMAMI_WEBSITE_ID",
         "NEXT_PUBLIC_APP_VERSION"
       ]
     },
@@ -40,7 +39,6 @@
         "CORS_ORIGIN",
         "NEXT_PUBLIC_API_URL",
         "NEXT_PUBLIC_API_HOST",
-        "NEXT_PUBLIC_UMAMI_WEBSITE_ID",
         "NEXT_PUBLIC_EMBED_PARENT_ORIGINS"
       ]
     },

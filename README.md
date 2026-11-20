@@ -156,7 +156,6 @@ The deploy user on the VPS must have a persistent `podman login` to the registry
 ### Optional Forgejo Actions Variables (repo/org `vars`)
 - `NEXT_PUBLIC_API_URL`
 - `NEXT_PUBLIC_API_HOST`
-- `NEXT_PUBLIC_UMAMI_WEBSITE_ID`
 
 ### Deployment Behavior
 - Pull requests run `test` (lint, build and test in one turbo run).
