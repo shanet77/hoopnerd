@@ -114,7 +114,7 @@ jobs:
       - test
       - build_images
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.build_images.result == 'success' && (needs.test.result == 'success' || needs.build_images.outputs.redeploy == 'true') }}
-    runs-on: linux-amd64
+    runs-on: node24
     env:
       TARGET_SHA: ${{ needs.build_images.outputs.image_tag }}
       IMAGE_TAG: ${{ needs.build_images.outputs.image_tag }}
@@ -125,16 +125,20 @@ jobs:
           ref: ${{ needs.build_images.outputs.image_tag }}
 
       - name: Deploy to Racknerd over SSH
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-          REGISTRY_URL: ${{ secrets.REGISTRY_URL }}
-          REGISTRY_NAMESPACE: ${{ secrets.REGISTRY_NAMESPACE }}
-          RUN_SEED: ${{ github.event.inputs.run_seed == 'true' && 'true' || 'false' }}
-        run: scripts/ci-deploy.sh
+        uses: https://forge.shanenet.xyz/shane/actions/deploy-quadlet@v1
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          user: ${{ secrets.DEPLOY_USER }}
+          ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
+          known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          path: ${{ secrets.DEPLOY_PATH }}
+          env: |
+            TARGET_SHA=${{ env.TARGET_SHA }}
+            IMAGE_TAG=${{ env.IMAGE_TAG }}
+            APP_VERSION=${{ env.APP_VERSION }}
+            REGISTRY_URL=${{ secrets.REGISTRY_URL }}
+            REGISTRY_NAMESPACE=${{ secrets.REGISTRY_NAMESPACE }}
+            RUN_SEED=${{ github.event.inputs.run_seed == 'true' && 'true' || 'false' }}
 
       - name: Verify public endpoints
         env:

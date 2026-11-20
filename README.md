@@ -132,7 +132,7 @@ allows all origins (see `buildAllowedOrigins` in
 
 ## Forgejo CI/CD (Actions)
 - Workflow: `.forgejo/workflows/deploy.yml`
-- CI helpers: `scripts/ci-build-images.sh`, `scripts/ci-deploy.sh`, `scripts/ci-verify-deploy.sh`, `scripts/ci-tag-release.sh`
+- CI helpers: `scripts/ci-build-images.sh`, `scripts/ci-verify-deploy.sh`, `scripts/ci-tag-release.sh`
 - Deployment helper (executed on Racknerd via SSH): `scripts/deploy-quadlet.sh`
 - Images: one root `Dockerfile` with `api`, `web` and `seed` targets sharing a single install/build stage
 - Container orchestration: [Podman Quadlets](quadlet/) (replaces docker-compose)
@@ -141,15 +141,13 @@ allows all origins (see `buildAllowedOrigins` in
 - `DEPLOY_HOST` (Racknerd host/IP)
 - `DEPLOY_USER`
 - `DEPLOY_SSH_KEY` (raw OpenSSH/PEM private key with access to `DEPLOY_USER@DEPLOY_HOST`)
+- `DEPLOY_KNOWN_HOSTS` (pinned `known_hosts` line(s) for `DEPLOY_HOST`; the deploy fails without it)
 - `DEPLOY_PATH` (repo checkout path on the VPS)
 - `IMAGE_BASE` (image prefix, e.g. `registry.example.com/hoopnerd`)
 - `REGISTRY_URL` (registry host)
 - `REGISTRY_NAMESPACE`
 
 The deploy user on the VPS must have a persistent `podman login` to the registry.
-
-`DEPLOY_KNOWN_HOSTS` is optional but recommended: it pins the SSH host key.
-When unset the workflow trusts the host key on first use and prints a warning.
 
 ### Required Forgejo Actions Variables (repo/org `vars`)
 - `PUBLIC_API_BASE_URL` (e.g. `https://api.hoopnerd.xyz`, checked after deploy)
