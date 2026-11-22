@@ -5,7 +5,8 @@ import type { GameRoomState, Player } from "@repo/types";
 import Room from "./page";
 import { buildInviteUrl, buildRoomHref } from "./RoomClient";
 
-const { useSocketMock, useGameRoomMock, routerMock, searchParamsState } = vi.hoisted(() => ({
+const { useSocketMock, useGameRoomMock, routerMock, searchParamsState, createCpuGameMock } = vi.hoisted(() => ({
+  createCpuGameMock: vi.fn(),
   useSocketMock: vi.fn(),
   useGameRoomMock: vi.fn(),
   routerMock: { push: vi.fn(), replace: vi.fn() },
@@ -31,6 +32,7 @@ vi.mock("../../lib/socket", () => ({
   joinRoom: vi.fn(),
   submitMove: vi.fn(),
   leaveRoom: vi.fn(),
+  createCpuGame: (...args: unknown[]) => createCpuGameMock(...args),
 }));
 
 vi.mock("../../lib/gameRoom/useGameRoom", () => ({
@@ -278,6 +280,63 @@ describe("Room page game board", () => {
     expect(
       screen.getByRole("button", { name: /back to lobby/i }),
     ).toBeInTheDocument();
+  });
+
+  it("starts a fresh CPU game with the same seasons from the game-over screen", async () => {
+    const socket = {};
+    const handleLeaveRoom = vi.fn();
+    useSocketMock.mockReturnValue({ socket, isConnected: true });
+    useGameRoomMock.mockReturnValue(
+      roomHook({ winner: bronBot, winReason: "Opponent timed out.", handleLeaveRoom }),
+    );
+    createCpuGameMock.mockResolvedValue({
+      success: true,
+      message: "ok",
+      roomId: "CPU2",
+      playerToken: "token-2",
+      playerId: 1,
+    });
+    render(<Room />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Play CPU Again" }));
+
+    await waitFor(() =>
+      expect(routerMock.push).toHaveBeenCalledWith(buildRoomHref("CPU2", "Tim")),
+    );
+    expect(createCpuGameMock).toHaveBeenCalledWith(socket, {
+      playerName: "Tim",
+      difficulty: "easy",
+      seasonYearMin: 2019,
+      seasonYearMax: 2024,
+    });
+    expect(handleLeaveRoom).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays on the game-over screen when the new CPU game fails to start", async () => {
+    const handleLeaveRoom = vi.fn();
+    useSocketMock.mockReturnValue({ socket: {}, isConnected: true });
+    useGameRoomMock.mockReturnValue(
+      roomHook({ winner: bronBot, winReason: "Opponent timed out.", handleLeaveRoom }),
+    );
+    createCpuGameMock.mockResolvedValue({ success: false, message: "busy" });
+    render(<Room />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Play CPU Again" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't start a new game. Try again.",
+    );
+    expect(handleLeaveRoom).not.toHaveBeenCalled();
+    expect(routerMock.push).not.toHaveBeenCalled();
+  });
+
+  it("only offers Play CPU Again in CPU games", () => {
+    useGameRoomMock.mockReturnValue(
+      roomHook({ winner: human, winReason: "Opponent left.", isCpuOpponent: false }),
+    );
+    render(<Room />);
+
+    expect(screen.queryByRole("button", { name: "Play CPU Again" })).toBeNull();
   });
 
   it("shows the chain the players built on the game-over screen", () => {

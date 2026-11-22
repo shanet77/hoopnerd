@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Trophy } from "lucide-react";
 import { Basketball } from "../../../components/icons/Basketball";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
@@ -8,6 +8,10 @@ import { Button } from "@repo/ui/button";
 import { Badge } from "@repo/ui/badge";
 import { SocketProvider, useSocket } from "../../lib/socket";
 import { useGameRoom } from "../../lib/gameRoom/useGameRoom";
+import {
+  usePlayCpuAgain,
+  type PlayCpuAgainStatus,
+} from "../../lib/gameRoom/usePlayCpuAgain";
 import { GameRoomState, Player } from "@repo/types";
 import ClientOnly from "../../../components/ClientOnly";
 import { InlineNamePrompt } from "../../../components/lobby/InlineNamePrompt";
@@ -58,7 +62,7 @@ function RoomGate() {
 
   return (
     <SocketProvider>
-      <GamePage roomId={roomId} playerName={playerName} />
+      <GamePage key={roomId} roomId={roomId} playerName={playerName} />
     </SocketProvider>
   );
 }
@@ -136,6 +140,15 @@ function GamePage({ roomId, playerName }: { roomId: string; playerName: string }
     router.push("/");
   };
 
+  const { status: cpuAgainStatus, playCpuAgain } = usePlayCpuAgain({
+    socket,
+    playerName,
+    seasonYearMin: roomState?.seasonYearMin,
+    seasonYearMax: roomState?.seasonYearMax,
+    leaveCurrentGame: handleLeaveRoom,
+    openRoom: (nextRoomId) => router.push(buildRoomHref(nextRoomId, playerName)),
+  });
+
   if (!socket) {
     return (
       <main
@@ -176,6 +189,11 @@ function GamePage({ roomId, playerName }: { roomId: string; playerName: string }
             winReason={winReason}
             roomState={roomState}
             onLeave={onLeave}
+            primaryAction={
+              isCpuOpponent ? (
+                <PlayCpuAgainAction status={cpuAgainStatus} onPlay={playCpuAgain} />
+              ) : null
+            }
           />
         ) : roomState ? (
           <GameBoard
@@ -295,11 +313,13 @@ function GameOverScreen({
   winReason,
   roomState,
   onLeave,
+  primaryAction,
 }: {
   winner: Player;
   winReason: string;
   roomState: GameRoomState | null;
   onLeave: () => void;
+  primaryAction?: ReactNode;
 }) {
   return (
     <div className="space-y-6">
@@ -315,10 +335,37 @@ function GameOverScreen({
         connections={roomState?.connections ?? []}
       />
       <div className="flex gap-3">
+        {primaryAction}
         <Button variant="secondary" className="flex-1" onClick={onLeave}>
           Back to Lobby
         </Button>
       </div>
+    </div>
+  );
+}
+
+function PlayCpuAgainAction({
+  status,
+  onPlay,
+}: {
+  status: PlayCpuAgainStatus;
+  onPlay: () => void;
+}) {
+  return (
+    <div className="flex-1 space-y-2">
+      <Button
+        variant="primary"
+        className="w-full"
+        onClick={onPlay}
+        disabled={status === "starting"}
+      >
+        {status === "starting" ? "Starting..." : "Play CPU Again"}
+      </Button>
+      {status === "failed" ? (
+        <p role="alert" className="text-sm font-semibold text-error text-center">
+          Couldn't start a new game. Try again.
+        </p>
+      ) : null}
     </div>
   );
 }
