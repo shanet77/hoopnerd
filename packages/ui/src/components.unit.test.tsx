@@ -35,6 +35,20 @@ describe("@repo/ui components", () => {
     expect(screen.getByText(/required/i)).toBeInTheDocument();
   });
 
+  it("associates the label with the input when no id is supplied", () => {
+    render(<Input label="Search Players" error="Too short" value="" onChange={() => undefined} />);
+
+    const input = screen.getByLabelText("Search Players");
+    expect(input.tagName).toBe("INPUT");
+    expect(input).toHaveAccessibleDescription(/too short/i);
+  });
+
+  it("keeps a caller-supplied id", () => {
+    render(<Input id="playerName" label="Your name" value="" onChange={() => undefined} />);
+
+    expect(screen.getByLabelText("Your name")).toHaveAttribute("id", "playerName");
+  });
+
   it("renders the basketball button variant", () => {
     render(<Button variant="basketball">Hoops</Button>);
 

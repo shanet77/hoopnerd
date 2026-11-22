@@ -9,12 +9,14 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ label, error, icon, className = "", id, ...rest }, ref) => {
-    const errorId = id ? `${id}-error` : undefined;
+    const generatedId = React.useId();
+    const inputId = id ?? generatedId;
+    const errorId = `${inputId}-error`;
 
     return (
       <div className={`flex flex-col ${className}`}>
         {label && (
-          <label htmlFor={id} className="mb-2 text-sm font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wide">
+          <label htmlFor={inputId} className="mb-2 text-sm font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wide">
             {label}
           </label>
         )}
@@ -29,9 +31,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           )}
           <input
             ref={ref}
-            id={id}
+            id={inputId}
             aria-invalid={Boolean(error)}
-            aria-describedby={error && errorId ? errorId : undefined}
+            aria-describedby={error ? errorId : undefined}
             className={`
               w-full px-4 py-3 bg-gray-100/60 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md
               text-gray-800 dark:text-gray-100 text-base transition-all duration-200
