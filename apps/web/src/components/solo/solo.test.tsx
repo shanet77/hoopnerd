@@ -151,6 +151,25 @@ describe("SoloEndScreen", () => {
     expect(buttons).toEqual(["Share Result", "Back to Lobby"]);
   });
 
+  it("shows the player's chain above the share and actions", () => {
+    render(
+      <SoloEndScreen
+        endInfo={{ ...baseInfo, endReason: "invalid" }}
+        personalBest={4}
+        share={<button type="button">Share Result</button>}
+        chain={<section aria-label="Your chain">LeBron James</section>}
+        onNewRun={() => {}}
+        onLeave={() => {}}
+      />,
+    );
+
+    const chain = screen.getByRole("region", { name: "Your chain" });
+    const share = screen.getByRole("button", { name: "Share Result" });
+    expect(
+      chain.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("celebrates a solved puzzle and reveals the solution", () => {
     render(
       <SoloEndScreen

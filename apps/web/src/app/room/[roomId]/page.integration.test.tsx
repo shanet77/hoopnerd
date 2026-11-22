@@ -280,6 +280,32 @@ describe("Room page game board", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows the chain the players built on the game-over screen", () => {
+    useGameRoomMock.mockReturnValue(
+      roomHook({
+        winner: bronBot,
+        winReason: "Opponent timed out.",
+        roomState: makeRoomState({
+          gameCompleted: true,
+          connections: [
+            {
+              fromPlayer: { id: 99, name: "Michael Jordan", position: "SG" },
+              toPlayer: { id: 7, name: "Scottie Pippen", position: "SF" },
+              teamName: "Bulls",
+              seasonYear: 1996,
+            },
+          ],
+        }),
+      }),
+    );
+    render(<Room />);
+
+    const chain = screen.getByRole("region", { name: /the chain · 1 link/i });
+    expect(chain).toHaveTextContent("Michael Jordan");
+    expect(chain).toHaveTextContent("Scottie Pippen");
+    expect(chain).toHaveTextContent(/Bulls · 1996/i);
+  });
+
   it("exposes the room shell with a copyable code", () => {
     render(<Room />);
     expect(

@@ -20,6 +20,7 @@ import { SoloPuzzleStatusCard } from "../../components/solo/SoloPuzzleStatusCard
 import { SoloModePicker } from "../../components/solo/SoloModePicker";
 import { SoloDailyDoneCard } from "../../components/solo/SoloDailyDoneCard";
 import { SoloEndScreen } from "../../components/solo/SoloEndScreen";
+import { FinalChain } from "../../components/game/FinalChain";
 import { ShareResultButton } from "../../components/solo/ShareResultButton";
 import {
   buildShareText,
@@ -238,6 +239,13 @@ function SoloPage() {
               toShareableResult({ endInfo, isDaily, puzzle }),
               isDaily ? "primary" : "basketball",
             )}
+            chain={
+              <FinalChain
+                title="Your chain"
+                startingPlayer={runState?.startingPlayer}
+                connections={runState?.connections ?? []}
+              />
+            }
             onNewRun={() => {
               trackEvent("solo_play_again", {});
               handleNewRun();

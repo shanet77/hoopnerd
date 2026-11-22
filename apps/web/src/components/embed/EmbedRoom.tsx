@@ -6,6 +6,7 @@ import { Button } from "@repo/ui/button";
 import { Badge } from "@repo/ui/badge";
 import { Basketball } from "../icons/Basketball";
 import { GameBoard, describeSeasonWindow } from "../game/GameBoard";
+import { FinalChain } from "../game/FinalChain";
 import { useSocket } from "../../app/lib/socket";
 import { useGameRoom } from "../../app/lib/gameRoom/useGameRoom";
 import { useVisibleChainTail } from "../../app/lib/useVisibleChainTail";
@@ -118,15 +119,21 @@ export function EmbedRoom({
       </p>
 
       {winner ? (
-        <div className="text-center py-10 space-y-3">
-          <Trophy className="h-14 w-14 text-warning mx-auto" aria-hidden="true" />
-          <h2 className="font-title text-3xl font-bold text-warning-dark dark:text-warning-light">
-            {winner.name} Wins!
-          </h2>
-          <p className="text-gray-600 dark:text-gray-300 font-medium">
-            {winReason}
-          </p>
-          <div className="flex gap-3 pt-4">
+        <div className="py-10 space-y-6">
+          <div className="text-center space-y-3">
+            <Trophy className="h-14 w-14 text-warning mx-auto" aria-hidden="true" />
+            <h2 className="font-title text-3xl font-bold text-warning-dark dark:text-warning-light">
+              {winner.name} Wins!
+            </h2>
+            <p className="text-gray-600 dark:text-gray-300 font-medium">
+              {winReason}
+            </p>
+          </div>
+          <FinalChain
+            startingPlayer={roomState.startingPlayer}
+            connections={roomState.connections}
+          />
+          <div className="flex gap-3">
             <Button
               variant="basketball"
               size="lg"

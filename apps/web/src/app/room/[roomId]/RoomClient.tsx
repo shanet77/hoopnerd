@@ -8,11 +8,12 @@ import { Button } from "@repo/ui/button";
 import { Badge } from "@repo/ui/badge";
 import { SocketProvider, useSocket } from "../../lib/socket";
 import { useGameRoom } from "../../lib/gameRoom/useGameRoom";
-import { Player } from "@repo/types";
+import { GameRoomState, Player } from "@repo/types";
 import ClientOnly from "../../../components/ClientOnly";
 import { InlineNamePrompt } from "../../../components/lobby/InlineNamePrompt";
 import { getPlayerName, setPlayerName } from "../../lib/playerSession";
 import { GameBoard } from "../../../components/game/GameBoard";
+import { FinalChain } from "../../../components/game/FinalChain";
 import { useVisibleChainTail } from "../../lib/useVisibleChainTail";
 
 const MAX_NAME_LENGTH = 32;
@@ -173,6 +174,7 @@ function GamePage({ roomId, playerName }: { roomId: string; playerName: string }
           <GameOverScreen
             winner={winner}
             winReason={winReason}
+            roomState={roomState}
             onLeave={onLeave}
           />
         ) : roomState ? (
@@ -291,10 +293,12 @@ function GameHeader({
 function GameOverScreen({
   winner,
   winReason,
+  roomState,
   onLeave,
 }: {
   winner: Player;
   winReason: string;
+  roomState: GameRoomState | null;
   onLeave: () => void;
 }) {
   return (
@@ -306,6 +310,10 @@ function GameOverScreen({
         </h2>
         <p className="text-gray-600 dark:text-gray-300 font-medium">{winReason}</p>
       </div>
+      <FinalChain
+        startingPlayer={roomState?.startingPlayer}
+        connections={roomState?.connections ?? []}
+      />
       <div className="flex gap-3">
         <Button variant="secondary" className="flex-1" onClick={onLeave}>
           Back to Lobby

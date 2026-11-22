@@ -337,6 +337,9 @@ describe("Embed CPU game board", () => {
     expect(
       screen.getByRole("button", { name: /play again/i }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: /the chain · 0 links/i }),
+    ).toBeInTheDocument();
   });
 
   it("shows a recovery card when joining the created room fails", async () => {

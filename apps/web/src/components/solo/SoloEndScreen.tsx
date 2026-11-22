@@ -21,6 +21,7 @@ export function SoloEndScreen({
   isPuzzle = false,
   isDaily = false,
   share,
+  chain,
   onNewRun,
   onLeave,
 }: {
@@ -37,6 +38,7 @@ export function SoloEndScreen({
   isPuzzle?: boolean;
   isDaily?: boolean;
   share?: ReactNode;
+  chain?: ReactNode;
   onNewRun: () => void;
   onLeave: () => void;
 }) {
@@ -108,6 +110,7 @@ export function SoloEndScreen({
           </p>
         )}
       </div>
+      {chain}
       {isDaily && (
         <p className="text-center text-sm text-gray-500 dark:text-gray-400">
           Come back tomorrow for a new puzzle.
