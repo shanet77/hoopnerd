@@ -279,7 +279,6 @@ export class MatchEngine {
       roomState: room,
     };
     this.publish({ type: "move_submitted", roomId, payload: outcome });
-    this.publish({ type: "room_updated", roomId, payload: room });
     this.turnController.switchTurn(roomId);
     return outcome;
   }

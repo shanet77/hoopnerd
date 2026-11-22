@@ -279,7 +279,8 @@ describe("MatchEngine gameplay", () => {
       await engine.applyMove("ROOM1", 1, newPlayer);
 
       expect(sink.last("move_submitted")?.payload.success).toBe(true);
-      expect(sink.of("room_updated")).toHaveLength(1);
+      expect(sink.last("move_submitted")?.payload.roomState).toBe(room);
+      expect(sink.of("room_updated")).toHaveLength(0);
       expect(room.currentPlayerIndex).toBe(1);
       expect(sink.last("turn_changed")?.payload).toEqual(room.players[1]);
     });
