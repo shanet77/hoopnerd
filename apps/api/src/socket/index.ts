@@ -17,6 +17,7 @@ export function createSocketIOServer(
   allowedOrigins: string[],
 ): SocketIOServer {
   return new SocketIOServer(httpServer, {
+    transports: ["websocket"],
     cors: {
       origin: allowedOrigins.includes("*") ? "*" : allowedOrigins,
       methods: ["GET", "POST", "OPTIONS"],
