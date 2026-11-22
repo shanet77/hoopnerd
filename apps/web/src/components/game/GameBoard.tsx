@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useMemo, type FormEvent } from "react";
-import { ArrowRight, Bot, Brain, CircleX, Hourglass, Users } from "lucide-react";
-import { Button } from "@repo/ui/button";
+import { useState, useMemo } from "react";
+import { Bot, Brain, CircleX, Hourglass, Users } from "lucide-react";
 import { FeedbackBanner } from "@repo/ui/feedback-banner";
 import type { GameRoomState, Player } from "@repo/types";
 import { GameStatusBanner } from "./GameStatusBanner";
@@ -37,7 +36,7 @@ export interface GameBoardProps {
   isCpuOpponent: boolean;
   /** Intro copy under the "Player Chain" heading; differs per surface. */
   chainSubtitle?: string;
-  /** Submits the drafted move and reports whether it was accepted. */
+  /** Submits the picked player and reports whether the move was accepted. */
   onSubmitMove: (player: Player) => Promise<MoveResult>;
   /** Replaces the default turn/timer banner (e.g. solo streak header). */
   statusSlot?: React.ReactNode;
@@ -73,10 +72,10 @@ const Section = ({
 
 /**
  * The shared in-game board: turn banner, feedback, flat chain tiles, roster,
- * move form, waiting states. Sections are separated by hairline dividers —
+ * player search, waiting states. Sections are separated by hairline dividers —
  * no cards anywhere.
  *
- * Owns the drafted-connection state so each surface only supplies game data
+ * Owns the rejected-move state so each surface only supplies game data
  * and a submit callback. Route-specific chrome (headers, sockets, game-over
  * screens, embed bridging) stays with the calling page.
  */
@@ -94,7 +93,6 @@ export function GameBoard({
   showPlayerList = true,
   visibleChainTail,
 }: GameBoardProps) {
-  const [connectedPlayer, setConnectedPlayer] = useState<Player | null>(null);
   const [rejectedMove, setRejectedMove] = useState<RejectedMove | null>(null);
   const apiHost = process.env.NEXT_PUBLIC_API_HOST || "http://localhost:3001";
 
@@ -131,21 +129,18 @@ export function GameBoard({
     gameMessage !== "" &&
     (gameMessage.includes("turn") || gameMessage.includes("thinking"));
 
-  const onSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!connectedPlayer) return;
-
-    const response = await onSubmitMove(connectedPlayer);
+  const handlePick = async (player: Player): Promise<boolean> => {
+    const response = await onSubmitMove(player);
     if (response.success) {
-      setConnectedPlayer(null);
       setRejectedMove(null);
-      return;
+      return true;
     }
     setRejectedMove({
       message: response.message || FALLBACK_MOVE_ERROR,
       chainLength: roomState.connections.length,
       isMyTurn,
     });
+    return false;
   };
 
   const chainStarted = roomState.gameStarted && roomState.startingPlayer;
@@ -187,28 +182,11 @@ export function GameBoard({
 
           {isMyTurn && roomState.gameStarted ? (
             <Section className={`order-3 ${divider}`}>
-              <form onSubmit={onSubmit} className="space-y-3">
-                <PlayerSearch
-                  apiHost={apiHost}
-                  selectedPlayer={connectedPlayer}
-                  onSelect={setConnectedPlayer}
-                  searchFilter={searchFilter}
-                />
-                <Button
-                  type="submit"
-                  disabled={!connectedPlayer}
-                  variant="success"
-                  className="w-full text-lg py-4"
-                >
-                  {connectedPlayer ? (
-                    <span className="inline-flex items-center justify-center gap-2">
-                      Submit Move <ArrowRight className="h-5 w-5" />
-                    </span>
-                  ) : (
-                    "Select a Player"
-                  )}
-                </Button>
-              </form>
+              <PlayerSearch
+                apiHost={apiHost}
+                onPick={handlePick}
+                searchFilter={searchFilter}
+              />
             </Section>
           ) : null}
 

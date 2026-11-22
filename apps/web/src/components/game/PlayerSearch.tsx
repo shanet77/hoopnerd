@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useRef, useEffect, useCallback, useId } from "react";
-import { CircleUser, Search } from "lucide-react";
+import React, { useRef, useEffect, useCallback, useId, useState } from "react";
+import { LoaderCircle, Search } from "lucide-react";
 import type { Player } from "@repo/types";
 import { Input } from "@repo/ui/input";
 import {
@@ -11,8 +11,7 @@ import {
 
 interface PlayerSearchProps {
   apiHost: string;
-  selectedPlayer: Player | null;
-  onSelect: (player: Player) => void;
+  onPick: (player: Player) => Promise<boolean>;
   searchFilter: PlayerSearchFilter;
 }
 
@@ -27,8 +26,7 @@ export function describeResultCount(
 
 export function PlayerSearch({
   apiHost,
-  selectedPlayer,
-  onSelect,
+  onPick,
   searchFilter,
 }: PlayerSearchProps) {
   const {
@@ -39,10 +37,29 @@ export function PlayerSearch({
   } = usePlayerSearch(apiHost, searchFilter);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const [highlightedIndex, setHighlightedIndex] = React.useState(-1);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const [pendingPlayer, setPendingPlayer] = useState<Player | null>(null);
   const listboxId = useId();
   const optionId = (index: number) => `${listboxId}-option-${index}`;
   const isExpanded = searchResults.length > 0;
+
+  const pick = useCallback(
+    async (player: Player) => {
+      if (pendingPlayer) return;
+      setPendingPlayer(player);
+      const accepted = await onPick(player);
+      setPendingPlayer(null);
+      if (accepted) {
+        clearSearch();
+        setHighlightedIndex(-1);
+      }
+    },
+    [pendingPlayer, onPick, clearSearch],
+  );
+
+  useEffect(() => {
+    searchInputRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -58,21 +75,17 @@ export function PlayerSearch({
         setHighlightedIndex((prev) =>
           prev > 0 ? prev - 1 : searchResults.length - 1,
         );
-      } else if (e.key === "Enter" && highlightedIndex >= 0) {
+      } else if (e.key === "Enter") {
         e.preventDefault();
-        const player = searchResults[highlightedIndex];
-        if (player) {
-          onSelect(player);
-          clearSearch();
-          setHighlightedIndex(-1);
-        }
+        const player = searchResults[Math.max(0, highlightedIndex)];
+        if (player) void pick(player);
       } else if (e.key === "Escape") {
         clearSearch();
         setHighlightedIndex(-1);
         searchInputRef.current?.blur();
       }
     },
-    [searchResults, highlightedIndex, onSelect, clearSearch],
+    [searchResults, highlightedIndex, pick, clearSearch],
   );
 
   useEffect(() => {
@@ -86,26 +99,8 @@ export function PlayerSearch({
       ?.scrollIntoView?.({ block: "nearest" });
   }, [highlightedIndex]);
 
-  const handleSelect = (player: Player) => {
-    onSelect(player);
-    clearSearch();
-    setHighlightedIndex(-1);
-  };
-
   return (
-    <div className="space-y-4">
-      <div>
-        <Input
-          type="text"
-          label="Selected Player"
-          value={selectedPlayer?.name || ""}
-          readOnly
-          onClick={() => searchInputRef.current?.focus()}
-          placeholder="Currently Selected Player"
-          icon={<CircleUser className="h-5 w-5" />}
-        />
-      </div>
-
+    <div>
       <div>
         <Input
           type="text"
@@ -116,6 +111,7 @@ export function PlayerSearch({
           placeholder="Type a player name..."
           icon={<Search className="h-5 w-5" />}
           ref={searchInputRef}
+          aria-busy={pendingPlayer !== null}
           role="combobox"
           autoComplete="off"
           aria-autocomplete="list"
@@ -151,7 +147,8 @@ export function PlayerSearch({
                     : "hover:bg-brand-50 dark:hover:bg-brand-900/30"
                 }`}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => handleSelect(player)}
+                aria-disabled={pendingPlayer !== null}
+                onClick={() => void pick(player)}
                 onMouseEnter={() => setHighlightedIndex(index)}
               >
                 <div
@@ -160,7 +157,7 @@ export function PlayerSearch({
                 >
                   {player.name.charAt(0).toUpperCase()}
                 </div>
-                <div>
+                <div className="flex-1">
                   <span className="font-bold text-gray-800 dark:text-gray-100 block">
                     {player.name}
                   </span>
@@ -168,6 +165,12 @@ export function PlayerSearch({
                     {[player.position, careerSpan].filter(Boolean).join(" · ")}
                   </span>
                 </div>
+                {pendingPlayer?.id === player.id ? (
+                  <LoaderCircle
+                    className="h-5 w-5 shrink-0 animate-spin text-brand-600 dark:text-brand-300"
+                    aria-hidden="true"
+                  />
+                ) : null}
               </li>
             );
           })}
@@ -182,8 +185,16 @@ export function PlayerSearch({
           </p>
         )}
 
+        {!isExpanded && searchQuery.length < 2 ? (
+          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+            Pick a player to play your move. Enter plays the top match.
+          </p>
+        ) : null}
+
         <p className="sr-only" role="status" aria-live="polite">
-          {describeResultCount(searchQuery, searchResults.length)}
+          {pendingPlayer
+            ? `Playing ${pendingPlayer.name}…`
+            : describeResultCount(searchQuery, searchResults.length)}
         </p>
       </div>
     </div>

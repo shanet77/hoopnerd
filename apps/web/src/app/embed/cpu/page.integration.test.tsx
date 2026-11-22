@@ -216,12 +216,12 @@ describe("Embed CPU game board", () => {
     expect(screen.getByText("Your turn")).toBeInTheDocument();
   });
 
-  it("disables submission until a player is selected", async () => {
+  it("puts the player search in focus on your turn", async () => {
     await mountEmbedBoard();
 
     expect(
-      screen.getByRole("button", { name: /select a player/i }),
-    ).toBeDisabled();
+      screen.getByRole("combobox", { name: /search players/i }),
+    ).toHaveFocus();
   });
 
   it("surfaces rejected moves as an alert", async () => {

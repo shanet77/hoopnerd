@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { PlayerSearchResult } from "@repo/types";
 import { PlayerSearch, describeResultCount, formatCareerSpan } from "./PlayerSearch";
 
@@ -9,16 +9,15 @@ const results: PlayerSearchResult[] = [
   { id: 2, name: "Scott Williams", position: "PF", firstSeasonYear: 1991, lastSeasonYear: 2005 },
 ] as PlayerSearchResult[];
 
-const renderSearch = (onSelect = vi.fn()) => {
+const renderSearch = (onPick = vi.fn().mockResolvedValue(true)) => {
   render(
     <PlayerSearch
       apiHost="http://api.test"
-      selectedPlayer={null}
-      onSelect={onSelect}
+      onPick={onPick}
       searchFilter={{ usedPlayerIds: [] }}
     />,
   );
-  return onSelect;
+  return onPick;
 };
 
 const typeQuery = async (query: string) => {
@@ -92,13 +91,61 @@ describe("PlayerSearch combobox", () => {
     expect(options[0]).toHaveAttribute("aria-selected", "false");
   });
 
-  it("selects the highlighted option with Enter", async () => {
-    const onSelect = renderSearch();
+  it("focuses the search as soon as it appears", () => {
+    renderSearch();
+
+    expect(screen.getByRole("combobox", { name: "Search Players" })).toHaveFocus();
+  });
+
+  it("plays the highlighted option with Enter", async () => {
+    const onPick = renderSearch();
     const combobox = await typeQuery("sc");
 
     fireEvent.keyDown(combobox, { key: "ArrowDown" });
+    fireEvent.keyDown(combobox, { key: "ArrowDown" });
     fireEvent.keyDown(combobox, { key: "Enter" });
 
-    expect(onSelect).toHaveBeenCalledWith(results[0]);
+    expect(onPick).toHaveBeenCalledWith(results[1]);
+  });
+
+  it("plays the top match with Enter when nothing is highlighted", async () => {
+    const onPick = renderSearch();
+    const combobox = await typeQuery("sc");
+
+    fireEvent.keyDown(combobox, { key: "Enter" });
+
+    expect(onPick).toHaveBeenCalledWith(results[0]);
+  });
+
+  it("plays an option on click and clears the search once accepted", async () => {
+    const onPick = renderSearch();
+    const combobox = await typeQuery("sc");
+
+    fireEvent.click(screen.getByRole("option", { name: /scott williams/i }));
+
+    expect(onPick).toHaveBeenCalledWith(results[1]);
+    await waitFor(() => expect(combobox).toHaveValue(""));
+  });
+
+  it("keeps the search so another player can be tried after a rejection", async () => {
+    const onPick = renderSearch(vi.fn().mockResolvedValue(false));
+    const combobox = await typeQuery("sc");
+
+    fireEvent.keyDown(combobox, { key: "Enter" });
+
+    await waitFor(() => expect(onPick).toHaveBeenCalledTimes(1));
+    expect(combobox).toHaveValue("sc");
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+  });
+
+  it("ignores further picks while one is being played", async () => {
+    const onPick = renderSearch(vi.fn().mockReturnValue(new Promise(() => undefined)));
+    const combobox = await typeQuery("sc");
+
+    fireEvent.keyDown(combobox, { key: "Enter" });
+    fireEvent.click(screen.getByRole("option", { name: /scott williams/i }));
+
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status")).toHaveTextContent("Playing Scottie Pippen…");
   });
 });

@@ -133,11 +133,11 @@ describe("Room page game board", () => {
     expect(screen.getByText("Your turn")).toBeInTheDocument();
   });
 
-  it("disables submission until a player is selected", () => {
+  it("puts the player search in focus on your turn", () => {
     render(<Room />);
     expect(
-      screen.getByRole("button", { name: /select a player/i }),
-    ).toBeDisabled();
+      screen.getByRole("combobox", { name: /search players/i }),
+    ).toHaveFocus();
   });
 
   it("surfaces rejected moves as an alert", () => {

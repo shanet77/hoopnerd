@@ -8,31 +8,30 @@ vi.mock("next-themes", () => ({
   useTheme: () => ({ resolvedTheme: "light" }),
 }));
 
-// PlayerSearch is stubbed so these tests exercise GameBoard's own drafted-move
-// state without hitting the search API.
 vi.mock("./PlayerSearch", () => ({
-  PlayerSearch: ({
-    selectedPlayer,
-    onSelect,
-  }: {
-    selectedPlayer: Player | null;
-    onSelect: (player: Player) => void;
-  }) => (
-    <div>
-      <span data-testid="draft-name">{selectedPlayer?.name ?? "none"}</span>
-      <button
-        type="button"
-        onClick={() =>
-          onSelect({ id: 9, name: "Scottie Pippen", position: "SF" })
-        }
-      >
-        pick-pippen
-      </button>
-    </div>
-  ),
+  PlayerSearch: ({ onPick }: { onPick: (player: Player) => Promise<boolean> }) => {
+    const [result, setResult] = React.useState("idle");
+    return (
+      <div>
+        <span data-testid="pick-result">{result}</span>
+        <button
+          type="button"
+          onClick={async () =>
+            setResult(
+              (await onPick({ id: 9, name: "Scottie Pippen", position: "SF" }))
+                ? "accepted"
+                : "rejected",
+            )
+          }
+        >
+          pick-pippen
+        </button>
+      </div>
+    );
+  },
 }));
 
-const draftedPlayer: Player = {
+const pickedPlayer: Player = {
   id: 9,
   name: "Scottie Pippen",
   position: "SF",
@@ -77,15 +76,6 @@ const renderBoard = (
   overrides: Partial<React.ComponentProps<typeof GameBoard>> = {},
 ) => render(<GameBoard {...defaultProps} {...overrides} />);
 
-const submitButton = () =>
-  screen.getByRole("button", { name: /submit move|select a player/i });
-
-const moveForm = (container: HTMLElement): HTMLFormElement => {
-  const form = container.querySelector("form");
-  if (!form) throw new Error("expected the move form to be rendered");
-  return form;
-};
-
 describe("describeSeasonWindow", () => {
   it("names the room season range when one is configured", () => {
     expect(
@@ -98,59 +88,33 @@ describe("describeSeasonWindow", () => {
   });
 });
 
-describe("GameBoard drafted move", () => {
-  it("submits the player drafted from search", async () => {
+describe("GameBoard move picking", () => {
+  it("submits the picked player straight away", async () => {
     const onSubmitMove = vi.fn().mockResolvedValue({ success: true });
-    const { container } = renderBoard({ onSubmitMove });
-
-    expect(submitButton()).toBeDisabled();
-    expect(submitButton()).toHaveTextContent("Select a Player");
+    renderBoard({ onSubmitMove });
 
     fireEvent.click(screen.getByText("pick-pippen"));
-
-    expect(submitButton()).toBeEnabled();
-    expect(submitButton()).toHaveTextContent("Submit Move");
-
-    fireEvent.submit(moveForm(container));
 
     await waitFor(() => expect(onSubmitMove).toHaveBeenCalledTimes(1));
-    expect(onSubmitMove).toHaveBeenCalledWith(draftedPlayer);
+    expect(onSubmitMove).toHaveBeenCalledWith(pickedPlayer);
+    expect(await screen.findByTestId("pick-result")).toHaveTextContent("accepted");
   });
 
-  it("ignores submit while no player is drafted", () => {
-    const onSubmitMove = vi.fn().mockResolvedValue({ success: true });
-    const { container } = renderBoard({ onSubmitMove });
-
-    fireEvent.submit(moveForm(container));
-
-    expect(onSubmitMove).not.toHaveBeenCalled();
-  });
-
-  it("clears the draft after an accepted move", async () => {
-    const onSubmitMove = vi.fn().mockResolvedValue({ success: true });
-    const { container } = renderBoard({ onSubmitMove });
+  it("reports a rejected pick back to the search", async () => {
+    const onSubmitMove = vi.fn().mockResolvedValue({ success: false });
+    renderBoard({ onSubmitMove });
 
     fireEvent.click(screen.getByText("pick-pippen"));
-    expect(screen.getByTestId("draft-name")).toHaveTextContent("Scottie Pippen");
-
-    fireEvent.submit(moveForm(container));
 
     await waitFor(() =>
-      expect(screen.getByTestId("draft-name")).toHaveTextContent("none"),
+      expect(screen.getByTestId("pick-result")).toHaveTextContent("rejected"),
     );
-    expect(submitButton()).toBeDisabled();
   });
 
-  it("keeps the draft after a rejected move", async () => {
-    const onSubmitMove = vi.fn().mockResolvedValue({ success: false });
-    const { container } = renderBoard({ onSubmitMove });
+  it("shows the search only on your turn", () => {
+    renderBoard({ isMyTurn: false });
 
-    fireEvent.click(screen.getByText("pick-pippen"));
-    fireEvent.submit(moveForm(container));
-
-    await waitFor(() => expect(onSubmitMove).toHaveBeenCalledTimes(1));
-    expect(screen.getByTestId("draft-name")).toHaveTextContent("Scottie Pippen");
-    expect(submitButton()).toBeEnabled();
+    expect(screen.queryByText("pick-pippen")).toBeNull();
   });
 });
 
@@ -159,10 +123,9 @@ describe("GameBoard rejected moves", () => {
     const onSubmitMove = vi
       .fn()
       .mockResolvedValue({ success: false, message: "Still processing your previous move." });
-    const { container } = renderBoard({ onSubmitMove, gameMessage: "" });
+    renderBoard({ onSubmitMove, gameMessage: "" });
 
     fireEvent.click(screen.getByText("pick-pippen"));
-    fireEvent.submit(moveForm(container));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Still processing your previous move.",
@@ -171,10 +134,9 @@ describe("GameBoard rejected moves", () => {
 
   it("falls back to a generic reason when the server gives none", async () => {
     const onSubmitMove = vi.fn().mockResolvedValue({ success: false });
-    const { container } = renderBoard({ onSubmitMove, gameMessage: "" });
+    renderBoard({ onSubmitMove, gameMessage: "" });
 
     fireEvent.click(screen.getByText("pick-pippen"));
-    fireEvent.submit(moveForm(container));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "That move didn't go through. Try again.",
@@ -185,10 +147,9 @@ describe("GameBoard rejected moves", () => {
     const onSubmitMove = vi
       .fn()
       .mockResolvedValue({ success: false, message: "Unknown player." });
-    const { container, rerender } = renderBoard({ onSubmitMove, gameMessage: "" });
+    const { rerender } = renderBoard({ onSubmitMove, gameMessage: "" });
 
     fireEvent.click(screen.getByText("pick-pippen"));
-    fireEvent.submit(moveForm(container));
     await screen.findByRole("alert");
 
     rerender(
