@@ -120,9 +120,9 @@ export function ChainBoard({
                       : "bg-brand-600 dark:bg-brand-800 text-white"
                 }`}
               >
-                {isStart && (
+                {(isStart || isTarget) && (
                   <span className="block text-[10px] font-bold uppercase tracking-widest opacity-80">
-                    Start
+                    {isStart ? "Start" : "Connect from"}
                   </span>
                 )}
                 <span className="block font-title text-lg font-bold leading-tight">

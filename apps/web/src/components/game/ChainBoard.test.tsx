@@ -48,6 +48,23 @@ describe("ChainBoard team accents", () => {
   });
 });
 
+describe("ChainBoard tile labels", () => {
+  it("labels only the start tile before any connection is made", () => {
+    renderChain([]);
+
+    expect(screen.getByText("Start")).toBeInTheDocument();
+    expect(screen.queryByText("Connect from")).not.toBeInTheDocument();
+  });
+
+  it("labels the tile the next move must connect from", () => {
+    renderChain([bullsConnection]);
+
+    expect(screen.getByText("Connect from").parentElement).toHaveTextContent(
+      "Scottie Pippen",
+    );
+  });
+});
+
 const longChain = (length: number): PlayerConnection[] =>
   Array.from({ length }, (_, index) => ({
     fromPlayer: player(index + 1, `Player ${index + 1}`),
