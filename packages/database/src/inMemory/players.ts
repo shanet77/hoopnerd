@@ -126,23 +126,6 @@ export class InMemoryPlayersRepository implements PlayersRepository {
     };
   }
 
-  async searchPlayers(query: string): Promise<Player[]> {
-    const q = query.trim().toLowerCase();
-    return Array.from(this.players.values())
-      .filter((p) => p.name.toLowerCase().includes(q))
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((p) => ({
-        ...p,
-        seasons: Array.from(
-          new Set(
-            this.rosters
-              .filter((r) => r.playerId === p.id)
-              .map((r) => r.seasonYear),
-          ),
-        ),
-      }));
-  }
-
   async getRandomPlayer(): Promise<Player | null> {
     const all = Array.from(this.players.values());
     return all.length > 0 ? all[Math.floor(Math.random() * all.length)] : null;

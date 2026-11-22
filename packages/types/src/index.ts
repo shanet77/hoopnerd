@@ -18,8 +18,11 @@ export interface Player {
   position: string;
   socketId?: string;
   isCpu?: boolean;
-  /** Roster season years, populated only by player search results. */
-  seasons?: number[];
+}
+
+export interface PlayerSearchResult extends Player {
+  firstSeasonYear: number | null;
+  lastSeasonYear: number | null;
 }
 
 // WebSocket Event Types

@@ -161,10 +161,6 @@ export class RosterGraphPlayersRepository implements PlayersRepository {
 
   // --- delegated -----------------------------------------------------------
 
-  searchPlayers(query: string): Promise<Player[]> {
-    return this.inner.searchPlayers(query);
-  }
-
   getRandomPlayer(): Promise<Player | null> {
     return this.inner.getRandomPlayer();
   }

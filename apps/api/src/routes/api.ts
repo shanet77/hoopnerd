@@ -4,20 +4,24 @@ import type {
   SoloRepository,
   StatsRepository,
 } from "@repo/database";
+import type { GamePlayerSearchQueries } from "../services/publicSearch/PublicSearchService";
 import { parseTimezone, parseWindowDays } from "../serverUtils";
 
 type ApiRouterDependencies = {
   players: PlayersRepository;
   stats: StatsRepository;
   solo: SoloRepository;
+  search: GamePlayerSearchQueries;
 };
+
+export const DEFAULT_PLAYER_SEARCH_LIMIT = 20;
 
 /**
  * Creates an Express router with all HTTP API routes.
  */
 export function createApiRouter(dependencies: ApiRouterDependencies): Router {
   const router = Router();
-  const { players, stats, solo } = dependencies;
+  const { players, stats, solo, search } = dependencies;
 
   router.get("/api/players/search", async (req: Request, res: Response) => {
     const { q } = req.query;
@@ -33,8 +37,22 @@ export function createApiRouter(dependencies: ApiRouterDependencies): Router {
       });
     }
 
+    const seasons = parseSeasonWindow(req.query.seasonMin, req.query.seasonMax);
+    if (seasons === null) {
+      return res.status(400).json({
+        error:
+          'Query parameters "seasonMin" and "seasonMax" must both be four-digit years with seasonMin <= seasonMax.',
+      });
+    }
+
     try {
-      res.json(await players.searchPlayers(q));
+      res.json(
+        await search.searchWithCareerSpan({
+          query: q.trim(),
+          seasons,
+          limit: parseLimit(req.query.limit, DEFAULT_PLAYER_SEARCH_LIMIT),
+        }),
+      );
     } catch (error) {
       console.error("Database query error:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -121,4 +139,20 @@ const parseLimit = (value: unknown, fallback: number): number => {
     typeof value === "string" ? Number.parseInt(value, 10) : Number.NaN;
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(Math.max(parsed, 1), 50);
+};
+
+const parseSeasonYear = (value: unknown): number | null =>
+  typeof value === "string" && /^\d{4}$/.test(value)
+    ? Number.parseInt(value, 10)
+    : null;
+
+const parseSeasonWindow = (
+  rawMin: unknown,
+  rawMax: unknown,
+): { min: number; max: number } | undefined | null => {
+  if (rawMin === undefined && rawMax === undefined) return undefined;
+  const min = parseSeasonYear(rawMin);
+  const max = parseSeasonYear(rawMax);
+  if (min === null || max === null || min > max) return null;
+  return { min, max };
 };

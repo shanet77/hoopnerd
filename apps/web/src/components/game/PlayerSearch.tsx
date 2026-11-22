@@ -2,7 +2,7 @@
 
 import React, { useRef, useEffect, useCallback } from "react";
 import { CircleUser, Search } from "lucide-react";
-import { Player } from "@repo/types";
+import type { Player } from "@repo/types";
 import { Input } from "@repo/ui/input";
 import {
   usePlayerSearch,
@@ -13,7 +13,6 @@ interface PlayerSearchProps {
   apiHost: string;
   selectedPlayer: Player | null;
   onSelect: (player: Player) => void;
-  /** Client-seitiger Filter: bereits verwendete Spieler + Saisonfenster. */
   searchFilter: PlayerSearchFilter;
 }
 
@@ -119,7 +118,7 @@ export function PlayerSearch({
                 }`}
                 onClick={() => handleSelect(player)}
                 onMouseEnter={() => setHighlightedIndex(index)}
-                aria-label={`Select ${[player.name, player.position, formatCareerSpan(player.seasons)]
+                aria-label={`Select ${[player.name, player.position, formatCareerSpan(player.firstSeasonYear, player.lastSeasonYear)]
                   .filter(Boolean)
                   .join(", ")}`}
               >
@@ -131,7 +130,7 @@ export function PlayerSearch({
                     {player.name}
                   </span>
                   <span className="text-sm text-gray-500 dark:text-gray-400">
-                    {[player.position, formatCareerSpan(player.seasons)]
+                    {[player.position, formatCareerSpan(player.firstSeasonYear, player.lastSeasonYear)]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
@@ -151,10 +150,10 @@ export function PlayerSearch({
   );
 }
 
-/** "1977–1986" from roster seasons; distinguishes players who share a name. */
-export function formatCareerSpan(seasons?: number[]): string {
-  if (!seasons || seasons.length === 0) return "";
-  const first = Math.min(...seasons);
-  const last = Math.max(...seasons);
+export function formatCareerSpan(
+  first: number | null,
+  last: number | null,
+): string {
+  if (first === null || last === null) return "";
   return first === last ? String(first) : `${first}–${last}`;
 }

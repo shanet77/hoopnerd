@@ -8,11 +8,20 @@ import type {
   StatsRepository,
 } from "@repo/database";
 
-type ApiRepository = PlayersRepository & StatsRepository & SoloRepository;
+import type { GamePlayerSearchQueries } from "../../services/publicSearch/PublicSearchService";
+
+type ApiRepository = PlayersRepository &
+  StatsRepository &
+  SoloRepository &
+  GamePlayerSearchQueries;
 
 function createTestApp(overrides: Partial<ApiRepository> = {}) {
+  const search: GamePlayerSearchQueries = {
+    searchWithCareerSpan:
+      overrides.searchWithCareerSpan ?? vi.fn().mockResolvedValue([]),
+  };
+
   const players: PlayersRepository = {
-    searchPlayers: overrides.searchPlayers ?? vi.fn().mockResolvedValue([]),
     getRandomPlayer: overrides.getRandomPlayer ?? vi.fn().mockResolvedValue(null),
     getRandomTopScorer: overrides.getRandomTopScorer ?? vi.fn().mockResolvedValue(null),
     getPlayerById: overrides.getPlayerById ?? vi.fn().mockResolvedValue(null),
@@ -44,8 +53,8 @@ function createTestApp(overrides: Partial<ApiRepository> = {}) {
 
   const app = express();
   app.use(express.json());
-  app.use(createApiRouter({ players, stats, solo }));
-  return { app, players, stats, solo };
+  app.use(createApiRouter({ players, stats, solo, search }));
+  return { app, players, stats, solo, search };
 }
 
 describe("API Routes — /api/players/search", () => {
@@ -79,9 +88,9 @@ describe("API Routes — /api/players/search", () => {
       });
   });
 
-  it("returns 500 when searchPlayers throws", async () => {
-    const searchPlayers = vi.fn().mockRejectedValue(new Error("db down"));
-    const { app } = createTestApp({ searchPlayers });
+  it("returns 500 when the search throws", async () => {
+    const searchWithCareerSpan = vi.fn().mockRejectedValue(new Error("down"));
+    const { app } = createTestApp({ searchWithCareerSpan });
 
     await supertest(app)
       .get("/api/players/search?q=tim")
@@ -91,21 +100,58 @@ describe("API Routes — /api/players/search", () => {
       });
   });
 
-  it("returns results from repository.searchPlayers", async () => {
-    const players = [
-      { id: 1, name: "Tim Duncan", position: "PF" },
-      { id: 2, name: "Tony Parker", position: "PG" },
+  it("returns career-span results with the default limit", async () => {
+    const results = [
+      {
+        id: 1,
+        name: "Tim Duncan",
+        position: "PF",
+        firstSeasonYear: 1998,
+        lastSeasonYear: 2016,
+      },
     ];
-    const searchPlayers = vi.fn().mockResolvedValue(players);
-    const { app } = createTestApp({ searchPlayers });
+    const searchWithCareerSpan = vi.fn().mockResolvedValue(results);
+    const { app } = createTestApp({ searchWithCareerSpan });
 
     await supertest(app)
-      .get("/api/players/search?q=tim")
+      .get("/api/players/search?q=%20tim%20")
       .expect(200)
       .then((res) => {
-        expect(res.body).toEqual(players);
-        expect(searchPlayers).toHaveBeenCalledWith("tim");
+        expect(res.body).toEqual(results);
+        expect(searchWithCareerSpan).toHaveBeenCalledWith({
+          query: "tim",
+          seasons: undefined,
+          limit: 20,
+        });
       });
+  });
+
+  it("forwards the season window and clamps the limit", async () => {
+    const searchWithCareerSpan = vi.fn().mockResolvedValue([]);
+    const { app } = createTestApp({ searchWithCareerSpan });
+
+    await supertest(app)
+      .get("/api/players/search?q=tim&seasonMin=1990&seasonMax=2000&limit=500")
+      .expect(200);
+
+    expect(searchWithCareerSpan).toHaveBeenCalledWith({
+      query: "tim",
+      seasons: { min: 1990, max: 2000 },
+      limit: 50,
+    });
+  });
+
+  it.each([
+    "seasonMin=1990",
+    "seasonMax=2000",
+    "seasonMin=2001&seasonMax=2000",
+    "seasonMin=abcd&seasonMax=2000",
+  ])("returns 400 for an invalid season window (%s)", async (window) => {
+    const searchWithCareerSpan = vi.fn();
+    const { app } = createTestApp({ searchWithCareerSpan });
+
+    await supertest(app).get(`/api/players/search?q=tim&${window}`).expect(400);
+    expect(searchWithCareerSpan).not.toHaveBeenCalled();
   });
 });
 

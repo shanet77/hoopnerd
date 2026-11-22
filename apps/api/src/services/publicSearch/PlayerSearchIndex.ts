@@ -1,5 +1,9 @@
 import type { RosterSnapshot } from "@repo/database";
-import type { PublicPlayer, PublicTeam } from "@repo/types";
+import type {
+  PlayerSearchResult,
+  PublicPlayer,
+  PublicTeam,
+} from "@repo/types";
 import { nameCost, normalizeName, type NormalizedName } from "./nameMatching";
 
 export interface PlayerSearchCriteria {
@@ -18,6 +22,7 @@ interface IndexedPlayer {
   player: PublicPlayer;
   name: NormalizedName;
   stints: Stint[];
+  firstSeasonYear: number | null;
   lastSeasonYear: number | null;
 }
 
@@ -52,6 +57,11 @@ export class PlayerSearchIndex {
         player,
         name: normalizeName(player.name),
         stints,
+        firstSeasonYear: stints.reduce<number | null>(
+          (min, stint) =>
+            min === null || stint.seasonYear < min ? stint.seasonYear : min,
+          null,
+        ),
         lastSeasonYear: stints.reduce<number | null>(
           (max, stint) =>
             max === null || stint.seasonYear > max ? stint.seasonYear : max,
@@ -77,6 +87,25 @@ export class PlayerSearchIndex {
   }
 
   search(criteria: PlayerSearchCriteria, limit: number): PublicPlayer[] {
+    return this.rank(criteria, limit).map((entry) => entry.player);
+  }
+
+  searchWithCareerSpan(
+    criteria: PlayerSearchCriteria,
+    limit: number,
+  ): PlayerSearchResult[] {
+    return this.rank(criteria, limit).map(
+      ({ player, firstSeasonYear, lastSeasonYear }) => ({
+        id: player.id,
+        name: player.name,
+        position: player.position,
+        firstSeasonYear,
+        lastSeasonYear,
+      }),
+    );
+  }
+
+  private rank(criteria: PlayerSearchCriteria, limit: number): IndexedPlayer[] {
     const query =
       criteria.query === undefined ? null : normalizeName(criteria.query);
     const hits: Hit[] = [];
@@ -88,7 +117,7 @@ export class PlayerSearchIndex {
     return hits
       .sort(compareHits)
       .slice(0, limit)
-      .map((hit) => hit.entry.player);
+      .map((hit) => hit.entry);
   }
 
   private passesFilters(

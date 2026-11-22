@@ -95,12 +95,12 @@ export const createServer = (
       internalToken: parseInternalToken(process.env.INTERNAL_API_TOKEN),
     }),
   );
-  app.use(createApiRouter({ players, stats, solo }));
+  const resolveFranchise = createFranchiseResolver();
+  const search = new PublicSearchService({ source: players, resolveFranchise });
+  app.use(createApiRouter({ players, stats, solo, search }));
   const solver = new ConnectionSolver(players);
   const graph = new PublicGraphService({ players, solver });
-  const resolveFranchise = createFranchiseResolver();
   const teams = new PublicTeamService({ players, resolveFranchise });
-  const search = new PublicSearchService({ source: players, resolveFranchise });
   app.use(
     "/api/v1",
     createPublicApiRouter({ players, graph, teams, dataset, search }),

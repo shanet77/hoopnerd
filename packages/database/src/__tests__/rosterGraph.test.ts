@@ -124,12 +124,9 @@ describe("RosterGraphPlayersRepository", () => {
   });
 
   it("delegates non-graph queries to the inner repository", async () => {
-    const searchPlayers = vi.fn().mockResolvedValue([]);
     const getRandomTopScorer = vi.fn().mockResolvedValue(null);
-    const { repo } = build({ searchPlayers, getRandomTopScorer });
-    await repo.searchPlayers("al");
+    const { repo } = build({ getRandomTopScorer });
     await repo.getRandomTopScorer(80, 1990, 1999);
-    expect(searchPlayers).toHaveBeenCalledWith("al");
     expect(getRandomTopScorer).toHaveBeenCalledWith(80, 1990, 1999);
   });
 

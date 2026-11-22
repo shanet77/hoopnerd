@@ -53,7 +53,6 @@ export interface TeamStint {
 }
 
 export interface PlayersRepository extends RosterSnapshotSource {
-  searchPlayers(query: string): Promise<Player[]>;
   getRandomPlayer(): Promise<Player | null>;
   getRandomTopScorer(
     limit?: number,

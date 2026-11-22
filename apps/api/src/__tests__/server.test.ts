@@ -96,15 +96,27 @@ describe("API Server", () => {
   });
 
   it("player search endpoint works", async () => {
-    mockDbQuery.mockResolvedValueOnce({
-      rows: [{ id: 10, name: "Tony Parker", position: "PG" }],
-    });
+    mockDbQuery
+      .mockResolvedValueOnce({
+        rows: [{ id: 10, slug: "tony-parker", name: "Tony Parker", position: "PG" }],
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [{ playerId: 10, teamId: 1, seasonYear: 2002 }],
+      });
     await supertest(app)
-      .get("/api/players/search?q=test")
+      .get("/api/players/search?q=tony")
       .expect(200)
       .then((res) => {
-        expect(Array.isArray(res.body)).toBe(true);
-        expect(res.body[0].name).toBe("Tony Parker");
+        expect(res.body).toEqual([
+          {
+            id: 10,
+            name: "Tony Parker",
+            position: "PG",
+            firstSeasonYear: 2002,
+            lastSeasonYear: 2002,
+          },
+        ]);
       });
   });
 

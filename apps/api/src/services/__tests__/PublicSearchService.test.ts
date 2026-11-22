@@ -247,3 +247,30 @@ describe("PublicSearchService.listPlayers", () => {
     expect(source.loadRosterSnapshot).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("PublicSearchService.searchWithCareerSpan", () => {
+  it("returns the career span without the slug", async () => {
+    const { service } = build();
+    expect(
+      await service.searchWithCareerSpan({ query: "kevin durant", limit: 1 }),
+    ).toEqual([
+      {
+        id: 4,
+        name: "Kevin Durant",
+        position: "G",
+        firstSeasonYear: 2008,
+        lastSeasonYear: 2016,
+      },
+    ]);
+  });
+
+  it("only returns players with a stint inside the season window", async () => {
+    const { service } = build();
+    const results = await service.searchWithCareerSpan({
+      query: "kevin",
+      seasons: { min: 2005, max: 2010 },
+      limit: 20,
+    });
+    expect(names(results)).toEqual(["Kevin Durant", "Kevin Garnett"]);
+  });
+});

@@ -1,53 +1,71 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import type { Player } from "@repo/types";
-import { filterSearchResults, usePlayerSearch } from "./usePlayerSearch";
+import type { PlayerSearchResult } from "@repo/types";
+import {
+  buildSearchUrl,
+  excludeUsedPlayers,
+  usePlayerSearch,
+} from "./usePlayerSearch";
 
-const player = (id: number, seasons?: number[]): Player => ({
+const player = (id: number): PlayerSearchResult => ({
   id,
   name: `Player ${id}`,
   position: "SG",
-  seasons,
+  firstSeasonYear: 1990,
+  lastSeasonYear: 1995,
 });
 
-describe("filterSearchResults", () => {
+describe("excludeUsedPlayers", () => {
   it("filters out already-used players", () => {
-    const results = [player(1), player(2), player(3)];
-    const filtered = filterSearchResults(results, {
-      usedPlayerIds: [1, 3],
-    });
+    const filtered = excludeUsedPlayers([player(1), player(2), player(3)], [1, 3]);
     expect(filtered.map((p) => p.id)).toEqual([2]);
   });
 
-  it("filters out players without a season inside the window", () => {
-    const results = [player(1, [1990, 1995]), player(2, [2000]), player(3, [])];
-    const filtered = filterSearchResults(results, {
-      usedPlayerIds: [],
-      seasonYearMin: 1998,
-      seasonYearMax: 2005,
-    });
-    expect(filtered.map((p) => p.id)).toEqual([2, 3]);
+  it("caps the visible results at twenty", () => {
+    const results = Array.from({ length: 30 }, (_, index) => player(index));
+    expect(excludeUsedPlayers(results, [])).toHaveLength(20);
+  });
+});
+
+describe("buildSearchUrl", () => {
+  it("sends the season window to the server", () => {
+    const url = new URL(
+      buildSearchUrl("http://api", "le bron", {
+        usedPlayerIds: [],
+        seasonYearMin: 1998,
+        seasonYearMax: 2005,
+      }),
+    );
+    expect(url.pathname).toBe("/api/players/search");
+    expect(url.searchParams.get("q")).toBe("le bron");
+    expect(url.searchParams.get("seasonMin")).toBe("1998");
+    expect(url.searchParams.get("seasonMax")).toBe("2005");
   });
 
-  it("keeps players without season data as server fallback", () => {
-    const results = [{ id: 1, name: "No Data", position: "C" }];
-    const filtered = filterSearchResults(results, {
-      usedPlayerIds: [],
-      seasonYearMin: 1998,
-      seasonYearMax: 2005,
-    });
-    expect(filtered).toHaveLength(1);
+  it("omits the season window when it is incomplete", () => {
+    const url = new URL(
+      buildSearchUrl("http://api", "le", {
+        usedPlayerIds: [],
+        seasonYearMin: 1998,
+      }),
+    );
+    expect(url.searchParams.has("seasonMin")).toBe(false);
+    expect(url.searchParams.has("seasonMax")).toBe(false);
   });
 
-  it("keeps everything when no window is set", () => {
-    const results = [player(1, [1990]), player(2)];
-    const filtered = filterSearchResults(results, { usedPlayerIds: [] });
-    expect(filtered).toHaveLength(2);
+  it("over-fetches by the used players so filtering keeps twenty visible", () => {
+    const url = (usedPlayerIds: number[]) =>
+      new URL(buildSearchUrl("http://api", "le", { usedPlayerIds }));
+    expect(url([]).searchParams.get("limit")).toBe("20");
+    expect(url([1, 2, 3]).searchParams.get("limit")).toBe("23");
+    expect(
+      url(Array.from({ length: 40 }, (_, i) => i)).searchParams.get("limit"),
+    ).toBe("50");
   });
 });
 
 describe("usePlayerSearch", () => {
-  const jsonResponse = (players: Player[]) =>
+  const jsonResponse = (players: PlayerSearchResult[]) =>
     ({ json: async () => players }) as Response;
 
   afterEach(() => {

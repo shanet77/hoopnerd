@@ -46,20 +46,6 @@ export class PgPlayersRepository
     return { players: players.rows, teams: teams.rows, stints: stints.rows };
   }
 
-  async searchPlayers(query: string): Promise<Player[]> {
-    const sql = `
-      SELECT p.id, p.player_name AS name, p.position,
-             array_agg(DISTINCT r.season_year) FILTER (WHERE r.season_year IS NOT NULL) AS seasons
-      FROM players p
-      LEFT JOIN rosters r ON r.player_id = p.id
-      WHERE p.player_name ILIKE $1
-      GROUP BY p.id, p.player_name, p.position
-      ORDER BY p.player_name
-    `;
-    const result = await this.pool.query(sql, [`%${query.trim()}%`]);
-    return result.rows;
-  }
-
   async getRandomPlayer(): Promise<Player | null> {
     const sql = `
       WITH max_id AS (

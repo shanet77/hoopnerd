@@ -1,41 +1,46 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
-import { Player } from "@repo/types";
+import type { PlayerSearchResult } from "@repo/types";
 
 export interface PlayerSearchFilter {
-  /** IDs der Spieler, die in der laufenden Kette bereits verwendet wurden. */
   usedPlayerIds: number[];
-  /** Saisonfenster der Partie; Verbindungen müssen darin liegen. */
   seasonYearMin?: number;
   seasonYearMax?: number;
 }
 
-/**
- * Filtert Suchergebnisse client-seitig: bereits verwendete Spieler werden
- * ausgeschlossen, ebenso Spieler ohne Kader-Jahr innerhalb des
- * Saisonfensters. Spieler ohne Seasons-Daten bleiben bestehen, damit die
- * serverseitige Prüfung als Fallback greift.
- */
-export function filterSearchResults(
-  players: Player[],
-  filter: PlayerSearchFilter,
-): Player[] {
-  const used = new Set(filter.usedPlayerIds);
-  const hasWindow =
-    filter.seasonYearMin !== undefined && filter.seasonYearMax !== undefined;
+export const VISIBLE_RESULT_LIMIT = 20;
+export const MAX_RESULT_LIMIT = 50;
 
-  return players.filter((player) => {
-    if (used.has(player.id)) return false;
-    if (hasWindow && player.seasons && player.seasons.length > 0) {
-      const inWindow = player.seasons.some(
-        (year) =>
-          year >= filter.seasonYearMin! && year <= filter.seasonYearMax!,
-      );
-      if (!inWindow) return false;
-    }
-    return true;
+export function buildSearchUrl(
+  apiHost: string,
+  query: string,
+  filter: PlayerSearchFilter,
+): string {
+  const params = new URLSearchParams({
+    q: query,
+    limit: String(
+      Math.min(
+        MAX_RESULT_LIMIT,
+        VISIBLE_RESULT_LIMIT + filter.usedPlayerIds.length,
+      ),
+    ),
   });
+  if (filter.seasonYearMin !== undefined && filter.seasonYearMax !== undefined) {
+    params.set("seasonMin", String(filter.seasonYearMin));
+    params.set("seasonMax", String(filter.seasonYearMax));
+  }
+  return `${apiHost}/api/players/search?${params}`;
+}
+
+export function excludeUsedPlayers(
+  players: PlayerSearchResult[],
+  usedPlayerIds: number[],
+): PlayerSearchResult[] {
+  const used = new Set(usedPlayerIds);
+  return players
+    .filter((player) => !used.has(player.id))
+    .slice(0, VISIBLE_RESULT_LIMIT);
 }
 
 export function usePlayerSearch(
@@ -43,7 +48,7 @@ export function usePlayerSearch(
   filter: PlayerSearchFilter,
 ) {
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<Player[]>([]);
+  const [searchResults, setSearchResults] = useState<PlayerSearchResult[]>([]);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
   const requestRef = useRef<AbortController | null>(null);
 
@@ -72,13 +77,13 @@ export function usePlayerSearch(
       requestRef.current = controller;
 
       try {
-        const response = await fetch(
-          `${apiHost}/api/players/search?q=${encodeURIComponent(query)}`,
-          { signal: controller.signal },
-        );
-        const players: Player[] = await response.json();
+        const filter = filterRef.current;
+        const response = await fetch(buildSearchUrl(apiHost, query, filter), {
+          signal: controller.signal,
+        });
+        const players: PlayerSearchResult[] = await response.json();
         if (controller.signal.aborted) return;
-        setSearchResults(filterSearchResults(players, filterRef.current));
+        setSearchResults(excludeUsedPlayers(players, filter.usedPlayerIds));
       } catch (error) {
         if (controller.signal.aborted) return;
         console.error("Error searching players:", error);

@@ -1,5 +1,5 @@
 import type { FranchiseLineage, RosterSnapshotSource } from "@repo/database";
-import type { PublicPlayer } from "@repo/types";
+import type { PlayerSearchResult, PublicPlayer } from "@repo/types";
 import type { PublicSeasonRange } from "../publicGraph/PublicGraphService";
 import {
   PlayerSearchIndex,
@@ -14,6 +14,18 @@ export interface PlayerSearchRequest {
   limit: number;
 }
 
+export interface GamePlayerSearchRequest {
+  query: string;
+  seasons?: PublicSeasonRange;
+  limit: number;
+}
+
+export interface GamePlayerSearchQueries {
+  searchWithCareerSpan(
+    request: GamePlayerSearchRequest,
+  ): Promise<PlayerSearchResult[]>;
+}
+
 export interface PublicSearchQueries {
   searchPlayers(request: PlayerSearchRequest): Promise<PublicPlayer[] | null>;
   listPlayers(): Promise<PublicPlayer[]>;
@@ -24,7 +36,9 @@ type PublicSearchServiceDependencies = {
   resolveFranchise: (abbreviation: string) => FranchiseLineage;
 };
 
-export class PublicSearchService implements PublicSearchQueries {
+export class PublicSearchService
+  implements PublicSearchQueries, GamePlayerSearchQueries
+{
   private indexPromise: Promise<PlayerSearchIndex> | null = null;
 
   constructor(private readonly deps: PublicSearchServiceDependencies) {}
@@ -50,6 +64,16 @@ export class PublicSearchService implements PublicSearchQueries {
       criteria.teamIds = teamIds;
     }
     return index.search(criteria, request.limit);
+  }
+
+  async searchWithCareerSpan(
+    request: GamePlayerSearchRequest,
+  ): Promise<PlayerSearchResult[]> {
+    const index = await this.index();
+    return index.searchWithCareerSpan(
+      { query: request.query, seasons: request.seasons },
+      request.limit,
+    );
   }
 
   async listPlayers(): Promise<PublicPlayer[]> {
