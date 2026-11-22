@@ -302,11 +302,13 @@ export function useSoloRun(
   }, [socket]);
 
   const handleSubmitMove = useCallback(
-    async (connectedPlayer: Player): Promise<{ success: boolean }> => {
+    async (
+      connectedPlayer: Player,
+    ): Promise<{ success: boolean; message?: string }> => {
       const active = activeRunRef.current;
       if (!socket || !active || !runState || runState.gameCompleted) {
         setGameMessage("Run not active.");
-        return { success: false };
+        return { success: false, message: "Run not active." };
       }
       try {
         const response = await submitSoloMove(socket, {
@@ -315,11 +317,11 @@ export function useSoloRun(
           connectedPlayer,
         });
         handleMoveResponse(response);
-        return { success: response.success };
+        return { success: response.success, message: response.message };
       } catch (error) {
         console.error("Error submitting solo move:", error);
         setGameMessage("Error submitting move");
-        return { success: false };
+        return { success: false, message: "Error submitting move" };
       }
     },
     [socket, runState, handleMoveResponse],

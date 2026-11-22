@@ -154,6 +154,51 @@ describe("GameBoard drafted move", () => {
   });
 });
 
+describe("GameBoard rejected moves", () => {
+  it("shows the server's reason even when it is not worded as invalid", async () => {
+    const onSubmitMove = vi
+      .fn()
+      .mockResolvedValue({ success: false, message: "Still processing your previous move." });
+    const { container } = renderBoard({ onSubmitMove, gameMessage: "" });
+
+    fireEvent.click(screen.getByText("pick-pippen"));
+    fireEvent.submit(moveForm(container));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Still processing your previous move.",
+    );
+  });
+
+  it("falls back to a generic reason when the server gives none", async () => {
+    const onSubmitMove = vi.fn().mockResolvedValue({ success: false });
+    const { container } = renderBoard({ onSubmitMove, gameMessage: "" });
+
+    fireEvent.click(screen.getByText("pick-pippen"));
+    fireEvent.submit(moveForm(container));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That move didn't go through. Try again.",
+    );
+  });
+
+  it("clears the rejection once the turn passes", async () => {
+    const onSubmitMove = vi
+      .fn()
+      .mockResolvedValue({ success: false, message: "Unknown player." });
+    const { container, rerender } = renderBoard({ onSubmitMove, gameMessage: "" });
+
+    fireEvent.click(screen.getByText("pick-pippen"));
+    fireEvent.submit(moveForm(container));
+    await screen.findByRole("alert");
+
+    rerender(
+      <GameBoard {...defaultProps} onSubmitMove={onSubmitMove} gameMessage="" isMyTurn={false} />,
+    );
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
 describe("GameBoard waiting states", () => {
   it("announces and highlights the card while the CPU is thinking", () => {
     renderBoard({ isMyTurn: false, cpuThinking: true });

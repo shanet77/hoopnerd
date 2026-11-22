@@ -38,13 +38,26 @@ export interface GameBoardProps {
   /** Intro copy under the "Player Chain" heading; differs per surface. */
   chainSubtitle?: string;
   /** Submits the drafted move and reports whether it was accepted. */
-  onSubmitMove: (player: Player) => Promise<{ success: boolean }>;
+  onSubmitMove: (player: Player) => Promise<MoveResult>;
   /** Replaces the default turn/timer banner (e.g. solo streak header). */
   statusSlot?: React.ReactNode;
   /** Hides the room roster; solo runs have no room players to list. */
   showPlayerList?: boolean;
   visibleChainTail?: number;
 }
+
+export interface MoveResult {
+  success: boolean;
+  message?: string;
+}
+
+interface RejectedMove {
+  message: string;
+  chainLength: number;
+  isMyTurn: boolean;
+}
+
+export const FALLBACK_MOVE_ERROR = "That move didn't go through. Try again.";
 
 const Section = ({
   children,
@@ -82,6 +95,7 @@ export function GameBoard({
   visibleChainTail,
 }: GameBoardProps) {
   const [connectedPlayer, setConnectedPlayer] = useState<Player | null>(null);
+  const [rejectedMove, setRejectedMove] = useState<RejectedMove | null>(null);
   const apiHost = process.env.NEXT_PUBLIC_API_HOST || "http://localhost:3001";
 
   const usedPlayerIds = useMemo(() => {
@@ -103,11 +117,18 @@ export function GameBoard({
     [usedPlayerIds, roomState.seasonYearMin, roomState.seasonYearMax],
   );
 
+  const moveError =
+    rejectedMove &&
+    rejectedMove.chainLength === roomState.connections.length &&
+    rejectedMove.isMyTurn === isMyTurn
+      ? rejectedMove.message
+      : null;
   const isErrorMessage =
     gameMessage.includes("Invalid") || gameMessage.includes("not play with");
+  const errorMessage = moveError ?? (isErrorMessage ? gameMessage : null);
   const isInfoMessage =
+    !errorMessage &&
     gameMessage !== "" &&
-    !gameMessage.includes("Invalid") &&
     (gameMessage.includes("turn") || gameMessage.includes("thinking"));
 
   const onSubmit = async (e: FormEvent) => {
@@ -117,7 +138,14 @@ export function GameBoard({
     const response = await onSubmitMove(connectedPlayer);
     if (response.success) {
       setConnectedPlayer(null);
+      setRejectedMove(null);
+      return;
     }
+    setRejectedMove({
+      message: response.message || FALLBACK_MOVE_ERROR,
+      chainLength: roomState.connections.length,
+      isMyTurn,
+    });
   };
 
   const chainStarted = roomState.gameStarted && roomState.startingPlayer;
@@ -143,10 +171,10 @@ export function GameBoard({
             )}
           </Section>
 
-          {isErrorMessage ? (
+          {errorMessage ? (
             <div className="order-1">
               <FeedbackBanner variant="error" icon={<CircleX className="h-5 w-5" />}>
-                {gameMessage}
+                {errorMessage}
               </FeedbackBanner>
             </div>
           ) : null}
