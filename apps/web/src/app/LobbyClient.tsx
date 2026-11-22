@@ -25,7 +25,7 @@ interface LobbyProps {
 
 export default function LobbyClient({ about }: LobbyProps) {
 	return (
-		<SocketProvider>
+		<SocketProvider lazy>
 			<LobbyPage about={about} />
 		</SocketProvider>
 	);

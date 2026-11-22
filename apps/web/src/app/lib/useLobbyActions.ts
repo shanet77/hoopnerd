@@ -19,7 +19,7 @@ import {
 } from "./playerSession";
 
 export function useLobbyActions() {
-  const { socket, isConnected } = useSocket();
+  const { connect } = useSocket();
   const router = useRouter();
   // Start empty so the server-rendered HTML matches the first client render;
   // the saved name is loaded from localStorage after mount.
@@ -69,19 +69,23 @@ export function useLobbyActions() {
     return true;
   };
 
-  const requireSocket = () => {
-    if (!socket) {
-      setFeedbackMessage("Please wait for the connection to be established.");
-      return false;
+  const obtainSocket = async () => {
+    try {
+      return await connect();
+    } catch (error) {
+      console.error("Error connecting to game server:", error);
+      setFeedbackMessage("Could not reach the game server. Please try again.");
+      return null;
     }
-    return true;
   };
 
   const handleCreateRoom = async (friendsOnly: boolean) => {
-    if (!requireSocket() || !requireName()) return;
+    if (!requireName()) return;
+    const socket = await obtainSocket();
+    if (!socket) return;
 
     try {
-      const response = await createRoom(socket!, friendsOnly);
+      const response = await createRoom(socket, friendsOnly);
       if (response.success) {
         trackEvent("room_created", {
           mode: friendsOnly ? "friends_only" : "public",
@@ -106,14 +110,19 @@ export function useLobbyActions() {
   };
 
   const handleJoinMatchmaking = async () => {
-    if (!requireSocket() || !requireName()) return;
+    if (!requireName()) return;
 
     setIsMatchmaking(true);
     setFeedbackMessage("Searching for a game...");
+    const socket = await obtainSocket();
+    if (!socket) {
+      setIsMatchmaking(false);
+      return;
+    }
     trackEvent("matchmaking_started");
 
     try {
-      const response = await joinMatchmaking(socket!, {
+      const response = await joinMatchmaking(socket, {
         playerName,
         friendsOnly: false,
       });
@@ -146,10 +155,15 @@ export function useLobbyActions() {
   };
 
   const handleCpuGame = async () => {
-    if (!requireSocket() || !requireName()) return;
+    if (!requireName()) return;
 
     setIsCpuQueuing(true);
     setFeedbackMessage("Starting CPU game...");
+    const socket = await obtainSocket();
+    if (!socket) {
+      setIsCpuQueuing(false);
+      return;
+    }
     const trackProps: Record<string, string | number> = { difficulty: "easy" };
     if (seasonYearMin !== undefined) {
       trackProps.seasonYearMin = seasonYearMin;
@@ -160,7 +174,7 @@ export function useLobbyActions() {
     trackEvent("cpu_game_started", trackProps);
 
     try {
-      const response = await createCpuGame(socket!, {
+      const response = await createCpuGame(socket, {
         playerName,
         difficulty: "easy",
         seasonYearMin,
@@ -233,16 +247,11 @@ export function useLobbyActions() {
       return;
     }
 
-    if (!socket) {
-      setFeedbackMessage("Please wait for the connection to be established.");
-      return;
-    }
-
     trackEvent("room_code_join_submitted");
     router.push(`/room/${roomId}?playerName=${playerName}`);
   };
 
-  const actionsDisabled = !isConnected || !playerName;
+  const actionsDisabled = !playerName;
 
   return {
     playerName,

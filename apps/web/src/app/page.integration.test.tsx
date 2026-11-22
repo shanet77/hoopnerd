@@ -10,6 +10,7 @@ const {
   createRoomMock,
   joinMatchmakingMock,
   createCpuGameMock,
+  connectMock,
 } = vi.hoisted(() => ({
   pushMock: vi.fn(),
   trackEventMock: vi.fn(),
@@ -17,6 +18,7 @@ const {
   createRoomMock: vi.fn(),
   joinMatchmakingMock: vi.fn(),
   createCpuGameMock: vi.fn(),
+  connectMock: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -35,7 +37,11 @@ vi.mock("./lib/playerSession", () => ({
 
 vi.mock("./lib/socket", () => ({
   SocketProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  useSocket: () => ({ socket: {}, isConnected: true }),
+  useSocket: () => ({
+    socket: null,
+    isConnected: false,
+    connect: () => connectMock(),
+  }),
   createRoom: (...args: any[]) => createRoomMock(...args),
   joinMatchmaking: (...args: any[]) => joinMatchmakingMock(...args),
   createCpuGame: (...args: any[]) => createCpuGameMock(...args),
@@ -70,6 +76,7 @@ async function waitForStats() {
  describe("Lobby page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    connectMock.mockResolvedValue({});
     (global as any).fetch = vi.fn().mockResolvedValue(mockStatsResponse());
   });
 
@@ -269,5 +276,32 @@ async function waitForStats() {
     expect(await screen.findByText("Solved in 3 moves")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /view result/i })).toBeInTheDocument();
     localStorage.removeItem("hoopnerd_daily_result");
+  });
+
+  it("does not connect to the game server until a game action is taken", async () => {
+    render(<Web />);
+    await waitForStats();
+    fireEvent.change(screen.getByLabelText(/your name/i), {
+      target: { value: "Tim" },
+    });
+
+    expect(connectMock).not.toHaveBeenCalled();
+  });
+
+  it("shows an error when the game server cannot be reached", async () => {
+    connectMock.mockRejectedValueOnce(new Error("socket connection timed out"));
+
+    render(<Web />);
+    await waitForStats();
+    fireEvent.change(screen.getByLabelText(/your name/i), {
+      target: { value: "Tim" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /quick play/i }));
+
+    expect(
+      await screen.findByText(/could not reach the game server/i),
+    ).toBeInTheDocument();
+    expect(joinMatchmakingMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /quick play/i })).toBeEnabled();
   });
 });

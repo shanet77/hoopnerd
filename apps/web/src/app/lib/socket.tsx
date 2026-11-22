@@ -1,7 +1,15 @@
 "use client";
 
 import type { Socket } from "socket.io-client";
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   WebSocketEvents,
   JoinRoomRequest,
@@ -23,16 +31,18 @@ import {
   EndSoloRunResponse,
 } from "@repo/types";
 
-// Define a type for our socket context value
+export type GameSocket = Socket<WebSocketEvents, WebSocketEvents>;
+
+export type SocketFactory = (url: string) => Promise<GameSocket>;
+
 type SocketContextType = {
-  socket: Socket<WebSocketEvents, WebSocketEvents> | null;
+  socket: GameSocket | null;
   isConnected: boolean;
+  connect: () => Promise<GameSocket>;
 };
 
-// Create WebSocket context
 const SocketContext = createContext<SocketContextType | undefined>(undefined);
 
-// Custom hook to use the socket context
 export const useSocket = () => {
   const context = useContext(SocketContext);
   if (context === undefined) {
@@ -41,56 +51,109 @@ export const useSocket = () => {
   return context;
 };
 
-// Provider component to wrap the app
-export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
-  const [socket, setSocket] = useState<Socket<
-    WebSocketEvents,
-    WebSocketEvents
-  > | null>(null);
+const SOCKET_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+
+export const CONNECT_TIMEOUT_MS = 10000;
+
+const createSocketIoClient: SocketFactory = async (url) => {
+  const { io } = await import("socket.io-client");
+  return io(url, { transports: ["websocket"] });
+};
+
+export const waitForConnection = (
+  socket: GameSocket,
+  timeoutMs: number,
+): Promise<GameSocket> => {
+  if (socket.connected) return Promise.resolve(socket);
+  return new Promise((resolve, reject) => {
+    const onConnect = () => {
+      clearTimeout(timeout);
+      resolve(socket);
+    };
+    const timeout = setTimeout(() => {
+      socket.off("connect", onConnect);
+      reject(new Error("socket connection timed out"));
+    }, timeoutMs);
+    socket.once("connect", onConnect);
+  });
+};
+
+type SocketProviderProps = {
+  children: React.ReactNode;
+  lazy?: boolean;
+  createSocket?: SocketFactory;
+};
+
+export const SocketProvider = ({
+  children,
+  lazy = false,
+  createSocket = createSocketIoClient,
+}: SocketProviderProps) => {
+  const [socket, setSocket] = useState<GameSocket | null>(null);
   const [isConnected, setIsConnected] = useState<boolean>(false);
+  const socketRef = useRef<GameSocket | null>(null);
+  const pendingRef = useRef<Promise<GameSocket> | null>(null);
+  const generationRef = useRef(0);
 
-  useEffect(() => {
-    // socket.io-client is loaded lazily so it stays out of the initial bundle.
-    let cancelled = false;
-    let activeSocket: Socket<WebSocketEvents, WebSocketEvents> | null = null;
-
-    import("socket.io-client").then(({ io }) => {
-      if (cancelled) return;
-      const newSocket: Socket<WebSocketEvents, WebSocketEvents> = io(
-        process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001",
-        {
-          transports: ["websocket"],
-        },
-      );
-      activeSocket = newSocket;
-
+  const ensureSocket = useCallback(() => {
+    if (pendingRef.current) return pendingRef.current;
+    const generation = generationRef.current;
+    const pending = createSocket(SOCKET_URL).then((newSocket) => {
+      if (generation !== generationRef.current) {
+        newSocket.disconnect();
+        throw new Error("SocketProvider unmounted");
+      }
       newSocket.on("connect", () => {
         console.log("Connected to server:", newSocket.id);
         setIsConnected(true);
       });
-
       newSocket.on("disconnect", () => {
         console.log("Disconnected from server");
         setIsConnected(false);
       });
-
+      socketRef.current = newSocket;
       setSocket(newSocket);
+      return newSocket;
     });
+    pending.catch(() => {
+      if (pendingRef.current === pending) pendingRef.current = null;
+    });
+    pendingRef.current = pending;
+    return pending;
+  }, [createSocket]);
 
+  const connect = useCallback(
+    () =>
+      ensureSocket().then((activeSocket) =>
+        waitForConnection(activeSocket, CONNECT_TIMEOUT_MS),
+      ),
+    [ensureSocket],
+  );
+
+  useEffect(() => {
+    if (!lazy) {
+      ensureSocket().catch(() => undefined);
+    }
     return () => {
-      cancelled = true;
-      activeSocket?.disconnect();
+      generationRef.current += 1;
+      socketRef.current?.disconnect();
+      socketRef.current = null;
+      pendingRef.current = null;
+      setSocket(null);
+      setIsConnected(false);
     };
-  }, []);
+  }, [lazy, ensureSocket]);
+
+  const value = useMemo(
+    () => ({ socket, isConnected, connect }),
+    [socket, isConnected, connect],
+  );
 
   return (
-    <SocketContext.Provider value={{ socket, isConnected }}>
-      {children}
-    </SocketContext.Provider>
+    <SocketContext.Provider value={value}>{children}</SocketContext.Provider>
   );
 };
 
-// Helper functions for socket operations
 export const joinRoom = (
   socket: Socket<WebSocketEvents, WebSocketEvents>,
   data: JoinRoomRequest,
