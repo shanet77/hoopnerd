@@ -14,7 +14,7 @@ export class MatchRules {
   checkPreconditions(
     room: GameRoomState | undefined,
     playerId: number,
-    connectedPlayer: Player,
+    connectedPlayer: Player | null,
   ): MoveRejection | null {
     if (!room || room.gameCompleted) {
       return { message: "Game is not active." };
@@ -33,6 +33,10 @@ export class MatchRules {
     const currentPlayerTurn = room.players[room.currentPlayerIndex];
     if (!currentPlayerTurn || currentPlayerTurn.id !== requestingPlayer.id) {
       return { message: "Not your turn." };
+    }
+
+    if (!connectedPlayer) {
+      return { message: "Unknown player." };
     }
 
     if (hasPlayerBeenUsed(room, connectedPlayer.id)) {

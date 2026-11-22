@@ -4,6 +4,7 @@ import type { Player, GameRoomState } from "@repo/types";
 import {
   buildActiveRoom,
   createMockRepo,
+  rosterLookup,
   PREVIOUS_PLAYER,
   createTestEngine,
   makePlayer,
@@ -174,6 +175,9 @@ describe("MatchEngine gameplay", () => {
 
     beforeEach(() => {
       room = buildActiveRoom(engine);
+      mockRepo.getPlayerById.mockImplementation(
+        rosterLookup([newPlayer, room.startingPlayer!]),
+      );
     });
 
     it("should reject move if game not active", async () => {
@@ -294,6 +298,61 @@ describe("MatchEngine gameplay", () => {
       expect(sink.last("move_submitted")?.payload.success).toBe(false);
       expect(sink.of("turn_changed")).toHaveLength(0);
       expect(room.currentPlayerIndex).toBe(0);
+    });
+
+    it("records the roster name instead of the submitted one", async () => {
+      setPreviousPlayer(room);
+
+      const result = await engine.applyMove("ROOM1", 1, {
+        ...newPlayer,
+        name: "Spoofed",
+        position: "XX",
+      });
+
+      expect(result.message).toBe("NewPlayer connected to chain!");
+      expect(room.moves[0]).toEqual({
+        playerId: 100,
+        playerName: "NewPlayer",
+        position: "C",
+      });
+      expect(room.lastConnectedPlayer).toEqual(newPlayer);
+    });
+
+    it("does not store extra submitted fields in the room", async () => {
+      setPreviousPlayer(room);
+
+      await engine.applyMove("ROOM1", 1, {
+        ...newPlayer,
+        padding: "x".repeat(10_000),
+      } as Player);
+
+      expect(room.lastConnectedPlayer).toEqual(newPlayer);
+      expect(JSON.stringify(room)).not.toContain("padding");
+    });
+
+    it.each([
+      ["an id missing from the roster", { id: 12345 }],
+      ["a non-numeric id", { id: "100" }],
+      ["a missing id", {}],
+    ])("rejects %s as an unknown player", async (_label, submitted) => {
+      const result = await engine.applyMove(
+        "ROOM1",
+        1,
+        submitted as unknown as Player,
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.message).toBe("Unknown player.");
+      expect(room.moves).toHaveLength(0);
+      expect(room.currentPlayerIndex).toBe(0);
+    });
+
+    it("rejects out-of-turn moves before checking the roster", async () => {
+      room.currentPlayerIndex = 1;
+
+      const result = await engine.applyMove("ROOM1", 1, { id: 12345 });
+
+      expect(result.message).toBe("Not your turn.");
     });
 
     it("should handle starting move (no previous player)", async () => {

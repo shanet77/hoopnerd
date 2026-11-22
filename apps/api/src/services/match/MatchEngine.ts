@@ -234,15 +234,16 @@ export class MatchEngine {
   async applyMove(
     roomId: string,
     playerId: number,
-    connectedPlayer: Player,
+    submittedPlayer: Pick<Player, "id">,
   ): Promise<MoveOutcome> {
     const room = this.registry.getRoom(roomId);
+    const connectedPlayer = await this.findRosterPlayer(submittedPlayer);
     const rejection = this.rules.checkPreconditions(
       room,
       playerId,
       connectedPlayer,
     );
-    if (!room || rejection) {
+    if (!room || !connectedPlayer || rejection) {
       return this.rejectMove(
         roomId,
         room,
@@ -358,6 +359,19 @@ export class MatchEngine {
     this.roomActivity.set(roomId, Date.now());
     const cpuGame = this.registry.getCpuGame(roomId);
     return this.persistence.save(roomId, room, cpuGame?.difficulty);
+  }
+
+  private async findRosterPlayer(
+    submitted: Pick<Player, "id"> | undefined,
+  ): Promise<Player | null> {
+    const id = submitted?.id;
+    if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) {
+      return null;
+    }
+    const player = await this.deps.players.getPlayerById(id);
+    return player
+      ? { id: player.id, name: player.name, position: player.position }
+      : null;
   }
 
   private rejectMove(

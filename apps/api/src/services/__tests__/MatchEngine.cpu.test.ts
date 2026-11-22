@@ -14,7 +14,11 @@ describe("MatchEngine CPU turns", () => {
     vi.useFakeTimers();
     sink = new RecordingSink();
 
-    mockRepo = createMockRepo();
+    mockRepo = createMockRepo([
+      { id: 777, name: "BotPick", position: "C" },
+      { id: 778, name: "HumanPick", position: "G" },
+      { id: 779, name: "BotPick2", position: "C" },
+    ]);
   });
 
   afterEach(() => {

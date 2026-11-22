@@ -26,8 +26,14 @@ export class RecordingSink implements MatchEventSink {
 
 export type Mockify<T> = { [K in keyof T]: ReturnType<typeof vi.fn> };
 
-export function createMockRepo(): Mockify<any> {
+export const rosterLookup =
+  (players: Player[]) =>
+  async (id: number): Promise<Player | null> =>
+    players.find((player) => player.id === id) ?? null;
+
+export function createMockRepo(roster: Player[] = []): Mockify<any> {
   return {
+    getPlayerById: vi.fn().mockImplementation(rosterLookup(roster)),
     getRandomTopScorer: vi.fn(),
     validateMove: vi.fn().mockResolvedValue(true),
     getConnectionDetails: vi.fn().mockResolvedValue(null),
