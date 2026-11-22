@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-export function useAvailableSeasons() {
-  const [seasons, setSeasons] = useState<number[]>([]);
-  const [loading, setLoading] = useState(true);
+export function useAvailableSeasons(initialSeasons: number[] | null = null) {
+  const [seasons, setSeasons] = useState<number[]>(initialSeasons ?? []);
+  const [loading, setLoading] = useState(initialSeasons === null);
 
   useEffect(() => {
+    if (initialSeasons) return;
     const fetchSeasons = async () => {
       try {
         const apiHost =
@@ -26,7 +27,7 @@ export function useAvailableSeasons() {
     };
 
     fetchSeasons();
-  }, []);
+  }, [initialSeasons]);
 
   const { minYear, maxYear } = useMemo(() => {
     if (seasons.length === 0) return { minYear: undefined, maxYear: undefined };

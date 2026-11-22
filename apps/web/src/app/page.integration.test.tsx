@@ -11,6 +11,7 @@ const {
   joinMatchmakingMock,
   createCpuGameMock,
   connectMock,
+  loadLobbyDataMock,
 } = vi.hoisted(() => ({
   pushMock: vi.fn(),
   trackEventMock: vi.fn(),
@@ -19,6 +20,11 @@ const {
   joinMatchmakingMock: vi.fn(),
   createCpuGameMock: vi.fn(),
   connectMock: vi.fn(),
+  loadLobbyDataMock: vi.fn(),
+}));
+
+vi.mock("./lib/serverApi", () => ({
+  loadLobbyData: () => loadLobbyDataMock(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -77,11 +83,16 @@ async function waitForStats() {
   beforeEach(() => {
     vi.clearAllMocks();
     connectMock.mockResolvedValue({});
+    loadLobbyDataMock.mockResolvedValue({
+      stats: null,
+      soloLeaderboard: null,
+      seasons: null,
+    });
     (global as any).fetch = vi.fn().mockResolvedValue(mockStatsResponse());
   });
 
   it("shows primary CTAs and a name prompt", async () => {
-    render(<Web />);
+    render(await Web());
     await waitForStats();
 
     expect(screen.getByRole("button", { name: /quick play/i })).toBeInTheDocument();
@@ -90,7 +101,7 @@ async function waitForStats() {
   });
 
   it("disables primary CTAs until a name is entered", async () => {
-    render(<Web />);
+    render(await Web());
     await waitForStats();
 
     expect(screen.getByRole("button", { name: /quick play/i })).toBeDisabled();
@@ -114,7 +125,7 @@ async function waitForStats() {
       playerId: 7,
     });
 
-    render(<Web />);
+    render(await Web());
     await waitForStats();
     fireEvent.change(screen.getByLabelText(/your name/i), {
       target: { value: "Tim" },
@@ -140,7 +151,7 @@ async function waitForStats() {
       playerId: 2,
     });
 
-    render(<Web />);
+    render(await Web());
     await waitForStats();
     fireEvent.change(screen.getByLabelText(/your name/i), {
       target: { value: "Tim" },
@@ -175,7 +186,7 @@ async function waitForStats() {
       playerId: 2,
     });
 
-    render(<Web />);
+    render(await Web());
     await waitForStats();
     fireEvent.change(screen.getByLabelText(/your name/i), {
       target: { value: "Tim" },
@@ -205,7 +216,7 @@ async function waitForStats() {
       roomId: "FRIEND01",
     });
 
-    render(<Web />);
+    render(await Web());
     await waitForStats();
     fireEvent.change(screen.getByLabelText(/your name/i), {
       target: { value: "Tim" },
@@ -221,7 +232,7 @@ async function waitForStats() {
   });
 
   it("joins a room with a code", async () => {
-    render(<Web />);
+    render(await Web());
     await waitForStats();
     fireEvent.change(screen.getByLabelText(/your name/i), {
       target: { value: "Tim" },
@@ -237,7 +248,7 @@ async function waitForStats() {
   });
 
   it("routes directly to each solo mode", async () => {
-    render(<Web />);
+    render(await Web());
     await waitForStats();
     fireEvent.change(screen.getByLabelText(/your name/i), {
       target: { value: "Tim" },
@@ -270,7 +281,7 @@ async function waitForStats() {
       }),
     );
 
-    render(<Web />);
+    render(await Web());
     await waitForStats();
 
     expect(await screen.findByText("Solved in 3 moves")).toBeInTheDocument();
@@ -279,7 +290,7 @@ async function waitForStats() {
   });
 
   it("does not connect to the game server until a game action is taken", async () => {
-    render(<Web />);
+    render(await Web());
     await waitForStats();
     fireEvent.change(screen.getByLabelText(/your name/i), {
       target: { value: "Tim" },
@@ -291,7 +302,7 @@ async function waitForStats() {
   it("shows an error when the game server cannot be reached", async () => {
     connectMock.mockRejectedValueOnce(new Error("socket connection timed out"));
 
-    render(<Web />);
+    render(await Web());
     await waitForStats();
     fireEvent.change(screen.getByLabelText(/your name/i), {
       target: { value: "Tim" },
@@ -303,5 +314,26 @@ async function waitForStats() {
     ).toBeInTheDocument();
     expect(joinMatchmakingMock).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: /quick play/i })).toBeEnabled();
+  });
+
+  it("renders server-loaded lobby data without fetching it again in the browser", async () => {
+    loadLobbyDataMock.mockResolvedValueOnce({
+      stats: {
+        windowDays: 7,
+        timezone: "America/New_York",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        players: [],
+        teams: [],
+        seasons: [],
+        longestStreak: 12,
+      },
+      soloLeaderboard: [],
+      seasons: [2026, 1950],
+    });
+
+    render(await Web());
+
+    expect(screen.getByText(/12 connections/i)).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });

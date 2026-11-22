@@ -2,18 +2,24 @@
 
 import { useEffect, useState } from "react";
 import type { SoloLeaderboardEntry } from "@repo/types";
+import { LOBBY_WINDOW_QUERY } from "./lobbyData";
 
-export function useSoloLeaderboard() {
-  const [entries, setEntries] = useState<SoloLeaderboardEntry[] | null>(null);
+export function useSoloLeaderboard(
+  initialEntries: SoloLeaderboardEntry[] | null = null,
+) {
+  const [entries, setEntries] = useState<SoloLeaderboardEntry[] | null>(
+    initialEntries,
+  );
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    if (initialEntries) return;
     const fetchLeaderboard = async () => {
       try {
         const apiHost =
           process.env.NEXT_PUBLIC_API_HOST || "http://localhost:3001";
         const response = await fetch(
-          `${apiHost}/api/solo/leaderboard?windowDays=7&tz=America%2FNew_York`,
+          `${apiHost}/api/solo/leaderboard?${LOBBY_WINDOW_QUERY}`,
         );
         if (!response.ok) {
           setError(true);
@@ -32,7 +38,7 @@ export function useSoloLeaderboard() {
     };
 
     fetchLeaderboard();
-  }, []);
+  }, [initialEntries]);
 
   return { entries, error };
 }

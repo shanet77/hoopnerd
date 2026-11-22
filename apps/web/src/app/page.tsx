@@ -9,6 +9,7 @@ import {
   pageMetadata,
   serializeJsonLd,
 } from "./lib/seo";
+import { loadLobbyData } from "./lib/serverApi";
 import LobbyClient from "./LobbyClient";
 
 export const metadata: Metadata = {
@@ -20,7 +21,10 @@ export const metadata: Metadata = {
   title: { absolute: HOME_TITLE },
 };
 
-export default function HomePage() {
+export const revalidate = 60;
+
+export default async function HomePage() {
+  const initialData = await loadLobbyData();
   return (
     <>
       <script
@@ -29,7 +33,10 @@ export default function HomePage() {
           __html: serializeJsonLd(buildHomeJsonLd(SITE_URL, HOME_FAQ)),
         }}
       />
-      <LobbyClient about={<HomeAbout faq={HOME_FAQ} />} />
+      <LobbyClient
+        about={<HomeAbout faq={HOME_FAQ} />}
+        initialData={initialData}
+      />
     </>
   );
 }

@@ -2,18 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { StatsResponse } from "@repo/types";
+import { LOBBY_WINDOW_QUERY } from "./lobbyData";
 
-export function useLobbyStats() {
-  const [stats, setStats] = useState<StatsResponse | null>(null);
+export function useLobbyStats(initialStats: StatsResponse | null = null) {
+  const [stats, setStats] = useState<StatsResponse | null>(initialStats);
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    if (initialStats) return;
     const fetchStats = async () => {
       try {
         const apiHost =
           process.env.NEXT_PUBLIC_API_HOST || "http://localhost:3001";
         const response = await fetch(
-          `${apiHost}/api/stats?windowDays=7&tz=America%2FNew_York`,
+          `${apiHost}/api/stats?${LOBBY_WINDOW_QUERY}`,
         );
         if (!response.ok) {
           setError(true);
@@ -28,7 +30,7 @@ export function useLobbyStats() {
     };
 
     fetchStats();
-  }, []);
+  }, [initialStats]);
 
   return { stats, error };
 }

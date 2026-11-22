@@ -16,24 +16,34 @@ import { LeaderboardPanel } from "../components/lobby/LeaderboardPanel";
 import { DailyPuzzleCard } from "../components/lobby/DailyPuzzleCard";
 import { SoloModeTiles } from "../components/lobby/SoloModeTiles";
 import type { ReactNode } from "react";
+import { EMPTY_LOBBY_DATA, type LobbyData } from "./lib/lobbyData";
 
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "unknown";
 
 interface LobbyProps {
 	about?: ReactNode;
+	initialData?: LobbyData;
 }
 
-export default function LobbyClient({ about }: LobbyProps) {
+export default function LobbyClient({
+	about,
+	initialData = EMPTY_LOBBY_DATA,
+}: LobbyProps) {
 	return (
 		<SocketProvider lazy>
-			<LobbyPage about={about} />
+			<LobbyPage about={about} initialData={initialData} />
 		</SocketProvider>
 	);
 }
 
-function LobbyPage({ about }: LobbyProps) {
-	const { stats, error: statsError } = useLobbyStats();
-	const { entries: soloEntries, error: soloError } = useSoloLeaderboard();
+function LobbyPage({
+	about,
+	initialData,
+}: LobbyProps & { initialData: LobbyData }) {
+	const { stats, error: statsError } = useLobbyStats(initialData.stats);
+	const { entries: soloEntries, error: soloError } = useSoloLeaderboard(
+		initialData.soloLeaderboard,
+	);
 	const { puzzleDate, dailyResult, personalBest } = useLocalSoloStatus();
 	const {
 		playerName,
@@ -53,7 +63,7 @@ function LobbyPage({ about }: LobbyProps) {
 		handleCpuGame,
 		handleSoloMode,
 		handleJoinRoom,
-	} = useLobbyActions();
+	} = useLobbyActions(initialData.seasons);
 
 	return (
 		<main

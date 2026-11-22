@@ -18,7 +18,7 @@ import {
   setPlayerSession,
 } from "./playerSession";
 
-export function useLobbyActions() {
+export function useLobbyActions(initialSeasons: number[] | null = null) {
   const { connect } = useSocket();
   const router = useRouter();
   // Start empty so the server-rendered HTML matches the first client render;
@@ -28,7 +28,7 @@ export function useLobbyActions() {
   const [feedbackMessage, setFeedbackMessage] = useState<string>("");
   const [isMatchmaking, setIsMatchmaking] = useState(false);
   const [isCpuQueuing, setIsCpuQueuing] = useState(false);
-  const { minYear, maxYear, loading: seasonsLoading } = useAvailableSeasons();
+  const { minYear, maxYear, loading: seasonsLoading } = useAvailableSeasons(initialSeasons);
   const [seasonYearMin, setSeasonYearMin] = useState<number | undefined>(
     undefined,
   );
