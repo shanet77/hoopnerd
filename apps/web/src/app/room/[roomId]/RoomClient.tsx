@@ -16,6 +16,18 @@ import { GameBoard } from "../../../components/game/GameBoard";
 import { useVisibleChainTail } from "../../lib/useVisibleChainTail";
 
 const MAX_NAME_LENGTH = 32;
+const COPY_FEEDBACK_MS = 2000;
+
+type CopyStatus = "idle" | "copied" | "failed";
+
+const COPY_LABELS: Record<CopyStatus, { text: string; aria: string }> = {
+  idle: { text: "Copy link", aria: "Copy invite link" },
+  copied: { text: "Copied!", aria: "Invite link copied" },
+  failed: {
+    text: "Couldn't copy",
+    aria: "Couldn't copy the invite link. Share the room code instead.",
+  },
+};
 
 export function buildRoomHref(roomId: string, playerName: string): string {
   return `/room/${roomId}?playerName=${encodeURIComponent(playerName)}`;
@@ -208,18 +220,18 @@ function GameHeader({
   seasonYearMin?: number;
   seasonYearMax?: number;
 }) {
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
 
   const copyInviteLink = async () => {
     try {
       await navigator.clipboard.writeText(
         buildInviteUrl(window.location.origin, roomId),
       );
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setCopyStatus("copied");
     } catch {
-      // ignore
+      setCopyStatus("failed");
     }
+    setTimeout(() => setCopyStatus("idle"), COPY_FEEDBACK_MS);
   };
 
   return (
@@ -253,11 +265,18 @@ function GameHeader({
           <button
             type="button"
             onClick={copyInviteLink}
-            className="text-xs font-bold text-brand-600 hover:text-brand-800 transition-colors ml-1"
-            aria-label={copied ? "Invite link copied" : "Copy invite link"}
+            className={`text-xs font-bold transition-colors ml-1 ${
+              copyStatus === "failed"
+                ? "text-error"
+                : "text-brand-600 hover:text-brand-800"
+            }`}
+            aria-label={COPY_LABELS[copyStatus].aria}
           >
-            {copied ? "Copied!" : "Copy link"}
+            {COPY_LABELS[copyStatus].text}
           </button>
+          <span className="sr-only" role="status" aria-live="polite">
+            {copyStatus === "idle" ? "" : COPY_LABELS[copyStatus].aria}
+          </span>
         </div>
         {seasonYearMin !== undefined && seasonYearMax !== undefined && (
           <Badge variant="info" size="sm">

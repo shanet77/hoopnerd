@@ -307,6 +307,24 @@ describe("Room page game board", () => {
       await screen.findByRole("button", { name: "Invite link copied" }),
     ).toBeInTheDocument();
   });
+
+  it("tells the player when the invite link could not be copied", async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error("denied"));
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    render(<Room />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy invite link" }));
+
+    expect(
+      await screen.findByRole("button", { name: /couldn't copy the invite link/i }),
+    ).toHaveTextContent("Couldn't copy");
+    expect(screen.getAllByRole("status").map((el) => el.textContent)).toContain(
+      "Couldn't copy the invite link. Share the room code instead.",
+    );
+  });
 });
 
 
