@@ -38,8 +38,15 @@ export function CpuSeasonPicker({
     seasonYearMin === preset.min && seasonYearMax === preset.max;
 
   return (
-    <div className="space-y-3">
-      <span className="text-sm font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wide">
+    <div
+      className="space-y-3"
+      role="group"
+      aria-labelledby="season-picker-label"
+    >
+      <span
+        id="season-picker-label"
+        className="text-sm font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wide"
+      >
         Season
       </span>
 
@@ -52,11 +59,13 @@ export function CpuSeasonPicker({
               type="button"
               onClick={() => onChange(preset.min, preset.max)}
               disabled={loading}
+              aria-pressed={active}
               className={`
                 px-3 py-1.5 text-xs font-bold rounded-md transition-all duration-150
-                ${active
-                  ? "bg-brand-600 text-white"
-                  : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200"
+                ${
+                  active
+                    ? "bg-brand-600 text-white"
+                    : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200"
                 }
                 disabled:opacity-40 disabled:cursor-not-allowed
               `}
@@ -67,38 +76,57 @@ export function CpuSeasonPicker({
         })}
       </div>
 
-      <div className="flex gap-2 items-center">
-        <input
-          id="season-year-min"
-          type="number"
-          min={minYear}
-          max={maxYear}
-          value={seasonYearMin ?? ""}
-          onChange={(e) => {
-            const val = e.target.value;
-            onChange(val === "" ? undefined : Number(val), seasonYearMax);
-          }}
-          disabled={loading}
-          placeholder="From"
-          className="w-full px-3 py-2 bg-gray-100/60 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md text-gray-800 dark:text-gray-100 text-sm transition-all duration-200 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-brand-400 dark:focus:border-brand-500 focus:bg-white dark:focus:bg-gray-900 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 dark:focus-visible:ring-brand-700 focus-visible:ring-offset-1 disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:cursor-not-allowed"
-        />
-        <span className="text-gray-400 dark:text-gray-500 font-bold text-sm">
+      <div className="flex gap-2 items-end">
+        <div className="flex-1 space-y-1">
+          <label
+            htmlFor="season-year-min"
+            className="block text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400"
+          >
+            From
+          </label>
+          <input
+            id="season-year-min"
+            type="number"
+            min={minYear}
+            max={maxYear}
+            value={seasonYearMin ?? ""}
+            onChange={(e) => {
+              const val = e.target.value;
+              onChange(val === "" ? undefined : Number(val), seasonYearMax);
+            }}
+            disabled={loading}
+            placeholder={minYear?.toString()}
+            className="w-full px-3 py-2 bg-gray-100/60 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md text-gray-800 dark:text-gray-100 text-sm transition-all duration-200 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-brand-400 dark:focus:border-brand-500 focus:bg-white dark:focus:bg-gray-900 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 dark:focus-visible:ring-brand-700 focus-visible:ring-offset-1 disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:cursor-not-allowed"
+          />
+        </div>
+        <span
+          className="pb-2 text-gray-600 dark:text-gray-400 font-bold text-sm"
+          aria-hidden="true"
+        >
           –
         </span>
-        <input
-          id="season-year-max"
-          type="number"
-          min={minYear}
-          max={maxYear}
-          value={seasonYearMax ?? ""}
-          onChange={(e) => {
-            const val = e.target.value;
-            onChange(seasonYearMin, val === "" ? undefined : Number(val));
-          }}
-          disabled={loading}
-          placeholder="To"
-          className="w-full px-3 py-2 bg-gray-100/60 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md text-gray-800 dark:text-gray-100 text-sm transition-all duration-200 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-brand-400 dark:focus:border-brand-500 focus:bg-white dark:focus:bg-gray-900 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 dark:focus-visible:ring-brand-700 focus-visible:ring-offset-1 disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:cursor-not-allowed"
-        />
+        <div className="flex-1 space-y-1">
+          <label
+            htmlFor="season-year-max"
+            className="block text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400"
+          >
+            To
+          </label>
+          <input
+            id="season-year-max"
+            type="number"
+            min={minYear}
+            max={maxYear}
+            value={seasonYearMax ?? ""}
+            onChange={(e) => {
+              const val = e.target.value;
+              onChange(seasonYearMin, val === "" ? undefined : Number(val));
+            }}
+            disabled={loading}
+            placeholder={maxYear?.toString()}
+            className="w-full px-3 py-2 bg-gray-100/60 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md text-gray-800 dark:text-gray-100 text-sm transition-all duration-200 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-brand-400 dark:focus:border-brand-500 focus:bg-white dark:focus:bg-gray-900 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 dark:focus-visible:ring-brand-700 focus-visible:ring-offset-1 disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:cursor-not-allowed"
+          />
+        </div>
       </div>
     </div>
   );
