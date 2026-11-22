@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useEffect, useCallback } from "react";
+import React, { useRef, useEffect, useCallback, useId } from "react";
 import { CircleUser, Search } from "lucide-react";
 import type { Player } from "@repo/types";
 import { Input } from "@repo/ui/input";
@@ -14,6 +14,15 @@ interface PlayerSearchProps {
   selectedPlayer: Player | null;
   onSelect: (player: Player) => void;
   searchFilter: PlayerSearchFilter;
+}
+
+export function describeResultCount(
+  query: string,
+  resultCount: number,
+): string {
+  if (query.trim().length < 2) return "";
+  if (resultCount === 0) return "No players found";
+  return resultCount === 1 ? "1 player found" : `${resultCount} players found`;
 }
 
 export function PlayerSearch({
@@ -30,8 +39,10 @@ export function PlayerSearch({
   } = usePlayerSearch(apiHost, searchFilter);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const listboxRef = useRef<HTMLDivElement>(null);
   const [highlightedIndex, setHighlightedIndex] = React.useState(-1);
+  const listboxId = useId();
+  const optionId = (index: number) => `${listboxId}-option-${index}`;
+  const isExpanded = searchResults.length > 0;
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -68,6 +79,13 @@ export function PlayerSearch({
     setHighlightedIndex(-1);
   }, [searchResults]);
 
+  useEffect(() => {
+    if (highlightedIndex < 0) return;
+    document
+      .getElementById(optionId(highlightedIndex))
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [highlightedIndex]);
+
   const handleSelect = (player: Player) => {
     onSelect(player);
     clearSearch();
@@ -98,31 +116,48 @@ export function PlayerSearch({
           placeholder="Type a player name..."
           icon={<Search className="h-5 w-5" />}
           ref={searchInputRef}
+          role="combobox"
+          autoComplete="off"
+          aria-autocomplete="list"
+          aria-expanded={isExpanded}
+          aria-controls={listboxId}
+          aria-activedescendant={
+            highlightedIndex >= 0 ? optionId(highlightedIndex) : undefined
+          }
         />
 
-        {searchResults.length > 0 && (
-          <div
-            ref={listboxRef}
-            className="mt-2 bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-xl divide-y divide-gray-100 dark:divide-gray-700 max-h-60 overflow-y-auto"
-            role="listbox"
-            aria-label="Player search results"
-          >
-            {searchResults.map((player, index) => (
-              <button
+        <ul
+          id={listboxId}
+          role="listbox"
+          aria-label="Player search results"
+          hidden={!isExpanded}
+          className="mt-2 bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-xl divide-y divide-gray-100 dark:divide-gray-700 max-h-60 overflow-y-auto"
+        >
+          {searchResults.map((player, index) => {
+            const careerSpan = formatCareerSpan(
+              player.firstSeasonYear,
+              player.lastSeasonYear,
+            );
+            const isHighlighted = index === highlightedIndex;
+            return (
+              <li
                 key={player.id}
-                type="button"
+                id={optionId(index)}
+                role="option"
+                aria-selected={isHighlighted}
                 className={`p-3 cursor-pointer transition-colors flex items-center gap-3 w-full text-left ${
-                  index === highlightedIndex
+                  isHighlighted
                     ? "bg-brand-50 dark:bg-brand-900/30"
                     : "hover:bg-brand-50 dark:hover:bg-brand-900/30"
                 }`}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handleSelect(player)}
                 onMouseEnter={() => setHighlightedIndex(index)}
-                aria-label={`Select ${[player.name, player.position, formatCareerSpan(player.firstSeasonYear, player.lastSeasonYear)]
-                  .filter(Boolean)
-                  .join(", ")}`}
               >
-                <div className="w-10 h-10 bg-brand-100 dark:bg-brand-900/40 rounded-full flex items-center justify-center font-bold text-brand-700 dark:text-brand-300">
+                <div
+                  className="w-10 h-10 shrink-0 bg-brand-100 dark:bg-brand-900/40 rounded-full flex items-center justify-center font-bold text-brand-700 dark:text-brand-300"
+                  aria-hidden="true"
+                >
                   {player.name.charAt(0).toUpperCase()}
                 </div>
                 <div>
@@ -130,21 +165,26 @@ export function PlayerSearch({
                     {player.name}
                   </span>
                   <span className="text-sm text-gray-500 dark:text-gray-400">
-                    {[player.position, formatCareerSpan(player.firstSeasonYear, player.lastSeasonYear)]
-                      .filter(Boolean)
-                      .join(" · ")}
+                    {[player.position, careerSpan].filter(Boolean).join(" · ")}
                   </span>
                 </div>
-              </button>
-            ))}
-          </div>
-        )}
+              </li>
+            );
+          })}
+        </ul>
 
         {searchQuery.length >= 2 && searchResults.length === 0 && (
-          <p className="mt-2 text-sm text-gray-400 dark:text-gray-500 text-center py-2">
+          <p
+            className="mt-2 text-sm text-gray-400 dark:text-gray-500 text-center py-2"
+            aria-hidden="true"
+          >
             No players found
           </p>
         )}
+
+        <p className="sr-only" role="status" aria-live="polite">
+          {describeResultCount(searchQuery, searchResults.length)}
+        </p>
       </div>
     </div>
   );

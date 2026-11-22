@@ -1,5 +1,32 @@
-import { describe, expect, it } from "vitest";
-import { formatCareerSpan } from "./PlayerSearch";
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import type { PlayerSearchResult } from "@repo/types";
+import { PlayerSearch, describeResultCount, formatCareerSpan } from "./PlayerSearch";
+
+const results: PlayerSearchResult[] = [
+  { id: 1, name: "Scottie Pippen", position: "SF", firstSeasonYear: 1988, lastSeasonYear: 2004 },
+  { id: 2, name: "Scott Williams", position: "PF", firstSeasonYear: 1991, lastSeasonYear: 2005 },
+] as PlayerSearchResult[];
+
+const renderSearch = (onSelect = vi.fn()) => {
+  render(
+    <PlayerSearch
+      apiHost="http://api.test"
+      selectedPlayer={null}
+      onSelect={onSelect}
+      searchFilter={{ usedPlayerIds: [] }}
+    />,
+  );
+  return onSelect;
+};
+
+const typeQuery = async (query: string) => {
+  const combobox = screen.getByRole("combobox", { name: "Search Players" });
+  fireEvent.change(combobox, { target: { value: query } });
+  await screen.findAllByRole("option");
+  return combobox;
+};
 
 describe("formatCareerSpan", () => {
   it("formats the first and last season regardless of order", () => {
@@ -12,5 +39,66 @@ describe("formatCareerSpan", () => {
 
   it("returns an empty string without seasons", () => {
     expect(formatCareerSpan(null, null)).toBe("");
+  });
+});
+
+describe("describeResultCount", () => {
+  it("stays silent until a search is running", () => {
+    expect(describeResultCount("s", 0)).toBe("");
+  });
+
+  it("announces empty, single, and plural results", () => {
+    expect(describeResultCount("sc", 0)).toBe("No players found");
+    expect(describeResultCount("sc", 1)).toBe("1 player found");
+    expect(describeResultCount("sc", 2)).toBe("2 players found");
+  });
+});
+
+describe("PlayerSearch combobox", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ json: () => Promise.resolve(results) }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("labels the search field and links it to the results", async () => {
+    renderSearch();
+    const combobox = screen.getByRole("combobox", { name: "Search Players" });
+    expect(combobox).toHaveAttribute("aria-expanded", "false");
+
+    await typeQuery("sc");
+
+    const listbox = screen.getByRole("listbox", { name: "Player search results" });
+    expect(combobox).toHaveAttribute("aria-expanded", "true");
+    expect(combobox).toHaveAttribute("aria-controls", listbox.id);
+    expect(screen.getByRole("status")).toHaveTextContent("2 players found");
+  });
+
+  it("tracks the highlighted option with aria-activedescendant", async () => {
+    renderSearch();
+    const combobox = await typeQuery("sc");
+
+    fireEvent.keyDown(combobox, { key: "ArrowDown" });
+    fireEvent.keyDown(combobox, { key: "ArrowDown" });
+
+    const options = screen.getAllByRole("option");
+    expect(combobox).toHaveAttribute("aria-activedescendant", options[1]!.id);
+    expect(options[1]).toHaveAttribute("aria-selected", "true");
+    expect(options[0]).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("selects the highlighted option with Enter", async () => {
+    const onSelect = renderSearch();
+    const combobox = await typeQuery("sc");
+
+    fireEvent.keyDown(combobox, { key: "ArrowDown" });
+    fireEvent.keyDown(combobox, { key: "Enter" });
+
+    expect(onSelect).toHaveBeenCalledWith(results[0]);
   });
 });
