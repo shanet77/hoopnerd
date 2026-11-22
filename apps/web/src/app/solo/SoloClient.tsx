@@ -22,6 +22,7 @@ import { SoloDailyDoneCard } from "../../components/solo/SoloDailyDoneCard";
 import { SoloEndScreen } from "../../components/solo/SoloEndScreen";
 import { FinalChain } from "../../components/game/FinalChain";
 import { ShareResultButton } from "../../components/solo/ShareResultButton";
+import { ConfirmButton } from "../../components/ConfirmButton";
 import {
   buildShareText,
   toShareableResult,
@@ -158,6 +159,9 @@ function SoloPage() {
   const isPuzzle = Boolean(runState?.puzzle);
   const puzzle = runState?.puzzle;
   const showStreakBadges = !isDaily && !isPuzzle;
+  const runInProgress = Boolean(
+    runState && !runState.gameCompleted && !endInfo && streak > 0,
+  );
   const renderShare = (
     result: ShareableResult | null,
     variant: "primary" | "basketball",
@@ -183,17 +187,19 @@ function SoloPage() {
         </p>
 
         <div className="flex items-center justify-between">
-          <Button
+          <ConfirmButton
             variant="secondary"
             size="sm"
-            onClick={onLeave}
+            onConfirm={onLeave}
+            requireConfirm={runInProgress}
+            confirmLabel="Tap again to leave"
             aria-label="Leave solo run and return to lobby"
           >
             <span className="inline-flex items-center gap-1.5">
               <ArrowLeft className="h-4 w-4" />
               Leave
             </span>
-          </Button>
+          </ConfirmButton>
           <div className="flex items-center gap-2">
             {showStreakBadges && (
               <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-800 px-3 py-1.5 rounded-md">

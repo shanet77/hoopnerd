@@ -42,7 +42,7 @@ describe("SoloPuzzleStatusCard", () => {
     expect(screen.getByText("move left")).toBeInTheDocument();
   });
 
-  it("calls onEndRun when giving up", () => {
+  it("calls onEndRun after confirming give up", () => {
     const onEndRun = vi.fn();
     render(
       <SoloPuzzleStatusCard
@@ -55,6 +55,11 @@ describe("SoloPuzzleStatusCard", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Give Up" }));
+    expect(onEndRun).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Tap again to give up" }),
+    );
     expect(onEndRun).toHaveBeenCalledTimes(1);
   });
 });

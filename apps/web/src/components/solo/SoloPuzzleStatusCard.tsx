@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/ui/button";
+import { ConfirmButton } from "../ConfirmButton";
 import type { Player } from "@repo/types";
 
 export function SoloPuzzleStatusCard({
@@ -49,9 +49,14 @@ export function SoloPuzzleStatusCard({
           <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
             Used {movesUsed}/{maxMoves}
           </span>
-          <Button variant="outline" size="sm" onClick={onEndRun}>
+          <ConfirmButton
+            variant="outline"
+            size="sm"
+            onConfirm={onEndRun}
+            confirmLabel="Tap again to give up"
+          >
             Give Up
-          </Button>
+          </ConfirmButton>
         </div>
       </div>
     </div>

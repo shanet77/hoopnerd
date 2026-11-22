@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/ui/button";
+import { ConfirmButton } from "../ConfirmButton";
 
 export function SoloStatusCard({
   streak,
@@ -28,9 +28,14 @@ export function SoloStatusCard({
         <span className="text-sm text-gray-500 dark:text-gray-400 font-medium">
           Best: {personalBest}
         </span>
-        <Button variant="outline" size="sm" onClick={onEndRun}>
+        <ConfirmButton
+          variant="outline"
+          size="sm"
+          onConfirm={onEndRun}
+          confirmLabel="Tap again to end"
+        >
           End Run
-        </Button>
+        </ConfirmButton>
       </div>
     </div>
   );

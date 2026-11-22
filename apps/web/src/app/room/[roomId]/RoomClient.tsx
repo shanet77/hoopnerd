@@ -6,6 +6,7 @@ import { Basketball } from "../../../components/icons/Basketball";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { Button } from "@repo/ui/button";
 import { Badge } from "@repo/ui/badge";
+import { ConfirmButton } from "../../../components/ConfirmButton";
 import { SocketProvider, useSocket } from "../../lib/socket";
 import { useGameRoom } from "../../lib/gameRoom/useGameRoom";
 import {
@@ -181,6 +182,7 @@ function GamePage({ roomId, playerName }: { roomId: string; playerName: string }
           roomId={roomId}
           isConnected={isConnected}
           onLeave={onLeave}
+          confirmLeave={Boolean(roomState?.gameStarted && !winner)}
           seasonYearMin={roomState?.seasonYearMin}
           seasonYearMax={roomState?.seasonYearMax}
         />
@@ -240,12 +242,14 @@ function GameHeader({
   roomId,
   isConnected,
   onLeave,
+  confirmLeave,
   seasonYearMin,
   seasonYearMax,
 }: {
   roomId: string;
   isConnected: boolean;
   onLeave: () => void;
+  confirmLeave: boolean;
   seasonYearMin?: number;
   seasonYearMax?: number;
 }) {
@@ -265,17 +269,19 @@ function GameHeader({
 
   return (
     <div className="flex items-center justify-between">
-      <Button
+      <ConfirmButton
         variant="secondary"
         size="sm"
-        onClick={onLeave}
+        onConfirm={onLeave}
+        requireConfirm={confirmLeave}
+        confirmLabel="Tap again to forfeit"
         aria-label="Leave room and return to lobby"
       >
         <span className="inline-flex items-center gap-1.5">
           <ArrowLeft className="h-4 w-4" />
           Leave
         </span>
-      </Button>
+      </ConfirmButton>
       <Badge
         variant={isConnected ? "success" : "error"}
         size="sm"
