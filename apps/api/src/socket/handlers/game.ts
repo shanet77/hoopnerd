@@ -1,5 +1,5 @@
 import { Socket } from "socket.io";
-import { SubmitMoveRequest } from "@repo/types";
+import { RematchRequest, SubmitMoveRequest } from "@repo/types";
 import { MatchEngine } from "../../services/MatchEngine";
 import { SessionAuthorizer } from "../SessionAuthorizer";
 import { respondWithError } from "../socketProtocol";
@@ -34,6 +34,23 @@ export function registerGameHandlers(
       console.error("Error validating move:", err);
       socket.emit("game_error", "Error validating move");
       socket.to(actor.roomId).emit("game_error", "Error validating move");
+    }
+  });
+
+  socket.on("request_rematch", async (data: RematchRequest) => {
+    let actor;
+    try {
+      actor = authorizer.authorize(socket.id, data.playerToken, data.roomId);
+    } catch (error) {
+      respondWithError(socket, error);
+      return;
+    }
+
+    try {
+      await matchEngine.requestRematch(actor.roomId, actor.playerId);
+    } catch (err) {
+      console.error("Error starting rematch:", err);
+      socket.emit("game_error", "Couldn't start the rematch.");
     }
   });
 }

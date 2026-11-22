@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Trophy } from "lucide-react";
+import { ArrowLeft, Check, Hourglass, Trophy } from "lucide-react";
 import { Basketball } from "../../../components/icons/Basketball";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { Button } from "@repo/ui/button";
@@ -130,8 +130,10 @@ function GamePage({ roomId, playerName }: { roomId: string; playerName: string }
     isMyTurn,
     isCpuOpponent,
     cpuThinking,
+    myPlayerId,
     handleSubmitMove,
     handleLeaveRoom,
+    handleRequestRematch,
   } = useGameRoom(socket, socketConnected, roomId, playerName);
   const visibleChainTail = useVisibleChainTail();
 
@@ -192,6 +194,13 @@ function GamePage({ roomId, playerName }: { roomId: string; playerName: string }
             primaryAction={
               isCpuOpponent ? (
                 <PlayCpuAgainAction status={cpuAgainStatus} onPlay={playCpuAgain} />
+              ) : roomState ? (
+                <RematchAction
+                  players={roomState.players}
+                  readyIds={roomState.rematchReadyIds ?? []}
+                  myPlayerId={myPlayerId}
+                  onRequest={handleRequestRematch}
+                />
               ) : null
             }
           />
@@ -334,12 +343,77 @@ function GameOverScreen({
         startingPlayer={roomState?.startingPlayer}
         connections={roomState?.connections ?? []}
       />
-      <div className="flex gap-3">
+      <div className="flex items-start gap-3">
         {primaryAction}
         <Button variant="secondary" className="flex-1" onClick={onLeave}>
           Back to Lobby
         </Button>
       </div>
+    </div>
+  );
+}
+
+function RematchAction({
+  players,
+  readyIds,
+  myPlayerId,
+  onRequest,
+}: {
+  players: Player[];
+  readyIds: number[];
+  myPlayerId: number | null;
+  onRequest: () => void;
+}) {
+  const ready = new Set(readyIds);
+  const iAmReady = myPlayerId !== null && ready.has(myPlayerId);
+  const waitingFor = players.filter(
+    (player) => player.id !== myPlayerId && !ready.has(player.id),
+  );
+  const opponentsGone = players.length < 2;
+
+  const label = opponentsGone
+    ? "Opponent left"
+    : iAmReady
+      ? `Waiting for ${waitingFor.map((player) => player.name).join(", ")}`
+      : "Rematch";
+
+  return (
+    <div className="flex-1 space-y-2">
+      <Button
+        variant="primary"
+        className="w-full"
+        onClick={onRequest}
+        disabled={opponentsGone || iAmReady}
+      >
+        {label}
+      </Button>
+      {players.length > 1 ? (
+        <ul
+          aria-label="Rematch status"
+          aria-live="polite"
+          className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-sm text-gray-600 dark:text-gray-300"
+        >
+          {players.map((player) => {
+            const isReady = ready.has(player.id);
+            const name = player.id === myPlayerId ? "You" : player.name;
+            return (
+              <li key={player.id} className="inline-flex items-center gap-1">
+                {isReady ? (
+                  <Check className="h-4 w-4 text-success" aria-hidden="true" />
+                ) : (
+                  <Hourglass className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>
+                  {name}
+                  <span className="sr-only">
+                    {isReady ? ", ready" : ", not ready yet"}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { Socket } from "socket.io-client";
 import { GameRoomState, Player, SubmitMoveRequest } from "@repo/types";
-import { leaveRoom, submitMove } from "../socket";
+import { leaveRoom, requestRematch, submitMove } from "../socket";
 import { clearPlayerSession } from "../playerSession";
 import { useRoomAnalytics } from "./useRoomAnalytics";
 
@@ -94,5 +94,10 @@ export function useMoveSubmission({
 		setMyPlayerId(null);
 	}, [roomState, socket, playerToken, roomId, playerName]);
 
-	return { handleSubmitMove, handleLeaveRoom };
+	const handleRequestRematch = useCallback(() => {
+		if (!socket || !playerToken) return;
+		requestRematch(socket, { roomId, playerToken });
+	}, [socket, playerToken, roomId]);
+
+	return { handleSubmitMove, handleLeaveRoom, handleRequestRematch };
 }

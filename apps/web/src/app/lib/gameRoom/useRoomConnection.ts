@@ -28,7 +28,7 @@ type RoomConnectionOptions = {
 	setGameMessage: (message: string) => void;
 	setTurnDeadline: (deadline: number | null) => void;
 	setCpuThinking: (thinking: boolean) => void;
-	setWinner: (player: Player) => void;
+	setWinner: (player: Player | null) => void;
 	setWinReason: (reason: string) => void;
 	analytics: RoomAnalytics;
 };
@@ -141,6 +141,8 @@ export function useRoomConnection({
 
 		socket.on("game_started", (state: GameRoomState) => {
 			setRoomState(state);
+			setWinner(null);
+			setWinReason("");
 			setActivePlayer(state.players[state.currentPlayerIndex]);
 			setCpuThinking(false);
 			trackGameStarted(state.players.length, state.friendsOnly);

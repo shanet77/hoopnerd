@@ -308,7 +308,45 @@ export class MatchEngine {
       .catch((error) => {
         console.error("Error recording stats:", error);
       })
-      .finally(() => this.persistence.delete(roomId));
+      .finally(() => {
+        if (this.registry.getRoom(roomId)?.gameCompleted !== false) {
+          void this.persistence.delete(roomId);
+        }
+      });
+  }
+
+  async requestRematch(roomId: string, playerId: number): Promise<boolean> {
+    const room = this.registry.getRoom(roomId);
+    if (!room || !room.gameCompleted) return false;
+    if (room.players.some((player) => player.isCpu)) return false;
+    if (!room.players.some((player) => player.id === playerId)) return false;
+
+    const ready = new Set([...(room.rematchReadyIds ?? []), playerId]);
+    room.rematchReadyIds = room.players
+      .filter((player) => ready.has(player.id))
+      .map((player) => player.id);
+    this.publish({ type: "room_updated", roomId, payload: room });
+    return this.startRematchIfReady(roomId);
+  }
+
+  private async startRematchIfReady(roomId: string): Promise<boolean> {
+    const room = this.registry.getRoom(roomId);
+    if (!room || !room.gameCompleted || room.players.length < 2) return false;
+
+    const ready = new Set(room.rematchReadyIds ?? []);
+    if (!room.players.every((player) => ready.has(player.id))) return false;
+
+    room.gameStarted = false;
+    room.gameCompleted = false;
+    room.winner = null;
+    room.startingPlayer = null;
+    room.lastConnectedPlayer = null;
+    room.moves = [];
+    room.connections = [];
+    room.statsRecorded = false;
+    room.rematchReadyIds = [];
+    room.turnDeadline = null;
+    return this.start(roomId);
   }
 
   removePlayer(
@@ -326,6 +364,9 @@ export class MatchEngine {
 
     const removedPlayer = room.players[playerIndex];
     room.players.splice(playerIndex, 1);
+    if (room.rematchReadyIds) {
+      room.rematchReadyIds = room.rematchReadyIds.filter((id) => id !== playerId);
+    }
     this.publish({
       type: "player_disconnected",
       roomId,
@@ -353,6 +394,8 @@ export class MatchEngine {
       this.destroyRoom(roomId);
     } else if (!room.gameCompleted) {
       void this.persistRoom(roomId);
+    } else {
+      void this.startRematchIfReady(roomId);
     }
   }
 

@@ -53,17 +53,18 @@ export function useGameRoom(
 			analytics,
 		});
 
-	const { handleSubmitMove, handleLeaveRoom } = useMoveSubmission({
-		socket,
-		roomState,
-		playerToken,
-		roomId,
-		playerName,
-		setGameMessage,
-		setPlayerToken,
-		setMyPlayerId,
-		analytics,
-	});
+	const { handleSubmitMove, handleLeaveRoom, handleRequestRematch } =
+		useMoveSubmission({
+			socket,
+			roomState,
+			playerToken,
+			roomId,
+			playerName,
+			setGameMessage,
+			setPlayerToken,
+			setMyPlayerId,
+			analytics,
+		});
 
 	// Determine if opponent is CPU
 	const isCpuOpponent = roomState?.players.some((p) => p.isCpu) ?? false;
@@ -87,6 +88,7 @@ export function useGameRoom(
 		cpuThinking,
 		handleSubmitMove,
 		handleLeaveRoom,
+		handleRequestRematch,
 		setGameMessage,
 	};
 }

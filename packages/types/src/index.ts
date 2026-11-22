@@ -56,6 +56,7 @@ export interface GameRoomState {
   seasonYearMax?: number;
   turnDeadline?: number | null;
   turnDurationMs?: number;
+  rematchReadyIds?: number[];
 }
 
 export interface TurnChangedPayload {
@@ -252,6 +253,11 @@ export interface LeaveRoomRequest {
   playerToken: string;
 }
 
+export interface RematchRequest {
+  roomId: string;
+  playerToken: string;
+}
+
 export interface WebSocketEvents {
   // Client to Server events
   join_room: (data: JoinRoomRequest) => void;
@@ -264,6 +270,7 @@ export interface WebSocketEvents {
   end_solo_run: (data: EndSoloRunRequest) => void;
   leave_room: (data: LeaveRoomRequest) => void;
   submit_move: (data: SubmitMoveRequest) => void;
+  request_rematch: (data: RematchRequest) => void;
 
   // Server to Client events
   room_joined: (data: JoinRoomResponse) => void;

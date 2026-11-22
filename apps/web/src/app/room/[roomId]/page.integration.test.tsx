@@ -339,6 +339,59 @@ describe("Room page game board", () => {
     expect(screen.queryByRole("button", { name: "Play CPU Again" })).toBeNull();
   });
 
+  describe("multiplayer rematch", () => {
+    const tony: Player = { id: 2, name: "Tony", position: "PG" };
+    const finishedRoom = (rematchReadyIds: number[], players = [human, tony]) =>
+      makeRoomState({ players, gameCompleted: true, rematchReadyIds });
+
+    const mountGameOver = (roomState: GameRoomState, handleRequestRematch = vi.fn()) => {
+      useGameRoomMock.mockReturnValue(
+        roomHook({
+          winner: human,
+          winReason: "Opponent timed out.",
+          isCpuOpponent: false,
+          roomState,
+          handleRequestRematch,
+        }),
+      );
+      render(<Room />);
+      return handleRequestRematch;
+    };
+
+    it("asks the server for a rematch", () => {
+      const handleRequestRematch = mountGameOver(finishedRoom([]));
+
+      fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
+
+      expect(handleRequestRematch).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows who is ready and waits for the rest", () => {
+      mountGameOver(finishedRoom([1]));
+
+      expect(screen.getByRole("button", { name: "Waiting for Tony" })).toBeDisabled();
+      const status = screen.getByRole("list", { name: "Rematch status" });
+      expect(status).toHaveTextContent("You, ready");
+      expect(status).toHaveTextContent("Tony, not ready yet");
+    });
+
+    it("shows when the opponent wants a rematch", () => {
+      mountGameOver(finishedRoom([2]));
+
+      expect(screen.getByRole("button", { name: "Rematch" })).toBeEnabled();
+      expect(screen.getByRole("list", { name: "Rematch status" })).toHaveTextContent(
+        "Tony, ready",
+      );
+    });
+
+    it("disables rematch once the opponent has left", () => {
+      mountGameOver(finishedRoom([], [human]));
+
+      expect(screen.getByRole("button", { name: "Opponent left" })).toBeDisabled();
+      expect(screen.queryByRole("list", { name: "Rematch status" })).toBeNull();
+    });
+  });
+
   it("shows the chain the players built on the game-over screen", () => {
     useGameRoomMock.mockReturnValue(
       roomHook({

@@ -26,6 +26,7 @@ export const buildTestRoom = (
   statsRecorded: overrides.statsRecorded ?? false,
   turnDeadline: overrides.turnDeadline,
   turnDurationMs: overrides.turnDurationMs,
+  rematchReadyIds: overrides.rematchReadyIds,
 });
 
 export const buildTestSoloRun = (

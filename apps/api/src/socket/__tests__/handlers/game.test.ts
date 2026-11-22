@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { Socket } from "socket.io";
 import { MatchEngine } from "../../../services/MatchEngine";
 import { registerGameHandlers } from "../../handlers/game";
-import { SubmitMoveRequest, Player, GameRoomState } from "@repo/types";
+import { SubmitMoveRequest, Player, GameRoomState, RematchRequest } from "@repo/types";
 
 // Mock socketAuth module
 vi.mock("../../../socketAuth", () => ({
@@ -41,6 +41,7 @@ describe("Game Handlers", () => {
       getRoom: vi.fn(),
       getSocketBinding: vi.fn(),
       applyMove: vi.fn().mockResolvedValue({ success: true, message: "ok" }),
+      requestRematch: vi.fn().mockResolvedValue(false),
     };
 
     registerGameHandlers(mockSocket as Socket, mockEngine as MatchEngine);
@@ -252,6 +253,72 @@ describe("Game Handlers", () => {
       );
 
       consoleSpy.mockRestore();
+    });
+  });
+
+  describe("request_rematch event", () => {
+    const roomId = "ABC123";
+    const finishedRoom = {
+      roomId,
+      gameCompleted: true,
+      players: [
+        { id: 1, name: "Player1", position: "G" } as Player,
+        { id: 2, name: "Player2", position: "F" } as Player,
+      ],
+    } as GameRoomState;
+
+    const bindPlayer = (playerId: number) => {
+      mockVerifySessionToken.mockReturnValueOnce({ roomId, playerId });
+      (mockEngine.getSocketBinding as vi.Mock).mockReturnValueOnce({
+        roomId,
+        playerId,
+      });
+      (mockEngine.getRoom as vi.Mock).mockReturnValueOnce(finishedRoom);
+    };
+
+    it("rejects an invalid session token", async () => {
+      mockVerifySessionToken.mockReturnValueOnce(null);
+
+      await handlers["request_rematch"]({
+        roomId,
+        playerToken: "bad",
+      } as RematchRequest);
+
+      expect(mockSocket.emit).toHaveBeenCalledWith("auth_error", {
+        code: "AUTH_001",
+        message: "Invalid session token",
+      });
+      expect(mockEngine.requestRematch).not.toHaveBeenCalled();
+    });
+
+    it("passes the verified player to the engine", async () => {
+      bindPlayer(2);
+
+      await handlers["request_rematch"]({
+        roomId,
+        playerToken: "token",
+      } as RematchRequest);
+
+      expect(mockEngine.requestRematch).toHaveBeenCalledWith(roomId, 2);
+    });
+
+    it("reports engine failures to the requesting player", async () => {
+      bindPlayer(1);
+      (mockEngine.requestRematch as vi.Mock).mockRejectedValueOnce(
+        new Error("boom"),
+      );
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      await handlers["request_rematch"]({
+        roomId,
+        playerToken: "token",
+      } as RematchRequest);
+
+      expect(mockSocket.emit).toHaveBeenCalledWith(
+        "game_error",
+        "Couldn't start the rematch.",
+      );
+      consoleError.mockRestore();
     });
   });
 });

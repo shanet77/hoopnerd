@@ -19,6 +19,7 @@ import {
   JoinMatchmakingRequest,
   JoinMatchmakingResponse,
   LeaveRoomRequest,
+  RematchRequest,
   CreateCpuGameRequest,
   CreateCpuGameResponse,
   CreateSoloRunRequest,
@@ -217,6 +218,13 @@ export const leaveRoom = (
   data: LeaveRoomRequest,
 ) => {
   socket.emit("leave_room", data);
+};
+
+export const requestRematch = (
+  socket: Socket<WebSocketEvents, WebSocketEvents>,
+  data: RematchRequest,
+) => {
+  socket.emit("request_rematch", data);
 };
 
 export const createCpuGame = (

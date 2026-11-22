@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { Socket } from "socket.io-client";
 import { buildTestPlayer, buildTestRoom } from "@repo/types";
-import { joinRoom, leaveRoom, submitMove } from "../socket";
+import { joinRoom, leaveRoom, requestRematch, submitMove } from "../socket";
 import { trackEvent } from "../analytics";
 import {
 	clearPlayerSession,
@@ -15,6 +15,7 @@ vi.mock("../socket", () => ({
 	joinRoom: vi.fn(),
 	submitMove: vi.fn(),
 	leaveRoom: vi.fn(),
+	requestRematch: vi.fn(),
 }));
 
 vi.mock("../analytics", () => ({
@@ -243,6 +244,51 @@ describe("useGameRoom", () => {
 		expect(result.current.timeRemaining).toBe(25);
 
 		vi.useRealTimers();
+	});
+
+	it("clears the winner when a rematch starts", () => {
+		setPlayerSession("ROOM3", "Manu Ginobili", {
+			token: "token-3",
+			playerId: 3,
+		});
+		const { socket, emit } = createSocket();
+
+		const { result } = renderHook(() =>
+			useGameRoom(socket, true, "ROOM3", "Manu Ginobili"),
+		);
+
+		act(() => emit("game_over", { winner: playerOne, reason: "Opponent timed out." }));
+		expect(result.current.winner).toEqual(playerOne);
+
+		act(() =>
+			emit(
+				"game_started",
+				buildTestRoom("ROOM3", {
+					players: [playerOne, playerTwo],
+					gameStarted: true,
+				}),
+			),
+		);
+		expect(result.current.winner).toBeNull();
+		expect(result.current.winReason).toBe("");
+	});
+
+	it("sends a rematch request with the stored session token", () => {
+		setPlayerSession("ROOM3", "Manu Ginobili", {
+			token: "token-3",
+			playerId: 3,
+		});
+		const { socket } = createSocket();
+
+		const { result } = renderHook(() =>
+			useGameRoom(socket, false, "ROOM3", "Manu Ginobili"),
+		);
+		act(() => result.current.handleRequestRematch());
+
+		expect(requestRematch).toHaveBeenCalledWith(socket, {
+			roomId: "ROOM3",
+			playerToken: "token-3",
+		});
 	});
 
 	it("leaves the room and clears the stored session", () => {
