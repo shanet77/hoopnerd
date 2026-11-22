@@ -1,23 +1,26 @@
 import React from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { GameRoomState, Player } from "@repo/types";
 import Room from "./page";
+import { buildInviteUrl, buildRoomHref } from "./RoomClient";
 
-const { useSocketMock, useGameRoomMock } = vi.hoisted(() => ({
+const { useSocketMock, useGameRoomMock, routerMock, searchParamsState } = vi.hoisted(() => ({
   useSocketMock: vi.fn(),
   useGameRoomMock: vi.fn(),
+  routerMock: { push: vi.fn(), replace: vi.fn() },
+  searchParamsState: { playerName: "Tim" as string | null },
 }));
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({ roomId: "ROOM1" }),
   useSearchParams: () => ({
     get: (key: string) => {
-      if (key === "playerName") return "Tim";
+      if (key === "playerName") return searchParamsState.playerName;
       return null;
     },
   }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => routerMock,
 }));
 
 vi.mock("../../lib/socket", () => ({
@@ -95,6 +98,61 @@ function mountRoom() {
   useSocketMock.mockReturnValue({ socket: {}, isConnected: true });
   useGameRoomMock.mockReturnValue(roomHook());
 }
+
+describe("Room links", () => {
+  it("encodes the player name in the room href", () => {
+    expect(buildRoomHref("ROOM1", "A&B Hoops")).toBe(
+      "/room/ROOM1?playerName=A%26B%20Hoops",
+    );
+  });
+
+  it("builds an invite url without a player name", () => {
+    expect(buildInviteUrl("https://hoopnerd.test", "ROOM1")).toBe(
+      "https://hoopnerd.test/room/ROOM1",
+    );
+  });
+});
+
+describe("Room page without a player name", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    searchParamsState.playerName = null;
+    mountRoom();
+  });
+
+  afterEach(() => {
+    searchParamsState.playerName = "Tim";
+  });
+
+  it("asks for a name instead of joining as a placeholder", () => {
+    render(<Room />);
+
+    expect(screen.getByRole("heading", { name: /join room room1/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Join Room" })).toBeDisabled();
+    expect(useGameRoomMock).not.toHaveBeenCalled();
+  });
+
+  it("prefills the saved name and joins with it", () => {
+    localStorage.setItem("hoopnerd_player_name", "Duncan");
+    render(<Room />);
+
+    expect(screen.getByLabelText("Your name")).toHaveValue("Duncan");
+    fireEvent.click(screen.getByRole("button", { name: "Join Room" }));
+
+    expect(routerMock.replace).toHaveBeenCalledWith("/room/ROOM1?playerName=Duncan");
+  });
+
+  it("remembers a newly typed name", () => {
+    render(<Room />);
+
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "  Manu " } });
+    fireEvent.click(screen.getByRole("button", { name: "Join Room" }));
+
+    expect(routerMock.replace).toHaveBeenCalledWith("/room/ROOM1?playerName=Manu");
+    expect(localStorage.getItem("hoopnerd_player_name")).toBe("Manu");
+  });
+});
 
 describe("Room page", () => {
   beforeEach(() => {
@@ -184,7 +242,7 @@ describe("Room page game board", () => {
     render(<Room />);
     expect(screen.getByText(/waiting for more players/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/share the code to invite players/i),
+      screen.getByText(/copy the invite link/i),
     ).toBeInTheDocument();
   });
 
@@ -229,6 +287,24 @@ describe("Room page game board", () => {
     expect(
       screen.getByRole("group", { name: /room code room1/i }),
     ).toHaveTextContent("ROOM1");
+  });
+
+  it("copies a shareable invite link", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    render(<Room />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy invite link" }));
+
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/room/ROOM1`),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Invite link copied" }),
+    ).toBeInTheDocument();
   });
 });
 

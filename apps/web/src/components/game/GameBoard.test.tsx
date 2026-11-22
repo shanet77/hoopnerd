@@ -188,7 +188,7 @@ describe("GameBoard waiting states", () => {
       isCpuOpponent: false,
     });
 
-    expect(screen.getByText(/share the code to invite players/i)).toBeInTheDocument();
+    expect(screen.getByText(/copy the invite link/i)).toBeInTheDocument();
   });
 
   it("never invites players to join a CPU game", () => {
@@ -198,7 +198,7 @@ describe("GameBoard waiting states", () => {
       isCpuOpponent: true,
     });
 
-    expect(screen.queryByText(/share the code to invite players/i)).toBeNull();
+    expect(screen.queryByText(/copy the invite link/i)).toBeNull();
   });
 });
 

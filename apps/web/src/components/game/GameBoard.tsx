@@ -222,7 +222,7 @@ export function GameBoard({
                   Waiting for more players...
                 </p>
                 <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
-                  Share the code to invite players.
+                  Copy the invite link to bring friends in.
                 </p>
               </div>
             </Section>

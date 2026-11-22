@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { ArrowLeft, Trophy } from "lucide-react";
 import { Basketball } from "../../../components/icons/Basketball";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
@@ -10,32 +10,96 @@ import { SocketProvider, useSocket } from "../../lib/socket";
 import { useGameRoom } from "../../lib/gameRoom/useGameRoom";
 import { Player } from "@repo/types";
 import ClientOnly from "../../../components/ClientOnly";
+import { InlineNamePrompt } from "../../../components/lobby/InlineNamePrompt";
+import { getPlayerName, setPlayerName } from "../../lib/playerSession";
 import { GameBoard } from "../../../components/game/GameBoard";
 import { useVisibleChainTail } from "../../lib/useVisibleChainTail";
+
+const MAX_NAME_LENGTH = 32;
+
+export function buildRoomHref(roomId: string, playerName: string): string {
+  return `/room/${roomId}?playerName=${encodeURIComponent(playerName)}`;
+}
+
+export function buildInviteUrl(origin: string, roomId: string): string {
+  return `${origin}/room/${roomId}`;
+}
 
 export default function Room() {
   return (
     <ClientOnly>
-      <SocketProviderWrapper />
+      <RoomGate />
     </ClientOnly>
   );
 }
 
-function SocketProviderWrapper() {
+function RoomGate() {
+  const params = useParams();
+  const searchParams = useSearchParams();
+  const roomId = params.roomId as string;
+  const playerName = searchParams.get("playerName")?.trim() ?? "";
+
+  if (!playerName) {
+    return <JoinRoomPrompt roomId={roomId} />;
+  }
+
   return (
     <SocketProvider>
-      <GamePage />
+      <GamePage roomId={roomId} playerName={playerName} />
     </SocketProvider>
   );
 }
 
-function GamePage() {
-  const { socket, isConnected: socketConnected } = useSocket();
-  const params = useParams();
-  const searchParams = useSearchParams();
+function JoinRoomPrompt({ roomId }: { roomId: string }) {
   const router = useRouter();
-  const roomId = params.roomId as string;
-  const playerName = searchParams.get("playerName") || "Player";
+  const [name, setName] = useState(() => getPlayerName());
+  const trimmedName = name.trim();
+  const isValid = trimmedName.length > 0 && trimmedName.length <= MAX_NAME_LENGTH;
+
+  const onJoin = (e: FormEvent) => {
+    e.preventDefault();
+    if (!isValid) return;
+    setPlayerName(trimmedName);
+    router.replace(buildRoomHref(roomId, trimmedName));
+  };
+
+  return (
+    <main
+      id="main-content"
+      className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center p-4"
+    >
+      <form onSubmit={onJoin} className="max-w-md w-full space-y-6">
+        <div className="text-center space-y-2">
+          <Basketball className="h-10 w-10 text-basketball mx-auto" aria-hidden="true" />
+          <h1 className="font-title text-2xl font-bold text-gray-800 dark:text-gray-100">
+            Join room {roomId}
+          </h1>
+          <p className="text-gray-600 dark:text-gray-300">
+            Pick a name so your friends know who you are.
+          </p>
+        </div>
+        <InlineNamePrompt value={name} onChange={setName} maxLength={MAX_NAME_LENGTH} />
+        <Button type="submit" variant="primary" className="w-full" disabled={!isValid}>
+          Join Room
+        </Button>
+        <Button
+          variant="secondary"
+          className="w-full"
+          onClick={() => router.push("/")}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to Lobby
+          </span>
+        </Button>
+      </form>
+    </main>
+  );
+}
+
+function GamePage({ roomId, playerName }: { roomId: string; playerName: string }) {
+  const { socket, isConnected: socketConnected } = useSocket();
+  const router = useRouter();
 
   const {
     activePlayer,
@@ -144,9 +208,11 @@ function GameHeader({
 }) {
   const [copied, setCopied] = useState(false);
 
-  const copyRoomCode = async () => {
+  const copyInviteLink = async () => {
     try {
-      await navigator.clipboard.writeText(roomId);
+      await navigator.clipboard.writeText(
+        buildInviteUrl(window.location.origin, roomId),
+      );
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -184,11 +250,11 @@ function GameHeader({
           <span className="font-bold text-gray-700 dark:text-gray-300">{roomId}</span>
           <button
             type="button"
-            onClick={copyRoomCode}
+            onClick={copyInviteLink}
             className="text-xs font-bold text-brand-600 hover:text-brand-800 transition-colors ml-1"
-            aria-label="Copy room code"
+            aria-label={copied ? "Invite link copied" : "Copy invite link"}
           >
-            {copied ? "Copied!" : "Copy"}
+            {copied ? "Copied!" : "Copy link"}
           </button>
         </div>
         {seasonYearMin !== undefined && seasonYearMax !== undefined && (
