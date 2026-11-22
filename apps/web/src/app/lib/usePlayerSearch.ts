@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { Player } from "@repo/types";
 
 export interface PlayerSearchFilter {
@@ -45,6 +45,18 @@ export function usePlayerSearch(
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Player[]>([]);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+
+  const cancelPending = useCallback(() => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    requestRef.current?.abort();
+    requestRef.current = null;
+  }, []);
+
+  useEffect(() => cancelPending, [cancelPending]);
 
   const filterRef = useRef(filter);
   filterRef.current = filter;
@@ -56,15 +68,25 @@ export function usePlayerSearch(
         return;
       }
 
+      const controller = new AbortController();
+      requestRef.current = controller;
+
       try {
         const response = await fetch(
           `${apiHost}/api/players/search?q=${encodeURIComponent(query)}`,
+          { signal: controller.signal },
         );
         const players: Player[] = await response.json();
+        if (controller.signal.aborted) return;
         setSearchResults(filterSearchResults(players, filterRef.current));
       } catch (error) {
+        if (controller.signal.aborted) return;
         console.error("Error searching players:", error);
         setSearchResults([]);
+      } finally {
+        if (requestRef.current === controller) {
+          requestRef.current = null;
+        }
       }
     },
     [apiHost],
@@ -73,10 +95,7 @@ export function usePlayerSearch(
   const handleSearchChange = useCallback(
     (query: string) => {
       setSearchQuery(query);
-
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
-      }
+      cancelPending();
 
       if (query.length >= 2) {
         debounceRef.current = setTimeout(() => {
@@ -86,16 +105,14 @@ export function usePlayerSearch(
         setSearchResults([]);
       }
     },
-    [searchPlayers],
+    [searchPlayers, cancelPending],
   );
 
   const clearSearch = useCallback(() => {
     setSearchQuery("");
     setSearchResults([]);
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
-    }
-  }, []);
+    cancelPending();
+  }, [cancelPending]);
 
   return {
     searchQuery,
