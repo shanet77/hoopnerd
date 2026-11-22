@@ -10,6 +10,17 @@ interface GameStatusBannerProps {
   turnSeconds: number;
 }
 
+const LOW_TIME_THRESHOLDS = [5, 10];
+
+export const describeLowTime = (
+  timeRemaining: number,
+  isMyTurn: boolean,
+): string => {
+  if (!isMyTurn) return "";
+  const threshold = LOW_TIME_THRESHOLDS.find((seconds) => timeRemaining <= seconds);
+  return threshold ? `${threshold} seconds left` : "";
+};
+
 export function GameStatusBanner({
   roomState,
   activePlayer,
@@ -46,6 +57,9 @@ export function GameStatusBanner({
           </span>
         </div>
       </div>
+      <p className="sr-only" aria-live="assertive">
+        {describeLowTime(timeRemaining, isMyTurn)}
+      </p>
       <TimerBar value={timeRemaining} max={turnSeconds} urgentThreshold={5} />
       <p className="hidden roomy:block mt-2 text-xs font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
         {moveCount} moves made
