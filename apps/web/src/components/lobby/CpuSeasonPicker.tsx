@@ -50,7 +50,7 @@ export function CpuSeasonPicker({
         Season
       </span>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {SEASON_PRESETS.map((preset) => {
           const active = isPresetActive(preset);
           return (
@@ -61,7 +61,7 @@ export function CpuSeasonPicker({
               disabled={loading}
               aria-pressed={active}
               className={`
-                px-3 py-1.5 text-xs font-bold rounded-md transition-all duration-150
+                min-h-11 sm:min-h-9 px-4 py-2 text-xs font-bold rounded-md transition-all duration-150
                 ${
                   active
                     ? "bg-brand-600 text-white"

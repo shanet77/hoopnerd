@@ -294,7 +294,7 @@ function GameHeader({
           <button
             type="button"
             onClick={copyInviteLink}
-            className={`text-xs font-bold transition-colors ml-1 ${
+            className={`inline-flex items-center min-h-8 min-w-11 -my-1.5 px-2 rounded text-xs font-bold transition-colors hover:bg-gray-200 dark:hover:bg-gray-700 ${
               copyStatus === "failed"
                 ? "text-error"
                 : "text-brand-600 hover:text-brand-800"
