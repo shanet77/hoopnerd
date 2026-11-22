@@ -34,7 +34,7 @@ export function GameStatusBanner({
           </p>
         </div>
         <div className="flex items-center gap-3 shrink-0">
-          <span className="roomy:hidden text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+          <span className="roomy:hidden text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
             {moveCount} moves
           </span>
           <span
@@ -47,7 +47,7 @@ export function GameStatusBanner({
         </div>
       </div>
       <TimerBar value={timeRemaining} max={turnSeconds} urgentThreshold={5} />
-      <p className="hidden roomy:block mt-2 text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+      <p className="hidden roomy:block mt-2 text-xs font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
         {moveCount} moves made
       </p>
     </div>

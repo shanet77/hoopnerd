@@ -31,7 +31,7 @@ export function SoloModePicker({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
       <div className="flex items-center gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+        <span className="text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
           Mode
         </span>
         {MODES.map((option) => (
@@ -49,7 +49,7 @@ export function SoloModePicker({
       </div>
       {mode === "puzzle" && (
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+          <span className="text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
             Moves
           </span>
           {DIFFICULTIES.map((difficulty) => (

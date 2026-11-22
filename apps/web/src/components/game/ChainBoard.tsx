@@ -43,8 +43,9 @@ const countHiddenRows = (rowCount: number, visibleTail?: number): number => {
  * The chain as a flat column of tiles, Poeltl-style: the starting player is
  * a green tile, every connection is a solid tile captioned with the shared
  * team and season, and the tile the next move must connect from is orange.
- * The connector arrow and team caption take the team's accent color so the
- * chain can be scanned by color.
+ * The connector arrow and a swatch beside the team caption take the team's
+ * accent color so the chain can be scanned by color, while the caption text
+ * stays neutral to keep its contrast.
  */
 export function ChainBoard({
   startingPlayer,
@@ -98,10 +99,14 @@ export function ChainBoard({
               className={`flex-col items-center w-full ${isHidden(index) ? "hidden @4xl/board:flex" : "flex"}`}
             >
               {index > 0 && (
-                <p
-                  className="py-1 text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500"
-                  style={accent ? { color: accent } : undefined}
-                >
+                <p className="flex items-center gap-1.5 py-1 text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
+                  {accent && (
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: accent }}
+                      aria-hidden="true"
+                    />
+                  )}
                   {row.teamName ?? "Shared team"}
                   {row.seasonYear ? ` · ${row.seasonYear}` : ""}
                 </p>

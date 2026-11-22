@@ -9,7 +9,7 @@ interface PlayerListProps {
 export function PlayerList({ players, activePlayer }: PlayerListProps) {
   return (
     <div>
-      <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
+      <p className="text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400 mb-3">
         Players in Room
       </p>
       <div className="flex flex-wrap gap-2">

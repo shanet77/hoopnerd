@@ -89,7 +89,7 @@ export function SoloEndScreen({
         </p>
         {endInfo.solution && endInfo.solution.length > 0 && (
           <div className="mx-auto max-w-sm rounded-lg border border-gray-200 bg-gray-50 p-3 text-left dark:border-gray-700 dark:bg-gray-800">
-            <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
               One solution
             </p>
             <p className="text-sm font-medium text-gray-700 dark:text-gray-200">

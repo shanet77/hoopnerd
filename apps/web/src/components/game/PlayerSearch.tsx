@@ -178,7 +178,7 @@ export function PlayerSearch({
 
         {searchQuery.length >= 2 && searchResults.length === 0 && (
           <p
-            className="mt-2 text-sm text-gray-400 dark:text-gray-500 text-center py-2"
+            className="mt-2 text-sm text-gray-600 dark:text-gray-400 text-center py-2"
             aria-hidden="true"
           >
             No players found

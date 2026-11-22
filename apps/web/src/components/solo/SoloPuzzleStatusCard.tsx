@@ -41,7 +41,7 @@ export function SoloPuzzleStatusCard({
           >
             {remaining}
           </span>
-          <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+          <span className="text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
             {remaining === 1 ? "move left" : "moves left"}
           </span>
         </div>

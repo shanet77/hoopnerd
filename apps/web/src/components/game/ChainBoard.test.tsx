@@ -26,10 +26,14 @@ const renderChain = (connections: PlayerConnection[]) =>
   );
 
 describe("ChainBoard team accents", () => {
-  it("colors the team caption and connector arrow with the team color", () => {
+  it("colors the caption swatch and connector arrow with the team color", () => {
     const { container } = renderChain([bullsConnection]);
 
-    expect(screen.getByText("Bulls · 1996")).toHaveStyle({ color: "#ce1141" });
+    const caption = screen.getByText("Bulls · 1996");
+    expect(caption.getAttribute("style")).toBeNull();
+    expect(caption.querySelector("span")).toHaveStyle({
+      backgroundColor: "#ce1141",
+    });
 
     const arrow = container.querySelector("svg");
     expect(arrow).toHaveStyle({ color: "#ce1141" });

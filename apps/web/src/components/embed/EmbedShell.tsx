@@ -33,7 +33,7 @@ export function EmbedShell({
           {headerRight}
         </div>
         {children}
-        <p className="text-center text-xs text-gray-400 dark:text-gray-500 font-medium">
+        <p className="text-center text-xs text-gray-600 dark:text-gray-400 font-medium">
           Full experience at{" "}
           <Link
             href={FALLBACK_FULL_APP_PATH}
