@@ -104,6 +104,7 @@ function GamePage({ roomId, playerName }: { roomId: string; playerName: string }
   const {
     activePlayer,
     timeRemaining,
+    turnSeconds,
     winner,
     winReason,
     roomState,
@@ -168,6 +169,7 @@ function GamePage({ roomId, playerName }: { roomId: string; playerName: string }
             activePlayer={activePlayer}
             isMyTurn={isMyTurn}
             timeRemaining={timeRemaining}
+            turnSeconds={turnSeconds}
             cpuThinking={cpuThinking}
             gameMessage={gameMessage}
             isCpuOpponent={isCpuOpponent}

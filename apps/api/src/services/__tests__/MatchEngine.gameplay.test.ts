@@ -17,14 +17,16 @@ describe("MatchEngine gameplay", () => {
   let engine: MatchEngine;
   let sink: RecordingSink;
   let mockRepo: Mockify<any>;
+  let clock: number;
 
   beforeEach(() => {
     vi.useFakeTimers();
     sink = new RecordingSink();
+    clock = 1_000_000;
 
     mockRepo = createMockRepo();
 
-    engine = createTestEngine({ repo: mockRepo, sink });
+    engine = createTestEngine({ repo: mockRepo, sink, now: () => clock });
   });
 
   afterEach(() => {
@@ -34,6 +36,13 @@ describe("MatchEngine gameplay", () => {
   });
 
   describe("start", () => {
+    it("tells waiting rooms how long each turn lasts", () => {
+      const room = engine.createRoom("ROOM1");
+
+      expect(room.turnDurationMs).toBe(25000);
+      expect(room.turnDeadline).toBeUndefined();
+    });
+
     it("should not start game with fewer than 2 players", async () => {
       engine.createRoom("ROOM1");
       const room = engine.getRoom("ROOM1")!;
@@ -77,6 +86,22 @@ describe("MatchEngine gameplay", () => {
       expect(room.startingPlayer).toEqual(startingPlayer);
       expect(room.lastConnectedPlayer).toEqual(startingPlayer);
       expect(sink.last("game_started")?.payload).toEqual(room);
+    });
+
+    it("sends the turn deadline with the started game", async () => {
+      mockRepo.getRandomTopScorer.mockResolvedValue(makePlayer({ id: 100 }));
+
+      engine.createRoom("ROOM1");
+      const room = engine.getRoom("ROOM1")!;
+      room.players.push(makePlayer({ id: 1 }));
+      room.players.push(makePlayer({ id: 2, name: "Player2" }));
+
+      await engine.start("ROOM1");
+
+      expect(sink.last("game_started")?.payload).toMatchObject({
+        turnDurationMs: 25000,
+        turnDeadline: clock + 25000,
+      });
     });
 
     it("should handle failure to get starting player", async () => {
@@ -162,6 +187,7 @@ describe("MatchEngine gameplay", () => {
       vi.advanceTimersByTime(30000);
 
       expect(sink.of("game_over")).toHaveLength(1);
+      expect(room.turnDeadline).toBeNull();
     });
   });
 
@@ -286,7 +312,20 @@ describe("MatchEngine gameplay", () => {
       expect(sink.last("move_submitted")?.payload.roomState).toBe(room);
       expect(sink.of("room_updated")).toHaveLength(0);
       expect(room.currentPlayerIndex).toBe(1);
-      expect(sink.last("turn_changed")?.payload).toEqual(room.players[1]);
+      expect(sink.last("turn_changed")?.payload).toEqual({
+        player: room.players[1],
+        turnDeadline: clock + 25000,
+      });
+    });
+
+    it("moves the turn deadline to the next turn", async () => {
+      setPreviousPlayer(room);
+      clock += 7000;
+
+      await engine.applyMove("ROOM1", 1, newPlayer);
+
+      expect(room.turnDeadline).toBe(clock + 25000);
+      expect(room.turnDurationMs).toBe(25000);
     });
 
     it("should emit a failed move without advancing the turn", async () => {

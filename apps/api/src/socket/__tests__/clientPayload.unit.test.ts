@@ -29,7 +29,11 @@ describe("toClientEventPayload", () => {
     const payloads = [
       toClientEventPayload({ type: "room_updated", roomId: "ROOM1", payload: room }),
       toClientEventPayload({ type: "game_started", roomId: "ROOM1", payload: room }),
-      toClientEventPayload({ type: "turn_changed", roomId: "ROOM1", payload: human }),
+      toClientEventPayload({
+        type: "turn_changed",
+        roomId: "ROOM1",
+        payload: { player: human, turnDeadline: 5000 },
+      }),
       toClientEventPayload({
         type: "game_over",
         roomId: "ROOM1",
@@ -51,14 +55,16 @@ describe("SocketMatchEventSink", () => {
     const to = vi.fn().mockReturnValue({ emit });
     const sink = new SocketMatchEventSink({ to } as unknown as SocketIOServer);
 
-    sink.publish({ type: "turn_changed", roomId: "ROOM1", payload: human });
+    sink.publish({
+      type: "turn_changed",
+      roomId: "ROOM1",
+      payload: { player: human, turnDeadline: 5000 },
+    });
 
     expect(to).toHaveBeenCalledWith("ROOM1");
     expect(emit).toHaveBeenCalledWith("turn_changed", {
-      id: 1,
-      name: "Ana",
-      position: "G",
-      isCpu: false,
+      player: { id: 1, name: "Ana", position: "G", isCpu: false },
+      turnDeadline: 5000,
     });
   });
 });

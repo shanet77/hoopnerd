@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { Socket } from "socket.io-client";
-import { Player, GameRoomState, JoinRoomRequest } from "@repo/types";
+import {
+	Player,
+	GameRoomState,
+	JoinRoomRequest,
+	TurnChangedPayload,
+} from "@repo/types";
 import { joinRoom } from "../socket";
 import {
 	clearPlayerSession,
@@ -21,7 +26,7 @@ type RoomConnectionOptions = {
 	setRoomState: (state: GameRoomState | null) => void;
 	setActivePlayer: (player: Player | null) => void;
 	setGameMessage: (message: string) => void;
-	setTimeRemaining: (seconds: number) => void;
+	setTurnDeadline: (deadline: number | null) => void;
 	setCpuThinking: (thinking: boolean) => void;
 	setWinner: (player: Player) => void;
 	setWinReason: (reason: string) => void;
@@ -36,7 +41,7 @@ export function useRoomConnection({
 	setRoomState,
 	setActivePlayer,
 	setGameMessage,
-	setTimeRemaining,
+	setTurnDeadline,
 	setCpuThinking,
 	setWinner,
 	setWinReason,
@@ -137,18 +142,15 @@ export function useRoomConnection({
 		socket.on("game_started", (state: GameRoomState) => {
 			setRoomState(state);
 			setActivePlayer(state.players[state.currentPlayerIndex]);
-			setTimeRemaining(25);
 			setCpuThinking(false);
 			trackGameStarted(state.players.length, state.friendsOnly);
 		});
 
-		socket.on("turn_changed", (player: Player) => {
+		socket.on("turn_changed", ({ player, turnDeadline }: TurnChangedPayload) => {
 			setActivePlayer(player);
-			setTimeRemaining(25);
+			setTurnDeadline(turnDeadline);
 			setCpuThinking(false);
-			if (player.isCpu) {
-				// CPU's turn — cpu_thinking event will fire shortly
-			} else {
+			if (!player.isCpu) {
 				setGameMessage(`${player.name}'s turn!`);
 			}
 		});

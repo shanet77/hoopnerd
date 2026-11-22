@@ -13,8 +13,11 @@ export class RoomRegistry {
   private gameRooms = new Map<string, GameRoomState>();
   private cpuGames = new Map<string, CpuGame>();
 
+  constructor(private readonly turnDurationMs: number) {}
+
   createRoom(roomId: string, friendsOnly = false): GameRoomState {
     const room = createGameRoom(roomId, friendsOnly);
+    room.turnDurationMs = this.turnDurationMs;
     this.gameRooms.set(roomId, room);
     return room;
   }

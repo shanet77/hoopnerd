@@ -54,6 +54,13 @@ export interface GameRoomState {
   statsRecorded?: boolean;
   seasonYearMin?: number;
   seasonYearMax?: number;
+  turnDeadline?: number | null;
+  turnDurationMs?: number;
+}
+
+export interface TurnChangedPayload {
+  player: Player;
+  turnDeadline: number | null;
 }
 
 export interface JoinRoomRequest {
@@ -273,7 +280,7 @@ export interface WebSocketEvents {
   game_error: (error: string) => void;
   room_updated: (roomState: GameRoomState) => void;
   game_started: (state: GameRoomState) => void;
-  turn_changed: (player: Player) => void;
+  turn_changed: (data: TurnChangedPayload) => void;
   cpu_thinking: () => void;
   game_over: (data: { winner: Player; reason: string }) => void;
 }

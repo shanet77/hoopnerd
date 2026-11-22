@@ -22,7 +22,7 @@ export const toClientEventPayload = (event: MatchEvent): unknown => {
     case "room_updated":
       return toClientRoom(event.payload);
     case "turn_changed":
-      return toClientPlayer(event.payload);
+      return { ...event.payload, player: toClientPlayer(event.payload.player) };
     case "game_over":
       return {
         ...event.payload,

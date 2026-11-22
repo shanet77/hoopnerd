@@ -1,21 +1,37 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { GameRoomState } from "@repo/types";
 
-export function useTurnCountdown(roomState: GameRoomState | null) {
-	const [timeRemaining, setTimeRemaining] = useState<number>(25);
+const TICK_MS = 250;
 
-	// Timer countdown
+export function secondsUntil(
+	turnDeadline: number | null,
+	turnDurationMs: number,
+	now: number,
+): number {
+	const durationSeconds = Math.ceil(turnDurationMs / 1000);
+	if (turnDeadline === null) return durationSeconds;
+	const remaining = Math.ceil((turnDeadline - now) / 1000);
+	return Math.min(durationSeconds, Math.max(0, remaining));
+}
+
+export function useTurnCountdown(
+	turnDeadline: number | null,
+	turnDurationMs: number,
+	now: () => number = Date.now,
+) {
+	const [timeRemaining, setTimeRemaining] = useState(() =>
+		secondsUntil(turnDeadline, turnDurationMs, now()),
+	);
+
 	useEffect(() => {
-		let timer: NodeJS.Timeout;
-		if (roomState?.gameStarted && !roomState.gameCompleted) {
-			timer = setInterval(() => {
-				setTimeRemaining((prev) => (prev > 0 ? prev - 1 : 0));
-			}, 1000);
-		}
+		const update = () =>
+			setTimeRemaining(secondsUntil(turnDeadline, turnDurationMs, now()));
+		update();
+		if (turnDeadline === null) return;
+		const timer = setInterval(update, TICK_MS);
 		return () => clearInterval(timer);
-	}, [roomState?.gameStarted, roomState?.gameCompleted]);
+	}, [turnDeadline, turnDurationMs, now]);
 
-	return { timeRemaining, setTimeRemaining };
+	return timeRemaining;
 }

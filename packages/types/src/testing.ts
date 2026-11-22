@@ -24,6 +24,8 @@ export const buildTestRoom = (
   lastConnectedPlayer: overrides.lastConnectedPlayer ?? null,
   friendsOnly: overrides.friendsOnly ?? false,
   statsRecorded: overrides.statsRecorded ?? false,
+  turnDeadline: overrides.turnDeadline,
+  turnDurationMs: overrides.turnDurationMs,
 });
 
 export const buildTestSoloRun = (

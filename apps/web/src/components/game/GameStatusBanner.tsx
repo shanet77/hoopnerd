@@ -7,6 +7,7 @@ interface GameStatusBannerProps {
   activePlayer: Player | null;
   isMyTurn: boolean;
   timeRemaining: number;
+  turnSeconds: number;
 }
 
 export function GameStatusBanner({
@@ -14,6 +15,7 @@ export function GameStatusBanner({
   activePlayer,
   isMyTurn,
   timeRemaining,
+  turnSeconds,
 }: GameStatusBannerProps) {
   const isUrgent = timeRemaining <= 5;
   const isCpuTurn = activePlayer?.isCpu ?? false;
@@ -44,7 +46,7 @@ export function GameStatusBanner({
           </span>
         </div>
       </div>
-      <TimerBar value={timeRemaining} max={25} urgentThreshold={5} />
+      <TimerBar value={timeRemaining} max={turnSeconds} urgentThreshold={5} />
       <p className="hidden roomy:block mt-2 text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
         {moveCount} moves made
       </p>

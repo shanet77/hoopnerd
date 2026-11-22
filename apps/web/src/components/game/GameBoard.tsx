@@ -27,6 +27,7 @@ export interface GameBoardProps {
   activePlayer: Player | null;
   isMyTurn: boolean;
   timeRemaining: number;
+  turnSeconds: number;
   cpuThinking: boolean;
   gameMessage: string;
   /**
@@ -84,6 +85,7 @@ export function GameBoard({
   activePlayer,
   isMyTurn,
   timeRemaining,
+  turnSeconds,
   cpuThinking,
   gameMessage,
   isCpuOpponent,
@@ -162,6 +164,7 @@ export function GameBoard({
                 activePlayer={activePlayer}
                 isMyTurn={isMyTurn}
                 timeRemaining={timeRemaining}
+                turnSeconds={turnSeconds}
               />
             )}
           </Section>

@@ -143,7 +143,80 @@ describe("useGameRoom", () => {
 		});
 	});
 
-	it("counts down while the game runs and resets on turn_changed", () => {
+	it("counts down to the server turn deadline and follows turn_changed", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(100_000);
+		setPlayerSession("ROOM3", "Manu Ginobili", {
+			token: "token-3",
+			playerId: 3,
+		});
+		const { socket, emit } = createSocket();
+
+		const { result } = renderHook(() =>
+			useGameRoom(socket, true, "ROOM3", "Manu Ginobili"),
+		);
+
+		act(() =>
+			emit(
+				"game_started",
+				buildTestRoom("ROOM3", {
+					players: [playerOne, playerTwo],
+					gameStarted: true,
+					turnDurationMs: 40_000,
+					turnDeadline: 100_000 + 40_000,
+				}),
+			),
+		);
+		expect(result.current.turnSeconds).toBe(40);
+		expect(result.current.timeRemaining).toBe(40);
+
+		act(() => vi.advanceTimersByTime(3000));
+		expect(result.current.timeRemaining).toBe(37);
+
+		act(() =>
+			emit("turn_changed", {
+				player: playerTwo,
+				turnDeadline: Date.now() + 40_000,
+			}),
+		);
+		expect(result.current.activePlayer).toEqual(playerTwo);
+		expect(result.current.timeRemaining).toBe(40);
+
+		act(() => vi.advanceTimersByTime(1000));
+		expect(result.current.timeRemaining).toBe(39);
+
+		vi.useRealTimers();
+	});
+
+	it("shows the time left on a turn already in progress when rejoining", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		vi.setSystemTime(200_000);
+		const { socket } = createSocket();
+		vi.mocked(joinRoom).mockResolvedValue({
+			success: true,
+			message: "joined",
+			roomState: buildTestRoom("ROOM1", {
+				players: [playerOne, playerTwo],
+				gameStarted: true,
+				turnDurationMs: 25_000,
+				turnDeadline: 200_000 + 9_000,
+			}),
+			playerToken: "token-1",
+			playerId: 1,
+		});
+
+		const { result } = renderHook(() =>
+			useGameRoom(socket, true, "ROOM1", "Tim Duncan"),
+		);
+
+		await waitFor(() => expect(result.current.roomState).not.toBeNull());
+		expect(result.current.timeRemaining).toBeLessThanOrEqual(9);
+		expect(result.current.timeRemaining).toBeGreaterThan(7);
+
+		vi.useRealTimers();
+	});
+
+	it("holds the full turn length while the CPU has no deadline", () => {
 		vi.useFakeTimers();
 		setPlayerSession("ROOM3", "Manu Ginobili", {
 			token: "token-3",
@@ -161,19 +234,13 @@ describe("useGameRoom", () => {
 				buildTestRoom("ROOM3", {
 					players: [playerOne, playerTwo],
 					gameStarted: true,
+					turnDurationMs: 25_000,
+					turnDeadline: null,
 				}),
 			),
 		);
+		act(() => vi.advanceTimersByTime(5000));
 		expect(result.current.timeRemaining).toBe(25);
-
-		act(() => vi.advanceTimersByTime(3000));
-		expect(result.current.timeRemaining).toBe(22);
-
-		act(() => emit("turn_changed", playerTwo));
-		expect(result.current.timeRemaining).toBe(25);
-
-		act(() => vi.advanceTimersByTime(1000));
-		expect(result.current.timeRemaining).toBe(24);
 
 		vi.useRealTimers();
 	});

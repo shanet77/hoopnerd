@@ -3,6 +3,7 @@ import type { MatchEvent } from "./events";
 
 export interface TurnControllerDependencies {
   turnTimeoutMs: number;
+  now: () => number;
   getRoom: (roomId: string) => GameRoomState | undefined;
   publish: (event: MatchEvent) => void;
   forfeit: (roomId: string, winner: Player | null, reason: string) => void;
@@ -24,12 +25,25 @@ export class TurnController {
 
     room.currentPlayerIndex =
       (room.currentPlayerIndex + 1) % room.players.length;
+    this.armTurn(room);
     this.deps.publish({
       type: "turn_changed",
       roomId,
-      payload: room.players[room.currentPlayerIndex],
+      payload: {
+        player: room.players[room.currentPlayerIndex],
+        turnDeadline: room.turnDeadline ?? null,
+      },
     });
     this.startTurnTimer(roomId);
+  }
+
+  armTurn(room: GameRoomState): void {
+    if (room.gameCompleted) return;
+    const currentPlayer = room.players[room.currentPlayerIndex];
+    room.turnDurationMs = this.deps.turnTimeoutMs;
+    room.turnDeadline = currentPlayer?.isCpu
+      ? null
+      : this.deps.now() + this.deps.turnTimeoutMs;
   }
 
   startTurnTimer(roomId: string): void {

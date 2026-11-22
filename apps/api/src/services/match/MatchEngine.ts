@@ -21,7 +21,7 @@ const DEFAULT_LOBBY_IDLE_TTL_MS = 2 * 60 * 60 * 1000;
 const DEFAULT_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 
 export class MatchEngine {
-  private readonly registry = new RoomRegistry();
+  private readonly registry: RoomRegistry;
   private readonly rules: MatchRules;
   private readonly persistence: MatchPersistence;
   private readonly turnController: TurnController;
@@ -35,6 +35,7 @@ export class MatchEngine {
   constructor(private deps: MatchEngineDependencies) {
     this.turnTimeoutMs =
       deps.turnTimeoutMs ?? (Number(process.env.TURN_TIMEOUT_MS) || 25000);
+    this.registry = new RoomRegistry(this.turnTimeoutMs);
     this.lobbyIdleTtlMs =
       deps.lobbyTtlMs ??
       (Number(process.env.ROOM_IDLE_TTL_MS) || DEFAULT_LOBBY_IDLE_TTL_MS);
@@ -51,6 +52,7 @@ export class MatchEngine {
     });
     this.turnController = new TurnController({
       turnTimeoutMs: this.turnTimeoutMs,
+      now: deps.now ?? Date.now,
       getRoom: (roomId) => this.registry.getRoom(roomId),
       publish: (event) => this.publish(event),
       forfeit: (roomId, winner, reason) => this.forfeit(roomId, winner, reason),
@@ -83,6 +85,7 @@ export class MatchEngine {
       (roomId, snapshot, updatedAt) => {
         const restoredRoom: GameRoomState = {
           ...snapshot.room,
+          turnDurationMs: this.turnTimeoutMs,
           players: snapshot.room.players.map(
             ({ socketId: _socketId, ...player }) => player,
           ),
@@ -103,6 +106,7 @@ export class MatchEngine {
         }
 
         if (restoredRoom.gameStarted) {
+          this.turnController.armTurn(restoredRoom);
           this.turnController.startTurnTimer(roomId);
         }
       },
@@ -221,6 +225,7 @@ export class MatchEngine {
 
     room.startingPlayer = startingPlayer;
     room.lastConnectedPlayer = startingPlayer;
+    this.turnController.armTurn(room);
     await this.persistRoom(roomId);
     this.publish({ type: "game_started", roomId, payload: room });
     this.turnController.startTurnTimer(roomId);
@@ -290,6 +295,7 @@ export class MatchEngine {
 
     room.gameCompleted = true;
     room.winner = winner;
+    room.turnDeadline = null;
 
     this.turnController.clearTimer(roomId);
     this.registry.deleteCpuGame(roomId);

@@ -31,6 +31,7 @@ export function EmbedRoom({
   const {
     activePlayer,
     timeRemaining,
+    turnSeconds,
     winner,
     winReason,
     roomState,
@@ -143,6 +144,7 @@ export function EmbedRoom({
             activePlayer={activePlayer}
             isMyTurn={isMyTurn}
             timeRemaining={timeRemaining}
+            turnSeconds={turnSeconds}
             cpuThinking={cpuThinking}
             gameMessage={gameMessage}
             isCpuOpponent

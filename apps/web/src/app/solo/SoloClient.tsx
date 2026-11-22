@@ -255,6 +255,7 @@ function SoloPage() {
             activePlayer={null}
             isMyTurn={!runState.gameCompleted}
             timeRemaining={0}
+            turnSeconds={0}
             cpuThinking={false}
             gameMessage={gameMessage}
             isCpuOpponent={false}

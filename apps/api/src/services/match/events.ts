@@ -1,4 +1,4 @@
-import type { GameRoomState, Player } from "@repo/types";
+import type { GameRoomState, Player, TurnChangedPayload } from "@repo/types";
 import type {
   GameStateRepository,
   PlayersRepository,
@@ -16,7 +16,7 @@ export interface MoveOutcome {
 
 export type MatchEvent =
   | { type: "game_started"; roomId: string; payload: GameRoomState }
-  | { type: "turn_changed"; roomId: string; payload: Player }
+  | { type: "turn_changed"; roomId: string; payload: TurnChangedPayload }
   | {
       type: "game_over";
       roomId: string;
@@ -40,6 +40,7 @@ export interface MatchEngineDependencies {
   sink: MatchEventSink;
   cpuEngine?: CpuEngine;
   turnTimeoutMs?: number;
+  now?: () => number;
   disconnectGraceMs?: number;
   lobbyTtlMs?: number;
   sweepIntervalMs?: number;

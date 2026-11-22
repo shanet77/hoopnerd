@@ -65,6 +65,7 @@ const defaultProps: React.ComponentProps<typeof GameBoard> = {
   activePlayer: buildPlayer(),
   isMyTurn: true,
   timeRemaining: 30,
+  turnSeconds: 30,
   cpuThinking: false,
   gameMessage: "Make your move",
   isCpuOpponent: false,

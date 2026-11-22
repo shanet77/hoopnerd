@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Socket } from "socket.io-client";
 import { Player, GameRoomState } from "@repo/types";
 import { useRoomConnection } from "./useRoomConnection";
@@ -20,9 +20,20 @@ export function useGameRoom(
 	const [cpuThinking, setCpuThinking] = useState(false);
 
 	const [roomState, setRoomState] = useState<GameRoomState | null>(null);
+	const [turnDeadline, setTurnDeadline] = useState<number | null>(null);
 	const [gameMessage, setGameMessage] = useState<string>("");
 
-	const { timeRemaining, setTimeRemaining } = useTurnCountdown(roomState);
+	const applyRoomState = useCallback((state: GameRoomState | null) => {
+		setRoomState(state);
+		setTurnDeadline(state?.turnDeadline ?? null);
+	}, []);
+
+	const turnDurationMs = roomState?.turnDurationMs ?? 0;
+	const turnSeconds = Math.ceil(turnDurationMs / 1000);
+	const timeRemaining = useTurnCountdown(
+		roomState?.gameCompleted ? null : turnDeadline,
+		turnDurationMs,
+	);
 
 	const analytics = useRoomAnalytics(roomId, playerName, roomState);
 
@@ -32,10 +43,10 @@ export function useGameRoom(
 			socketConnected,
 			roomId,
 			playerName,
-			setRoomState,
+			setRoomState: applyRoomState,
 			setActivePlayer,
 			setGameMessage,
-			setTimeRemaining,
+			setTurnDeadline,
 			setCpuThinking,
 			setWinner,
 			setWinReason,
@@ -63,6 +74,7 @@ export function useGameRoom(
 	return {
 		activePlayer,
 		timeRemaining,
+		turnSeconds,
 		winner,
 		winReason,
 		roomState,

@@ -48,6 +48,7 @@ export function createTestEngine(options: {
   repo: Mockify<any>;
   sink: MatchEventSink;
   cpuEngine?: unknown;
+  now?: () => number;
 }): MatchEngine {
   return new MatchEngine({
     players: options.repo as any,
@@ -56,6 +57,7 @@ export function createTestEngine(options: {
     sink: options.sink,
     cpuEngine: options.cpuEngine as any,
     turnTimeoutMs: 25000,
+    now: options.now,
     disconnectGraceMs: 10000,
   });
 }

@@ -75,6 +75,7 @@ function roomHook(overrides: Record<string, unknown> = {}) {
   return {
     activePlayer: human,
     timeRemaining: 25,
+    turnSeconds: 25,
     winner: null,
     winReason: "",
     roomState: makeRoomState(),

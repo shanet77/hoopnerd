@@ -65,6 +65,7 @@ describe("MatchEngine CPU turns", () => {
       const { room } = created;
 
       expect(room.currentPlayerIndex).toBe(1);
+      expect(room.turnDeadline).toBeNull();
 
       await vi.advanceTimersByTimeAsync(2500);
 
@@ -73,6 +74,7 @@ describe("MatchEngine CPU turns", () => {
       expect(room.moves).toHaveLength(1);
       expect(room.moves[0].playerId).toBe(777);
       expect(room.currentPlayerIndex).toBe(0);
+      expect(room.turnDeadline).toEqual(expect.any(Number));
     });
 
     it("plays its opening move quickly", async () => {
