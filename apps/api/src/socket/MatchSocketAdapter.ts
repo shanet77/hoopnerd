@@ -1,5 +1,6 @@
 import { Server as SocketIOServer } from "socket.io";
 import type { MatchEvent, MatchEventSink } from "../services/MatchEngine";
+import { toClientEventPayload } from "./clientPayload";
 
 /**
  * Translates MatchEngine domain events into Socket.IO room broadcasts and
@@ -10,7 +11,7 @@ export class SocketMatchEventSink implements MatchEventSink {
   constructor(private io: SocketIOServer) {}
 
   publish(event: MatchEvent): void {
-    this.io.to(event.roomId).emit(event.type, event.payload);
+    this.io.to(event.roomId).emit(event.type, toClientEventPayload(event));
   }
 
   disconnectSocket(socketId: string): void {

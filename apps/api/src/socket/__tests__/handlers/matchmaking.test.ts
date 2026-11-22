@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
+import { toClientRoom } from "../../clientPayload";
 import { Socket } from "socket.io";
 import { MatchEngine } from "../../../services/MatchEngine";
 import { registerMatchmakingHandlers } from "../../handlers/matchmaking";
@@ -254,12 +255,14 @@ describe("Matchmaking Handlers", () => {
         "player_connected",
         expect.any(Object),
       );
-      expect(emitMock).toHaveBeenCalledWith("room_updated", newRoom);
+      expect(emitMock).toHaveBeenCalledWith("room_updated", toClientRoom(newRoom));
+      expect(newRoom.players[0].socketId).toBe("socket-123");
+      expect(emitMock.mock.calls.find(([event]) => event === "room_updated")?.[1].players[0]).not.toHaveProperty("socketId");
       expect(mockSocket.emit).toHaveBeenCalledWith("matchmaking_result", {
         success: true,
         message: expect.stringContaining("Created and joined"),
         roomId: createdRoomId,
-        roomState: newRoom,
+        roomState: toClientRoom(newRoom),
         joinedExisting: false,
         playerToken: "mock-token",
         playerId: 12345,
@@ -314,9 +317,11 @@ describe("Matchmaking Handlers", () => {
           name: mockPlayerName,
           id: 12345,
           position: "G",
-          socketId: "socket-123",
         }),
       );
+      expect(
+        emitMock.mock.calls.find(([event]) => event === "player_connected")?.[1],
+      ).not.toHaveProperty("socketId");
     });
 
     it("should start game after successful join", async () => {

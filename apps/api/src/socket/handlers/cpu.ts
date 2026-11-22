@@ -3,6 +3,7 @@ import { CreateCpuGameRequest } from "@repo/types";
 import { MatchEngine } from "../../services/MatchEngine";
 import { issueSessionToken } from "../../socketAuth";
 import { requirePlayerName, respondWithError } from "../socketProtocol";
+import { toClientRoom } from "../clientPayload";
 
 export function registerCpuGameHandlers(
   socket: Socket,
@@ -62,7 +63,7 @@ export function registerCpuGameHandlers(
         success: true,
         message: "CPU game created!",
         roomId,
-        roomState: room,
+        roomState: toClientRoom(room),
         playerToken,
         playerId: humanPlayer.id,
       });

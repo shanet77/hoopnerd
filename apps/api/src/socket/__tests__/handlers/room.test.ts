@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { toClientRoom } from "../../clientPayload";
 import { Socket } from "socket.io";
 import { MatchEngine } from "../../../services/MatchEngine";
 import { registerRoomHandlers } from "../../handlers/room";
@@ -271,11 +272,12 @@ describe("Room Handlers", () => {
         "player_connected",
         expect.any(Object),
       );
-      expect(emitMock).toHaveBeenCalledWith("room_updated", mockRoom);
+      expect(emitMock).toHaveBeenCalledWith("room_updated", toClientRoom(mockRoom));
+      expect(emitMock.mock.calls.find(([event]) => event === "room_updated")?.[1].players[0]).not.toHaveProperty("socketId");
       expect(mockSocket.emit).toHaveBeenCalledWith("room_joined", {
         success: true,
         message: expect.stringContaining("Successfully joined"),
-        roomState: mockRoom,
+        roomState: toClientRoom(mockRoom),
         playerToken: "mock-token",
         playerId: 12345,
       });

@@ -7,6 +7,7 @@ import {
 import { MatchEngine } from "../../services/MatchEngine";
 import { generatePlayerId, issueSessionToken } from "../../socketAuth";
 import { SessionAuthorizer } from "../SessionAuthorizer";
+import { toClientPlayer, toClientRoom } from "../clientPayload";
 import { requirePlayerName, respondWithError } from "../socketProtocol";
 
 export function registerRoomHandlers(
@@ -75,11 +76,11 @@ export function registerRoomHandlers(
       matchEngine.bindSocket(socket.id, roomId, existingPlayer.id);
       const newSessionToken = issueSessionToken(roomId, existingPlayer.id);
 
-      socket.to(roomId).emit("room_updated", room);
+      socket.to(roomId).emit("room_updated", toClientRoom(room));
       socket.emit("room_joined", {
         success: true,
         message: `Successfully joined room ${roomId}`,
-        roomState: room,
+        roomState: toClientRoom(room),
         playerToken: newSessionToken,
         playerId: existingPlayer.id,
       });
@@ -111,16 +112,16 @@ export function registerRoomHandlers(
     };
     room.players.push(player);
     await matchEngine.saveRoom(roomId);
-    socket.to(roomId).emit("player_connected", player);
+    socket.to(roomId).emit("player_connected", toClientPlayer(player));
 
     matchEngine.bindSocket(socket.id, roomId, player.id);
     const newSessionToken = issueSessionToken(roomId, player.id);
 
-    socket.to(roomId).emit("room_updated", room);
+    socket.to(roomId).emit("room_updated", toClientRoom(room));
     socket.emit("room_joined", {
       success: true,
       message: `Successfully joined room ${roomId}`,
-      roomState: room,
+      roomState: toClientRoom(room),
       playerToken: newSessionToken,
       playerId: player.id,
     });

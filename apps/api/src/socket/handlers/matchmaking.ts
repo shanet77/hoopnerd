@@ -7,6 +7,7 @@ import {
 import { MatchEngine } from "../../services/MatchEngine";
 import { generatePlayerId, issueSessionToken } from "../../socketAuth";
 import { requirePlayerName, respondWithError } from "../socketProtocol";
+import { toClientPlayer, toClientRoom } from "../clientPayload";
 
 export function registerMatchmakingHandlers(
   socket: Socket,
@@ -84,8 +85,8 @@ export function registerMatchmakingHandlers(
     await matchEngine.saveRoom(selectedRoomId);
     const playerToken = issueSessionToken(selectedRoomId, player.id);
 
-    socket.to(selectedRoomId).emit("player_connected", player);
-    socket.to(selectedRoomId).emit("room_updated", room);
+    socket.to(selectedRoomId).emit("player_connected", toClientPlayer(player));
+    socket.to(selectedRoomId).emit("room_updated", toClientRoom(room));
 
     const response: JoinMatchmakingResponse = {
       success: true,
@@ -93,7 +94,7 @@ export function registerMatchmakingHandlers(
         ? `Joined existing room ${selectedRoomId}`
         : `Created and joined room ${selectedRoomId}`,
       roomId: selectedRoomId,
-      roomState: room,
+      roomState: toClientRoom(room),
       joinedExisting,
       playerToken,
       playerId: player.id,
