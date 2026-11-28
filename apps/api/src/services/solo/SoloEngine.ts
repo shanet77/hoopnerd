@@ -36,9 +36,7 @@ export class SoloEngine {
   private readonly dailyPuzzle: DailyPuzzleService;
 
   constructor(private deps: SoloEngineDependencies) {
-    this.idleTtlMs =
-      deps.idleTtlMs ??
-      (Number(process.env.SOLO_RUN_IDLE_TTL_MS) || DEFAULT_IDLE_TTL_MS);
+    this.idleTtlMs = deps.idleTtlMs ?? DEFAULT_IDLE_TTL_MS;
     this.persistence = new SoloPersistence(deps.gameStates, (runId) =>
       this.runs.get(runId),
     );
@@ -47,12 +45,12 @@ export class SoloEngine {
       deps.puzzleGenerator ?? new PuzzleGenerator(deps.players, solver);
     this.dailyPuzzle =
       deps.dailyPuzzle ??
-      new DailyPuzzleService(deps.players, deps.solo, puzzleGenerator, {
-        timeZone: process.env.DAILY_PUZZLE_TIMEZONE,
-        maxMoves: process.env.DAILY_PUZZLE_MAX_MOVES
-          ? Number(process.env.DAILY_PUZZLE_MAX_MOVES)
-          : undefined,
-      });
+      new DailyPuzzleService(
+        deps.players,
+        deps.solo,
+        puzzleGenerator,
+        deps.dailyPuzzleOptions,
+      );
     this.lifecycle = new SoloRunLifecycle({
       players: deps.players,
       solo: deps.solo,

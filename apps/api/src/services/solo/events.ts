@@ -10,7 +10,10 @@ import type {
   SoloRepository,
 } from "@repo/database";
 import type { ConnectionSolver } from "../puzzle/ConnectionSolver";
-import type { DailyPuzzleService } from "../puzzle/DailyPuzzle";
+import type {
+  DailyPuzzleService,
+  DailyPuzzleServiceOptions,
+} from "../puzzle/DailyPuzzle";
 import type { PuzzleGenerator } from "../puzzle/PuzzleGenerator";
 
 export interface SoloMoveOutcome {
@@ -62,4 +65,5 @@ export interface SoloEngineDependencies {
   puzzleGenerator?: PuzzleGenerator;
   solver?: ConnectionSolver;
   dailyPuzzle?: DailyPuzzleService;
+  dailyPuzzleOptions?: DailyPuzzleServiceOptions;
 }

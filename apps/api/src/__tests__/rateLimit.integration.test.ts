@@ -3,6 +3,7 @@ import express from "express";
 import supertest from "supertest";
 import { createInMemoryRepositories } from "@repo/database";
 import { createServer } from "../server";
+import { loadConfig } from "../config";
 import {
   createRateLimiter,
   INTERNAL_TOKEN_HEADER,
@@ -19,8 +20,11 @@ const buildLimitedApp = (limit: number, internalToken?: string) => {
   return app;
 };
 
-const buildServerApp = () =>
-  createServer({ repositories: createInMemoryRepositories() }).app;
+const buildServerApp = (env: Record<string, string> = {}) =>
+  createServer({
+    config: loadConfig(env),
+    repositories: createInMemoryRepositories(),
+  }).app;
 
 describe("parseRateLimitMax", () => {
   it("defaults when unset or invalid", () => {
@@ -170,39 +174,19 @@ describe("rate limiter wiring", () => {
   });
 
   it("exempts INTERNAL_API_TOKEN holders from the shared budget", async () => {
-    const original = process.env.INTERNAL_API_TOKEN;
-    process.env.INTERNAL_API_TOKEN = "secret";
-    try {
-      const app = buildServerApp();
-      for (let i = 0; i < 65; i += 1) {
-        await supertest(app)
-          .get("/api/v1/seasons")
-          .set(INTERNAL_TOKEN_HEADER, "secret")
-          .expect(200);
-      }
-    } finally {
-      if (original === undefined) {
-        delete process.env.INTERNAL_API_TOKEN;
-      } else {
-        process.env.INTERNAL_API_TOKEN = original;
-      }
+    const app = buildServerApp({ INTERNAL_API_TOKEN: "secret" });
+    for (let i = 0; i < 65; i += 1) {
+      await supertest(app)
+        .get("/api/v1/seasons")
+        .set(INTERNAL_TOKEN_HEADER, "secret")
+        .expect(200);
     }
   });
 
-  it("honors RATE_LIMIT_MAX from the environment", async () => {
-    const original = process.env.RATE_LIMIT_MAX;
-    process.env.RATE_LIMIT_MAX = "2";
-    try {
-      const app = buildServerApp();
-      await supertest(app).get("/api/v1/seasons").expect(200);
-      await supertest(app).get("/api/v1/seasons").expect(200);
-      await supertest(app).get("/api/v1/seasons").expect(429);
-    } finally {
-      if (original === undefined) {
-        delete process.env.RATE_LIMIT_MAX;
-      } else {
-        process.env.RATE_LIMIT_MAX = original;
-      }
-    }
+  it("honors RATE_LIMIT_MAX from the config", async () => {
+    const app = buildServerApp({ RATE_LIMIT_MAX: "2" });
+    await supertest(app).get("/api/v1/seasons").expect(200);
+    await supertest(app).get("/api/v1/seasons").expect(200);
+    await supertest(app).get("/api/v1/seasons").expect(429);
   });
 });

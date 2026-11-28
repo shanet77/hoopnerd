@@ -3,6 +3,8 @@ export interface SocketBinding {
   playerId: number;
 }
 
+const DEFAULT_DISCONNECT_GRACE_MS = 10000;
+
 export class SocketBindingManager {
   private socketRoomBindings: Map<string, SocketBinding> = new Map();
   private disconnectGraceTimers: Map<string, NodeJS.Timeout> = new Map();
@@ -17,7 +19,7 @@ export class SocketBindingManager {
     disconnectGraceMs?: number,
   ) {
     this.disconnectGracePeriodMs =
-      disconnectGraceMs ?? (Number(process.env.DISCONNECT_GRACE_MS) || 10000);
+      disconnectGraceMs ?? DEFAULT_DISCONNECT_GRACE_MS;
   }
 
   private getDisconnectGraceKey(roomId: string, playerId: number): string {

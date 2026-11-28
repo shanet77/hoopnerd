@@ -1,9 +1,6 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
-
-process.env.TURN_TIMEOUT_MS = "60000";
-process.env.DISCONNECT_GRACE_MS = "60000";
-
+import { describe, it, expect, afterAll } from "vitest";
 import { createServer } from "../server";
+import { loadConfig } from "../config";
 import { createInMemoryRepositories } from "@repo/database";
 import { Server as HttpServer } from "http";
 import { AddressInfo } from "net";
@@ -79,9 +76,9 @@ describe("Active game persistence across API restarts", () => {
   let second: ReturnType<typeof createServer> | undefined;
   const sockets: Socket[] = [];
 
-  beforeAll(() => {
-    process.env.TURN_TIMEOUT_MS = "60000";
-    process.env.DISCONNECT_GRACE_MS = "60000";
+  const config = loadConfig({
+    TURN_TIMEOUT_MS: "60000",
+    DISCONNECT_GRACE_MS: "60000",
   });
 
   afterAll(async () => {
@@ -100,7 +97,7 @@ describe("Active game persistence across API restarts", () => {
 
   it("restores a started room and lets both players rejoin", async () => {
     const repositories = createRepositories();
-    first = createServer({ repositories });
+    first = createServer({ config, repositories });
     const firstPort = await listen(first.server);
 
     const alice = connect(firstPort);
@@ -153,7 +150,7 @@ describe("Active game persistence across API restarts", () => {
     first.soloEngine.stop();
     await close(first.server);
 
-    second = createServer({ repositories });
+    second = createServer({ config, repositories });
     await second.matchEngine.restore();
     await second.soloEngine.restore();
     const secondPort = await listen(second.server);

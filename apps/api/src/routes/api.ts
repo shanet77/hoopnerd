@@ -7,18 +7,33 @@ import type {
 import type { GamePlayerSearchQueries } from "../services/publicSearch/PublicSearchService";
 import { parseTimezone, parseWindowDays } from "../serverUtils";
 
+export type VersionInfo = {
+  version: string | null;
+  sha: string | null;
+  builtAt: string | null;
+};
+
 type ApiRouterDependencies = {
   players: PlayersRepository;
   stats: StatsRepository;
   solo: SoloRepository;
   search: GamePlayerSearchQueries;
+  versionInfo?: VersionInfo;
 };
+
+const UNKNOWN_VERSION: VersionInfo = { version: null, sha: null, builtAt: null };
 
 export const DEFAULT_PLAYER_SEARCH_LIMIT = 20;
 
 export function createApiRouter(dependencies: ApiRouterDependencies): Router {
   const router = Router();
-  const { players, stats, solo, search } = dependencies;
+  const {
+    players,
+    stats,
+    solo,
+    search,
+    versionInfo = UNKNOWN_VERSION,
+  } = dependencies;
 
   router.get("/api/players/search", async (req: Request, res: Response) => {
     const { q } = req.query;
@@ -71,11 +86,7 @@ export function createApiRouter(dependencies: ApiRouterDependencies): Router {
   });
 
   router.get("/api/version", (_req: Request, res: Response) => {
-    res.json({
-      version: process.env.APP_VERSION || null,
-      sha: process.env.GIT_SHA || null,
-      builtAt: process.env.BUILD_TIME || null,
-    });
+    res.json(versionInfo);
   });
 
   router.get("/api/seasons", async (_req: Request, res: Response) => {

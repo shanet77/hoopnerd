@@ -1,11 +1,15 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import supertest from "supertest";
 import type { Express } from "express";
 import { createInMemoryRepositories } from "@repo/database";
 import { createServer } from "../server";
+import { loadConfig } from "../config";
 
-const buildApp = (): Express =>
-  createServer({ repositories: createInMemoryRepositories() }).app;
+const buildApp = (env: Record<string, string> = {}): Express =>
+  createServer({
+    config: loadConfig(env),
+    repositories: createInMemoryRepositories(),
+  }).app;
 
 describe("public API CORS", () => {
   let app: Express;
@@ -37,23 +41,13 @@ describe("public API CORS", () => {
 });
 
 describe("legacy CORS in production", () => {
-  const originalNodeEnv = process.env.NODE_ENV;
-  const originalCorsOrigin = process.env.CORS_ORIGIN;
   let app: Express;
 
   beforeAll(() => {
-    process.env.NODE_ENV = "production";
-    process.env.CORS_ORIGIN = "https://hoopnerd.xyz";
-    app = buildApp();
-  });
-
-  afterAll(() => {
-    process.env.NODE_ENV = originalNodeEnv;
-    if (originalCorsOrigin === undefined) {
-      delete process.env.CORS_ORIGIN;
-    } else {
-      process.env.CORS_ORIGIN = originalCorsOrigin;
-    }
+    app = buildApp({
+      NODE_ENV: "production",
+      CORS_ORIGIN: "https://hoopnerd.xyz",
+    });
   });
 
   it("still allows arbitrary origins on the public API", async () => {

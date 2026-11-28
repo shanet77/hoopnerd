@@ -18,6 +18,7 @@ export type {
   MoveOutcome,
 } from "./events";
 
+const DEFAULT_TURN_TIMEOUT_MS = 25000;
 const DEFAULT_LOBBY_IDLE_TTL_MS = 2 * 60 * 60 * 1000;
 const DEFAULT_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -35,12 +36,9 @@ export class MatchEngine {
   private roomActivity = new Map<string, number>();
 
   constructor(private deps: MatchEngineDependencies) {
-    this.turnTimeoutMs =
-      deps.turnTimeoutMs ?? (Number(process.env.TURN_TIMEOUT_MS) || 25000);
+    this.turnTimeoutMs = deps.turnTimeoutMs ?? DEFAULT_TURN_TIMEOUT_MS;
     this.registry = new RoomRegistry(this.turnTimeoutMs);
-    this.lobbyIdleTtlMs =
-      deps.lobbyTtlMs ??
-      (Number(process.env.ROOM_IDLE_TTL_MS) || DEFAULT_LOBBY_IDLE_TTL_MS);
+    this.lobbyIdleTtlMs = deps.lobbyTtlMs ?? DEFAULT_LOBBY_IDLE_TTL_MS;
     this.rules = new MatchRules(deps.players);
     this.persistence = new MatchPersistence(deps.gameStates);
     this.cpuOpponent = new CpuOpponent({

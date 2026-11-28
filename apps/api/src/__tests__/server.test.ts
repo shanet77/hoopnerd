@@ -9,10 +9,8 @@ import {
   afterEach,
   vi,
 } from "vitest";
-process.env.TURN_TIMEOUT_MS = "1000";
-process.env.DISCONNECT_GRACE_MS = "500";
-
 import { createServer } from "../server";
+import { loadConfig } from "../config";
 import { Server as HttpServer } from "http";
 import { io, Socket } from "socket.io-client";
 import { GameRoomState, Player } from "@repo/types";
@@ -57,7 +55,9 @@ describe("API Server", () => {
   let port: number;
 
   beforeAll(async () => {
-    const serverInstance = createServer();
+    const serverInstance = createServer({
+      config: loadConfig({ TURN_TIMEOUT_MS: "1000", DISCONNECT_GRACE_MS: "500" }),
+    });
     app = serverInstance.app;
     server = serverInstance.server;
 

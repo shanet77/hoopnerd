@@ -8,7 +8,7 @@ import databasePool, {
 } from "@repo/database";
 import type { Repositories } from "@repo/database";
 import { CpuEngine } from "./services/CpuEngine";
-import { buildAllowedOrigins, buildCorsConfig, buildPublicCorsConfig, DisallowedOriginError, isPublicApiPath, resolveBuildId } from "./serverUtils";
+import { buildCorsConfig, buildPublicCorsConfig, DisallowedOriginError, isPublicApiPath } from "./serverUtils";
 import { MatchEngine } from "./services/match/MatchEngine";
 import { SoloEngine } from "./services/solo/SoloEngine";
 import { SocketMatchEventSink } from "./socket/MatchSocketAdapter";
@@ -23,12 +23,13 @@ import { PublicGraphService } from "./services/publicGraph/PublicGraphService";
 import { PublicTeamService } from "./services/publicTeams/PublicTeamService";
 import { PublicDatasetService } from "./services/publicDataset/PublicDatasetService";
 import { PublicSearchService } from "./services/publicSearch/PublicSearchService";
-import { createRateLimiter, parseInternalToken, parseRateLimitMax } from "./middleware/rateLimit";
+import { createRateLimiter } from "./middleware/rateLimit";
+import { type AppConfig, loadConfig } from "./config";
 
 type CreateServerDependencies = {
+  config?: AppConfig;
   repositories?: Repositories;
   openApiSpec?: string;
-  buildId?: string;
 };
 
 const DEFAULT_OPENAPI_SPEC_FILE = path.resolve(__dirname, "../openapi.yaml");
@@ -42,6 +43,7 @@ export const createServer = (
   soloEngine: SoloEngine;
   warmUp: () => Promise<void>;
 } => {
+  const config = dependencies.config ?? loadConfig({});
   const app = express();
   const server = new HttpServer(app);
   const { repositories, warmUp } = dependencies.repositories
@@ -50,16 +52,13 @@ export const createServer = (
   const { players, stats, gameStates, solo } = repositories;
   const dataset = new PublicDatasetService({
     dataset: repositories.dataset,
-    buildId: dependencies.buildId ?? resolveBuildId(process.env.GIT_SHA),
+    buildId: config.buildId,
   });
 
-  const allowedOrigins = buildAllowedOrigins(
-    process.env.NODE_ENV,
-    process.env.CORS_ORIGIN,
-  );
+  const { allowedOrigins } = config;
 
   app.disable("x-powered-by");
-  if (process.env.NODE_ENV === "production") {
+  if (config.production) {
     app.set("trust proxy", 1);
   }
 
@@ -87,13 +86,21 @@ export const createServer = (
   app.use(
     "/api",
     createRateLimiter({
-      limit: parseRateLimitMax(process.env.RATE_LIMIT_MAX),
-      internalToken: parseInternalToken(process.env.INTERNAL_API_TOKEN),
+      limit: config.rateLimitMax,
+      internalToken: config.internalApiToken,
     }),
   );
   const resolveFranchise = createFranchiseResolver();
   const search = new PublicSearchService({ source: players, resolveFranchise });
-  app.use(createApiRouter({ players, stats, solo, search }));
+  app.use(
+    createApiRouter({
+      players,
+      stats,
+      solo,
+      search,
+      versionInfo: config.versionInfo,
+    }),
+  );
   const solver = new ConnectionSolver(players);
   const graph = new PublicGraphService({ players, solver });
   const teams = new PublicTeamService({ players, resolveFranchise });
@@ -116,16 +123,29 @@ export const createServer = (
 
   const io = createSocketIOServer(server, allowedOrigins);
 
-  const enableCpuMode = process.env.ENABLE_CPU_MODE !== "false";
+  const { enableCpuMode } = config;
   const matchEngine = new MatchEngine({
     players,
     stats,
     gameStates,
     sink: new SocketMatchEventSink(io),
     cpuEngine: enableCpuMode ? new CpuEngine({ players }) : undefined,
+    turnTimeoutMs: config.turnTimeoutMs,
+    lobbyTtlMs: config.lobbyTtlMs,
+    disconnectGraceMs: config.disconnectGraceMs,
   });
 
-  const soloEngine = new SoloEngine({ players, gameStates, solo, solver });
+  const soloEngine = new SoloEngine({
+    players,
+    gameStates,
+    solo,
+    solver,
+    idleTtlMs: config.soloIdleTtlMs,
+    dailyPuzzleOptions: {
+      timeZone: config.dailyPuzzleTimeZone,
+      maxMoves: config.dailyPuzzleMaxMoves,
+    },
+  });
 
   setupSocketIO(io, matchEngine, enableCpuMode, soloEngine);
 

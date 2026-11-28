@@ -20,7 +20,7 @@ describe("SoloEngine daily mode", () => {
   let solver: Mockify<any>;
   let dailyStore: Map<string, DailyPuzzleRecord>;
 
-  const buildEngine = () =>
+  const buildEngine = (dailyPuzzleOptions = {}) =>
     new SoloEngine({
       players: mockRepo as any,
       gameStates: mockRepo as any,
@@ -29,11 +29,11 @@ describe("SoloEngine daily mode", () => {
       solver: solver as any,
       idleTtlMs: 2 * 60 * 60 * 1000,
       sweepIntervalMs: 1000,
+      dailyPuzzleOptions,
     });
 
   beforeEach(() => {
     vi.useFakeTimers();
-    delete process.env.DAILY_PUZZLE_MAX_MOVES;
     dailyStore = new Map();
     mockRepo = {
       getRandomTopScorer: vi.fn().mockResolvedValue(starter),
@@ -74,7 +74,6 @@ describe("SoloEngine daily mode", () => {
 
   afterEach(() => {
     engine.stop();
-    delete process.env.DAILY_PUZZLE_MAX_MOVES;
     vi.clearAllTimers();
     vi.useRealTimers();
     vi.clearAllMocks();
@@ -175,9 +174,8 @@ describe("SoloEngine daily mode", () => {
   });
 
   it("records a failed daily result when out of moves", async () => {
-    process.env.DAILY_PUZZLE_MAX_MOVES = "2";
     engine.stop();
-    engine = buildEngine();
+    engine = buildEngine({ maxMoves: 2 });
 
     const creation = await engine.createDaily("user-1", "Shane");
     if (creation.kind !== "created") throw new Error("expected created run");
