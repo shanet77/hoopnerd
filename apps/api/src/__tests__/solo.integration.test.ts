@@ -274,3 +274,89 @@ describe("Solo streak mode (end-to-end)", () => {
     expect(best.body.bestStreak).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe("Solo streak mode on a long chain (end-to-end)", () => {
+  const chainLength = 8;
+  const chainPlayers: Player[] = Array.from({ length: chainLength }, (_, i) => ({
+    id: i + 1,
+    name: `Player ${i + 1}`,
+    position: "SG",
+  }));
+  const chainPlayerById = (id: number) =>
+    chainPlayers.find((player) => player.id === id)!;
+  const chainNeighbors = (id: number) =>
+    [id - 1, id + 1].filter((n) => n >= 1 && n <= chainLength);
+
+  let app: Express;
+  let server: HttpServer;
+  let client: Socket;
+
+  beforeAll(async () => {
+    const repositories = createInMemoryRepositories();
+    repositories.players.seedPlayers(chainPlayers);
+    for (let id = 1; id < chainLength; id++) {
+      repositories.players.seedRoster(id, id + 1, 2005, 1, "Team");
+      repositories.players.seedRoster(id + 1, id, 2005, 1, "Team");
+    }
+
+    const serverInstance = createServer({ repositories });
+    app = serverInstance.app;
+    server = serverInstance.server;
+
+    const port = await new Promise<number>((resolve) => {
+      server.listen(0, () => resolve((server.address() as AddressInfo).port));
+    });
+
+    client = io(`http://localhost:${port}`, {
+      transports: ["websocket"],
+      forceNew: true,
+    });
+    await new Promise<void>((resolve) => client.on("connect", resolve));
+  });
+
+  afterAll(async () => {
+    client.disconnect();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  it("records the full streak on the leaderboard", async () => {
+    const created = await emitAndWait<any>(
+      client,
+      "create_solo_run",
+      { userId: USER_ID, displayName: "Shane" },
+      "solo_run_created",
+    );
+    expect(created.success).toBe(true);
+
+    const { roomId, startingPlayer } = created.runState;
+    const used = new Set<number>([startingPlayer.id]);
+    const firstUnused = (id: number) =>
+      chainNeighbors(id).find((neighbor) => !used.has(neighbor));
+
+    let moves = 0;
+    let next = firstUnused(startingPlayer.id);
+    while (next !== undefined) {
+      const response = await emitAndWait<any>(
+        client,
+        "submit_solo_move",
+        {
+          runId: roomId,
+          runToken: created.runToken,
+          connectedPlayer: chainPlayerById(next),
+        },
+        "solo_move_result",
+      );
+      moves += 1;
+      used.add(next);
+      expect(response.success).toBe(true);
+      expect(response.streak).toBe(moves);
+      if (response.ended) break;
+      next = firstUnused(next);
+    }
+
+    const leaderboard = await supertest(app)
+      .get("/api/solo/leaderboard")
+      .expect(200);
+    expect(leaderboard.body[0]?.streak).toBe(moves);
+  });
+});
