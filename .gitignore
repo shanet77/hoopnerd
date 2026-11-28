@@ -35,6 +35,9 @@ yarn-error.log*
 .env.production.local
 .env.prod
 
+# typescript
+*.tsbuildinfo
+
 # turbo
 .turbo
 .env
