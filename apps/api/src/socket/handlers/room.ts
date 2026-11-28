@@ -16,9 +16,6 @@ export function registerRoomHandlers(
 ): void {
   const authorizer = new SessionAuthorizer(matchEngine);
 
-  // ---------------------------------------------------------------------------
-  // create_room
-  // ---------------------------------------------------------------------------
   socket.on("create_room", (friendsOnly: boolean = false) => {
     const roomId = generateRoomId();
     matchEngine.createRoom(roomId, friendsOnly);
@@ -29,9 +26,6 @@ export function registerRoomHandlers(
     });
   });
 
-  // ---------------------------------------------------------------------------
-  // join_room — dual path: restore session or create new player
-  // ---------------------------------------------------------------------------
   socket.on("join_room", async (data: JoinRoomRequest) => {
     const { roomId, playerToken } = data;
 
@@ -46,11 +40,7 @@ export function registerRoomHandlers(
     const room = matchEngine.getOrCreateRoom(roomId);
     socket.join(roomId);
 
-    // --- path A: restore existing player via session token -------------------
     if (playerToken) {
-      // A returning client presents its token on a socket that is not bound
-      // yet, so only the token is verified here; the binding is (re)established
-      // below as part of re-joining.
       let playerId: number;
       try {
         playerId = authorizer.verifyToken(playerToken).playerId;
@@ -71,7 +61,6 @@ export function registerRoomHandlers(
         return;
       }
 
-      // Re-bind and issue a fresh token
       existingPlayer.socketId = socket.id;
       matchEngine.bindSocket(socket.id, roomId, existingPlayer.id);
       const newSessionToken = issueSessionToken(roomId, existingPlayer.id);
@@ -89,7 +78,6 @@ export function registerRoomHandlers(
       return;
     }
 
-    // --- path B: create new player -------------------------------------------
     if (room.players.length >= 2) {
       socket.emit("room_joined", { success: false, message: "Room is full." });
       return;
@@ -129,9 +117,6 @@ export function registerRoomHandlers(
     await matchEngine.start(roomId);
   });
 
-  // ---------------------------------------------------------------------------
-  // leave_room
-  // ---------------------------------------------------------------------------
   socket.on("leave_room", (data: LeaveRoomRequest) => {
     let actor;
     try {

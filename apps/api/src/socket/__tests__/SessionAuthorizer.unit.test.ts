@@ -155,8 +155,6 @@ describe("SessionAuthorizer", () => {
     });
 
     it("does not enforce turn order — that belongs to the engine", () => {
-      // The room is on the other player's turn. The authorizer must still
-      // resolve the actor; MatchEngine.applyMove owns the turn invariant.
       const room = makeRoom([
         player,
         { id: 7, name: "Bob", position: "F" },

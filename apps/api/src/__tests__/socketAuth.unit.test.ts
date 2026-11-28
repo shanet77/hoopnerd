@@ -53,8 +53,6 @@ describe("socketAuth", () => {
       const id = generatePlayerId(room);
       expect(Number.isInteger(id)).toBe(true);
       expect(id).toBeGreaterThanOrEqual(1);
-      // players.id is int4 — larger values fail roster/move queries with
-      // `out of range for type integer`.
       expect(id).toBeLessThanOrEqual(2 ** 31 - 1);
       room.players.push({ id, name: `P${i}`, position: "G" });
     }

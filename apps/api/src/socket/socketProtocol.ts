@@ -2,9 +2,6 @@ import type { Socket } from "socket.io";
 import { normalizePlayerName, MAX_PLAYER_NAME_LENGTH } from "../socketAuth";
 import { AuthError } from "./SessionAuthorizer";
 
-/**
- * Standardized input validation error.
- */
 export class ValidationError extends Error {
   constructor(
     public readonly code: string,
@@ -15,9 +12,6 @@ export class ValidationError extends Error {
   }
 }
 
-/**
- * Normalizes a player name or throws. Single call, no callback plumbing.
- */
 export function requirePlayerName(raw: unknown): string {
   const normalized = normalizePlayerName(typeof raw === "string" ? raw : "");
 
@@ -31,10 +25,6 @@ export function requirePlayerName(raw: unknown): string {
   return normalized;
 }
 
-/**
- * Translates a thrown error into the event the client listens for. The single
- * exit point for failures, so handlers never hand-roll error emits.
- */
 export function respondWithError(socket: Socket, error: unknown): void {
   if (error instanceof AuthError) {
     socket.emit("auth_error", { code: error.code, message: error.message });

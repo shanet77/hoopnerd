@@ -5,7 +5,6 @@ import { MatchEngine } from "../../../services/match/MatchEngine";
 import { registerRoomHandlers } from "../../handlers/room";
 import { JoinRoomRequest, LeaveRoomRequest, GameRoomState } from "@repo/types";
 
-// Mock socketAuth module
 vi.mock("../../../socketAuth", () => ({
   normalizePlayerName: vi.fn((name: string) => name.trim()),
   MAX_PLAYER_NAME_LENGTH: 32,
@@ -246,7 +245,6 @@ describe("Room Handlers", () => {
     });
 
     it("should add new player to room successfully", async () => {
-      // No need to mock verifySessionToken since no playerToken is provided
       const mockRoom = {
         roomId: mockRoomId,
         players: [],

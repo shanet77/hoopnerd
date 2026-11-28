@@ -5,7 +5,6 @@ import { MatchEngine } from "../../../services/match/MatchEngine";
 import { registerMatchmakingHandlers } from "../../handlers/matchmaking";
 import { JoinMatchmakingRequest, GameRoomState, Player } from "@repo/types";
 
-// Mock socketAuth module
 vi.mock("../../../socketAuth", () => ({
   normalizePlayerName: vi.fn((name: string) => name.trim()),
   MAX_PLAYER_NAME_LENGTH: 32,
@@ -197,7 +196,7 @@ describe("Matchmaking Handlers", () => {
       expect(mockSocket.emit).toHaveBeenCalledWith("matchmaking_result", {
         success: false,
         message: "Room is full.",
-        joinedExisting: true, // Was trying to join existing
+        joinedExisting: true,
       });
     });
 
@@ -239,7 +238,6 @@ describe("Matchmaking Handlers", () => {
         playerName: mockPlayerName,
       } as JoinMatchmakingRequest);
 
-      // Capture the actual room ID from the function call
       const createdRoomId = (mockEngine.createRoom as vi.Mock).mock.calls[0][0];
 
       expect(mockSocket.join).toHaveBeenCalledWith(createdRoomId);

@@ -9,7 +9,6 @@ import {
   afterEach,
   vi,
 } from "vitest";
-// Use short timeouts for faster integration tests
 process.env.TURN_TIMEOUT_MS = "1000";
 process.env.DISCONNECT_GRACE_MS = "500";
 
@@ -21,8 +20,6 @@ import { AddressInfo } from "net";
 import type { Express } from "express";
 import databasePool from "@repo/database";
 
-// The CPU engine is exercised by its own unit tests; stub it here so the
-// integration tests stay deterministic and never make CPU turns.
 vi.mock("../services/CpuEngine", () => {
   class MockCpuEngine {
     constructor(_deps: unknown) {}
@@ -47,7 +44,6 @@ vi.mock("@repo/database", async () => {
 
 const mockDbQuery = databasePool.query as unknown as vi.Mock<any>;
 
-// Helper function to create a socket client
 const createSocketClient = (port: number): Socket => {
   return io(`http://localhost:${port}`, {
     transports: ["websocket"],
@@ -65,7 +61,6 @@ describe("API Server", () => {
     app = serverInstance.app;
     server = serverInstance.server;
 
-    // Dynamically assign a port for testing
     await new Promise<void>((resolve) => {
       server.listen(0, () => {
         port = (server.address() as AddressInfo).port;
@@ -78,7 +73,6 @@ describe("API Server", () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
-  // Reset the database mock before each test so queries return predictable rows.
   beforeEach(() => {
     mockDbQuery.mockReset();
     mockDbQuery.mockResolvedValue({
@@ -178,7 +172,7 @@ describe("API Server", () => {
       client1.on("room_joined", (response) => {
         expect(response.success).toBe(true);
         expect(response.roomState.roomId).toBe(roomId);
-        expect(response.roomState.players).toHaveLength(1); // Only Player1 joined so far
+        expect(response.roomState.players).toHaveLength(1);
         done();
       });
     });
@@ -197,7 +191,6 @@ describe("API Server", () => {
         expect(response.success).toBe(true);
         playersJoined++;
         if (playersJoined === 1) {
-          // Client1 has joined
           client2.emit("join_room", { roomId, playerName: player2.name });
         }
       });
@@ -205,7 +198,7 @@ describe("API Server", () => {
       client2.on("room_joined", (response) => {
         expect(response.success).toBe(true);
         expect(response.roomState.roomId).toBe(roomId);
-        expect(response.roomState.players).toHaveLength(2); // Now both players are in the room
+        expect(response.roomState.players).toHaveLength(2);
       });
 
       client1.on("game_started", (roomState: GameRoomState) => {
@@ -237,98 +230,6 @@ describe("API Server", () => {
       });
     });
 
-    // it("should switch turns after a valid move", (done) => {
-    //   let roomId: string;
-    //   let initialPlayerTurn: Player;
-    //   let nextPlayerTurn: Player;
-    //   mockValidateMove.mockResolvedValue(true); // Mock valid move
-    //   let playersJoined = 0;
-    //
-    //   client1.emit('create_room');
-    //   client1.on('room_created', (response) => {
-    //     roomId = response.roomId;
-    //     client1.emit('join_room', { roomId, playerName: player1.name });
-    //   });
-    //
-    //   client1.on('room_joined', (response) => {
-    //     expect(response.success).toBe(true);
-    //     playersJoined++;
-    //     if (playersJoined === 1) {
-    //       client2.emit('join_room', { roomId, playerName: player2.name });
-    //     }
-    //   });
-    //
-    //   client1.on('game_started', (roomState: GameRoomState) => {
-    //     initialPlayerTurn = roomState.players[roomState.currentPlayerIndex];
-    //     nextPlayerTurn = roomState.players[(roomState.currentPlayerIndex + 1) % roomState.players.length];
-    //
-    //     // Determine which client is the initial player and emit the move
-    //     const activeClient = (initialPlayerTurn.name === player1.name) ? client1 : client2;
-    //     activeClient.emit('submit_move', {
-    //       roomId,
-    //       player: initialPlayerTurn,
-    //       connectedPlayer: nextPlayerTurn
-    //     });
-    //   });
-    //
-    //   client1.on('turn_changed', (player: Player) => {
-    //     expect(player.name).toBe(nextPlayerTurn.name);
-    //     expect(mockValidateMove).toHaveBeenCalledTimes(1);
-    //     done();
-    //   });
-    // });
-
-    // it("should not switch turns after an invalid move", (done) => {
-    //   let roomId: string;
-    //   let initialPlayerTurn: Player;
-    //   mockValidateMove.mockResolvedValue(false); // Mock invalid move
-    //   let playersJoined = 0;
-    //
-    //   client1.emit('create_room');
-    //   client1.on('room_created', (response) => {
-    //     roomId = response.roomId;
-    //     client1.emit('join_room', { roomId, playerName: player1.name });
-    //   });
-    //
-    //   client1.on('room_joined', (response) => {
-    //     expect(response.success).toBe(true);
-    //     playersJoined++;
-    //     if (playersJoined === 1) {
-    //       client2.emit('join_room', { roomId, playerName: player2.name });
-    //     }
-    //   });
-    //
-    //   client1.on('game_started', (roomState: GameRoomState) => {
-    //     initialPlayerTurn = roomState.players[roomState.currentPlayerIndex];
-    //
-    //     const activeClient = (initialPlayerTurn.name === player1.name) ? client1 : client2;
-    //     const otherPlayer = (initialPlayerTurn.name === player1.name) ? player2 : player1;
-    //
-    //     activeClient.emit('submit_move', {
-    //       roomId,
-    //       player: initialPlayerTurn,
-    //       connectedPlayer: otherPlayer
-    //     });
-    //   });
-    //
-    //   // Listen for move_submitted response to ensure it was rejected
-    //   client1.on('move_submitted', (data) => {
-    //     expect(data.success).toBe(false);
-    //     expect(mockValidateMove).toHaveBeenCalledTimes(1);
-    //   });
-    //
-    //   // Use a timeout to ensure 'turn_changed' is NOT called
-    //   const timeout = setTimeout(() => {
-    //     expect(true).toBe(true); // If we reach here, turn_changed was not called
-    //     done();
-    //   }, 1000); // A short delay to allow for any unexpected 'turn_changed'
-    //
-    //   client1.on('turn_changed', () => {
-    //     clearTimeout(timeout); // Clear the timeout if 'turn_changed' is erroneously called
-    //     done(new Error('Turn should not have changed after an invalid move.'));
-    //   });
-    // });
-
     it("should end the game if a player times out", (done) => {
       let roomId: string;
       let gameStarted = false;
@@ -351,7 +252,6 @@ describe("API Server", () => {
       client1.on("game_started", () => {
         if (!gameStarted) {
           gameStarted = true;
-          // Do nothing to simulate a timeout
         }
       });
 
@@ -360,7 +260,7 @@ describe("API Server", () => {
         expect(data.reason).toContain("timed out");
         done();
       });
-    }, 5000); // Uses TURN_TIMEOUT_MS=1000 (set via env at top of file)
+    }, 5000);
 
     it("should end the game if a player disconnects", (done) => {
       let roomId: string;
@@ -384,7 +284,7 @@ describe("API Server", () => {
       client1.on("game_started", () => {
         if (!gameStarted) {
           gameStarted = true;
-          client2.disconnect(); // Disconnect client2
+          client2.disconnect();
         }
       });
 
@@ -393,6 +293,6 @@ describe("API Server", () => {
         expect(data.reason).toContain("disconnected");
         done();
       });
-    }, 5000); // Uses DISCONNECT_GRACE_MS=500 (set via env at top of file)
+    }, 5000);
   });
 });

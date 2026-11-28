@@ -4,7 +4,6 @@ import { MatchEngine } from "../../../services/match/MatchEngine";
 import { registerGameHandlers } from "../../handlers/game";
 import { SubmitMoveRequest, Player, GameRoomState, RematchRequest } from "@repo/types";
 
-// Mock socketAuth module
 vi.mock("../../../socketAuth", () => ({
   verifySessionToken: vi.fn(),
   normalizePlayerName: vi.fn((name: string) => name.trim()),
@@ -148,8 +147,6 @@ describe("Game Handlers", () => {
     });
 
     it("should reject when it's not the player's turn", async () => {
-      // Turn order is a game-state invariant owned by MatchEngine.applyMove,
-      // so the handler authorizes identity and delegates.
       mockVerifySessionToken.mockReturnValueOnce({
         roomId: mockRoomId,
         playerId: 1,

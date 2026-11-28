@@ -27,7 +27,6 @@ export function registerMatchmakingHandlers(
     let selectedRoomId: string | null = null;
     let joinedExisting = false;
 
-    // Find an available public room
     if (!friendsOnly) {
       selectedRoomId = matchEngine.findAvailablePublicRoom(normalizedName);
       if (selectedRoomId) {
@@ -35,7 +34,6 @@ export function registerMatchmakingHandlers(
       }
     }
 
-    // Fallback: create a new room
     if (!selectedRoomId) {
       selectedRoomId = generateRoomId();
       matchEngine.createRoom(selectedRoomId, friendsOnly);
@@ -43,7 +41,6 @@ export function registerMatchmakingHandlers(
 
     const room = matchEngine.getRoom(selectedRoomId)!;
 
-    // Validate room capacity and name uniqueness
     if (
       room.players.length >= 2 &&
       !room.players.some(
@@ -71,7 +68,6 @@ export function registerMatchmakingHandlers(
       return;
     }
 
-    // --- join / create player ----------------------------------------------
     socket.join(selectedRoomId);
 
     const player: Player = {

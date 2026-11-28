@@ -167,12 +167,6 @@ export class MatchEngine {
     this.socketBindings.handleDisconnect(socketId);
   }
 
-  /**
-   * Creates a human-vs-CPU room and registers the bot's difficulty so the
-   * engine can drive its turns internally. Not persisted until `start()`:
-   * callers start CPU games immediately, so a pre-start snapshot would be
-   * overwritten right away.
-   */
   createCpuGame(
     roomId: string,
     humanPlayerName: string,

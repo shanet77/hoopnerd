@@ -10,11 +10,6 @@ export function registerGameHandlers(
 ): void {
   const authorizer = new SessionAuthorizer(matchEngine);
 
-  // ---------------------------------------------------------------------------
-  // submit_move
-  // ---------------------------------------------------------------------------
-  // Identity is resolved here; every game-state rule (is it your turn, was the
-  // player already used, is the connection valid) is enforced by the engine.
   socket.on("submit_move", async (data: SubmitMoveRequest) => {
     let actor;
     try {

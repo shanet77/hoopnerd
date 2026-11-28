@@ -6,10 +6,6 @@ import type { ApiError } from "@repo/types";
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 export const RATE_LIMIT_MAX = 60;
 
-/**
- * Resolves the per-IP request budget from the `RATE_LIMIT_MAX` environment
- * variable, falling back to the default for unset or invalid values.
- */
 export const parseRateLimitMax = (raw: string | undefined): number => {
   if (raw === undefined) return RATE_LIMIT_MAX;
   const parsed = Number.parseInt(raw, 10);
@@ -41,10 +37,6 @@ export const hasInternalToken = (
 
 const EXEMPT_PATHS = new Set(["/health", "/api/version"]);
 
-/**
- * Health checks, the version probe, and CORS preflight requests do not count
- * against the per-IP budget.
- */
 export const isRateLimitExempt = (req: Request): boolean => {
   if (req.method === "OPTIONS") return true;
   const path = req.originalUrl.split("?")[0];
@@ -57,10 +49,6 @@ export type RateLimiterOptions = {
   internalToken?: string;
 };
 
-/**
- * Per-IP limiter for the HTTP API. Mounted under `/api`, so Socket.IO and
- * `/health` are excluded by path.
- */
 export const createRateLimiter = (options: RateLimiterOptions = {}) =>
   rateLimit({
     windowMs: options.windowMs ?? RATE_LIMIT_WINDOW_MS,

@@ -33,9 +33,6 @@ type CreateServerDependencies = {
 
 const DEFAULT_OPENAPI_SPEC_FILE = path.resolve(__dirname, "../openapi.yaml");
 
-/**
- * Composition root – wires all dependencies together.
- */
 export const createServer = (
   dependencies: CreateServerDependencies = {},
 ): {
@@ -43,7 +40,6 @@ export const createServer = (
   server: HttpServer;
   matchEngine: MatchEngine;
   soloEngine: SoloEngine;
-  /** Preloads in-memory caches so the first game doesn't pay for them. */
   warmUp: () => Promise<void>;
 } => {
   const app = express();
@@ -120,7 +116,6 @@ export const createServer = (
 
   const io = createSocketIOServer(server, allowedOrigins);
 
-  // CPU mode (enabled by default, disable with ENABLE_CPU_MODE=false)
   const enableCpuMode = process.env.ENABLE_CPU_MODE !== "false";
   const matchEngine = new MatchEngine({
     players,
@@ -145,10 +140,6 @@ export const createServer = (
   };
 };
 
-/**
- * Postgres-backed repositories, with teammate/connection queries served from
- * an in-memory roster graph (roster data only changes when the seed runs).
- */
 function createProductionRepositories(): {
   repositories: Repositories;
   warmUp: () => Promise<void>;

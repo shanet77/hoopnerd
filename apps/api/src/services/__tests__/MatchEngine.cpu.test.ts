@@ -43,7 +43,6 @@ describe("MatchEngine CPU turns", () => {
         sink,
         cpuEngine,
       });
-      // Math.random drives both starting index (>= .5 → CPU) and delay.
       vi.spyOn(Math, "random").mockReturnValue(0.9);
       const created = cpuMatchEngine.createCpuGame(
         "CPUROOM",
@@ -85,7 +84,6 @@ describe("MatchEngine CPU turns", () => {
       });
       const { created } = await setupCpuGame();
 
-      // random 0.9 → 200 + 0.9 * 200 = 380ms
       await vi.advanceTimersByTimeAsync(400);
 
       expect(created.room.moves).toHaveLength(1);
@@ -106,7 +104,6 @@ describe("MatchEngine CPU turns", () => {
       });
       expect(room.moves).toHaveLength(2);
 
-      // random 0.9 → 800 + 0.9 * 1200 = 1880ms
       await vi.advanceTimersByTimeAsync(400);
       expect(room.moves).toHaveLength(2);
       await vi.advanceTimersByTimeAsync(1500);

@@ -3,9 +3,6 @@ import type { MatchEngine } from "../services/match/MatchEngine";
 import { verifySessionToken } from "../socketAuth";
 import type { SessionTokenClaims } from "../socketAuth";
 
-/**
- * Standardized error codes for socket identity failures.
- */
 export enum AuthErrorCode {
   INVALID_TOKEN = "AUTH_001",
   SESSION_EXPIRED = "AUTH_002",
@@ -15,10 +12,6 @@ export enum AuthErrorCode {
   ROOM_NOT_FOUND = "AUTH_006",
 }
 
-/**
- * Thrown when a socket cannot be resolved to a trusted actor. Carries the
- * wire code the client sees, so handlers can forward it verbatim.
- */
 export class AuthError extends Error {
   constructor(
     public readonly code: AuthErrorCode,
@@ -29,10 +22,6 @@ export class AuthError extends Error {
   }
 }
 
-/**
- * The verified identity behind a socket event. Handlers consume this instead
- * of casting the socket and reading ad-hoc properties off it.
- */
 export interface ActorContext {
   readonly claims: SessionTokenClaims;
   readonly roomId: string;
@@ -41,23 +30,9 @@ export interface ActorContext {
   readonly room: GameRoomState;
 }
 
-/**
- * Single owner of "who is this socket allowed to act as?".
- *
- * Everything the socket layer needs to know about identity lives here: token
- * verification, the socket-to-identity binding, and room/player resolution.
- * Game *state* rules (whose turn it is, whether a move is legal) are not
- * identity concerns and belong to MatchEngine.
- */
 export class SessionAuthorizer {
   constructor(private readonly matchEngine: MatchEngine) {}
 
-  /**
-   * Verifies a session token without requiring a socket binding.
-   *
-   * Used by join_room, where a returning client presents a token on a socket
-   * that is not bound yet — binding is established as part of re-joining.
-   */
   verifyToken(token: string | undefined): SessionTokenClaims {
     if (!token) {
       throw new AuthError(AuthErrorCode.INVALID_TOKEN, "Session token required");
@@ -71,13 +46,6 @@ export class SessionAuthorizer {
     return claims;
   }
 
-  /**
-   * Resolves the actor for an event, or throws an AuthError.
-   *
-   * Checks, in order: the token is valid, the event targets the room the
-   * token claims, this socket is bound to that exact room+player, the room
-   * still exists, and the player is still in it.
-   */
   authorize(
     socketId: string,
     token: string | undefined,

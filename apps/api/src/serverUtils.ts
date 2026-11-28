@@ -39,17 +39,9 @@ export const isOriginAllowed = (
 
 export const PUBLIC_API_PREFIX = "/api/v1";
 
-/**
- * True only for the public API prefix and its subpaths. Guards against
- * false positives such as "/api/v10".
- */
 export const isPublicApiPath = (path: string): boolean =>
   path === PUBLIC_API_PREFIX || path.startsWith(`${PUBLIC_API_PREFIX}/`);
 
-/**
- * CORS options for the public, read-only API. Any origin, no credentials,
- * read-only methods.
- */
 export const buildPublicCorsConfig = (): CorsOptions => ({
   origin: "*",
   credentials: false,
@@ -57,10 +49,6 @@ export const buildPublicCorsConfig = (): CorsOptions => ({
   exposedHeaders: ["ETag"],
 });
 
-/**
- * Raised by the legacy CORS middleware when a browser origin is not allowed.
- * Carries no response details so the error handler decides the status and body.
- */
 export class DisallowedOriginError extends Error {
   constructor(origin: string) {
     super(`Origin not allowed: ${origin}`);
@@ -68,9 +56,6 @@ export class DisallowedOriginError extends Error {
   }
 }
 
-/**
- * Builds CORS options from the resolved allowed origins list.
- */
 export const buildCorsConfig = (allowedOrigins: string[]): CorsOptions => ({
   origin: (origin, callback) => {
     if (isOriginAllowed(allowedOrigins, origin)) {

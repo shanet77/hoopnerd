@@ -16,9 +16,6 @@ type ApiRouterDependencies = {
 
 export const DEFAULT_PLAYER_SEARCH_LIMIT = 20;
 
-/**
- * Creates an Express router with all HTTP API routes.
- */
 export function createApiRouter(dependencies: ApiRouterDependencies): Router {
   const router = Router();
   const { players, stats, solo, search } = dependencies;

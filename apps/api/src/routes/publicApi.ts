@@ -50,9 +50,6 @@ const SEARCH_ACTIVE_MESSAGE =
 const SEASON_RANGE_MESSAGE =
   'Query parameters "seasonMin" and "seasonMax" must both be four-digit season years when present, and seasonMin must not be later than seasonMax.';
 
-/**
- * Creates the versioned, read-only public API router. Mount at `/api/v1`.
- */
 export function createPublicApiRouter(
   dependencies: PublicApiRouterDependencies,
 ): Router {

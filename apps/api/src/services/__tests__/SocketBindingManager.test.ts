@@ -187,7 +187,6 @@ describe("SocketBindingManager", () => {
       manager.bindSocket("socket-2", "roomA", 1);
       manager.handleDisconnect("socket-2");
 
-      // First timer was cleared by rebind; second timer needs its full grace
       vi.advanceTimersByTime(defaultGraceMs - 50);
       expect(onExpiredMock).not.toHaveBeenCalled();
 
@@ -217,7 +216,6 @@ describe("SocketBindingManager", () => {
     it("should not expire after disconnect+rebind (rebound within grace)", () => {
       manager.bindSocket("s1", "roomA", 1);
       manager.handleDisconnect("s1");
-      // Rebind within grace period
       manager.bindSocket("s2", "roomA", 1);
 
       vi.advanceTimersByTime(defaultGraceMs + 100);
@@ -229,7 +227,6 @@ describe("SocketBindingManager", () => {
       manager.bindSocket("s1", "roomA", 1);
       manager.handleDisconnect("s1");
       manager.bindSocket("s2", "roomA", 1);
-      // Second disconnect, no rebind
       manager.handleDisconnect("s2");
 
       vi.advanceTimersByTime(defaultGraceMs + 100);
