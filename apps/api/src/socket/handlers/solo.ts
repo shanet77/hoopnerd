@@ -5,7 +5,7 @@ import type {
   ResumeSoloRunRequest,
   SubmitSoloMoveRequest,
 } from "@repo/types";
-import type { SoloEngine } from "../../services/SoloEngine";
+import type { SoloEngine } from "../../services/solo/SoloEngine";
 import { issueSoloToken, verifySoloToken } from "../../socketAuth";
 import { requirePlayerName, respondWithError } from "../socketProtocol";
 import { AuthError, AuthErrorCode } from "../SessionAuthorizer";

@@ -1,6 +1,6 @@
 import { Socket } from "socket.io";
 import { CreateCpuGameRequest } from "@repo/types";
-import { MatchEngine } from "../../services/MatchEngine";
+import { MatchEngine } from "../../services/match/MatchEngine";
 import { issueSessionToken } from "../../socketAuth";
 import { requirePlayerName, respondWithError } from "../socketProtocol";
 import { toClientRoom } from "../clientPayload";

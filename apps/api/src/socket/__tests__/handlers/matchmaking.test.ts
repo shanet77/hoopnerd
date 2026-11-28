@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { toClientRoom } from "../../clientPayload";
 import { Socket } from "socket.io";
-import { MatchEngine } from "../../../services/MatchEngine";
+import { MatchEngine } from "../../../services/match/MatchEngine";
 import { registerMatchmakingHandlers } from "../../handlers/matchmaking";
 import { JoinMatchmakingRequest, GameRoomState, Player } from "@repo/types";
 

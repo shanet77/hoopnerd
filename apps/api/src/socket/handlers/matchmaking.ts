@@ -4,7 +4,7 @@ import {
   JoinMatchmakingResponse,
   Player,
 } from "@repo/types";
-import { MatchEngine } from "../../services/MatchEngine";
+import { MatchEngine } from "../../services/match/MatchEngine";
 import { generatePlayerId, issueSessionToken } from "../../socketAuth";
 import { requirePlayerName, respondWithError } from "../socketProtocol";
 import { toClientPlayer, toClientRoom } from "../clientPayload";

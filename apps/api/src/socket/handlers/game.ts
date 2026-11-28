@@ -1,6 +1,6 @@
 import { Socket } from "socket.io";
 import { RematchRequest, SubmitMoveRequest } from "@repo/types";
-import { MatchEngine } from "../../services/MatchEngine";
+import { MatchEngine } from "../../services/match/MatchEngine";
 import { SessionAuthorizer } from "../SessionAuthorizer";
 import { respondWithError } from "../socketProtocol";
 

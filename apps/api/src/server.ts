@@ -9,8 +9,8 @@ import databasePool, {
 import type { Repositories } from "@repo/database";
 import { CpuEngine } from "./services/CpuEngine";
 import { buildAllowedOrigins, buildCorsConfig, buildPublicCorsConfig, DisallowedOriginError, isPublicApiPath, resolveBuildId } from "./serverUtils";
-import { MatchEngine } from "./services/MatchEngine";
-import { SoloEngine } from "./services/SoloEngine";
+import { MatchEngine } from "./services/match/MatchEngine";
+import { SoloEngine } from "./services/solo/SoloEngine";
 import { SocketMatchEventSink } from "./socket/MatchSocketAdapter";
 import { createSocketIOServer, setupSocketIO } from "./socket";
 import { createApiRouter } from "./routes/api";

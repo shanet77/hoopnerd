@@ -1,8 +1,8 @@
 import { Server as SocketIOServer } from "socket.io";
 import { Server as HttpServer } from "http";
 import { Socket } from "socket.io";
-import { MatchEngine } from "../services/MatchEngine";
-import { SoloEngine } from "../services/SoloEngine";
+import { MatchEngine } from "../services/match/MatchEngine";
+import { SoloEngine } from "../services/solo/SoloEngine";
 import { registerRoomHandlers } from "./handlers/room";
 import { registerMatchmakingHandlers } from "./handlers/matchmaking";
 import { registerGameHandlers } from "./handlers/game";

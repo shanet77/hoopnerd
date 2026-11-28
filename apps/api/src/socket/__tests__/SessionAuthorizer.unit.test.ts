@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import type { GameRoomState, Player } from "@repo/types";
-import type { MatchEngine } from "../../services/MatchEngine";
+import type { MatchEngine } from "../../services/match/MatchEngine";
 import { issueSessionToken } from "../../socketAuth";
 import {
   AuthError,

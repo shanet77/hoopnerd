@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import type { Player } from "@repo/types";
-import { SoloEngine } from "../SoloEngine";
+import { SoloEngine } from "../solo/SoloEngine";
 
 type Mockify<T> = { [K in keyof T]: ReturnType<typeof vi.fn> };
 

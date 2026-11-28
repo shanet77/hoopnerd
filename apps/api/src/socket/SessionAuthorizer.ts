@@ -1,5 +1,5 @@
 import type { GameRoomState, Player } from "@repo/types";
-import type { MatchEngine } from "../services/MatchEngine";
+import type { MatchEngine } from "../services/match/MatchEngine";
 import { verifySessionToken } from "../socketAuth";
 import type { SessionTokenClaims } from "../socketAuth";
 

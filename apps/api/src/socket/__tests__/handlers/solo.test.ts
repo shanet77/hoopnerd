@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach, vi } from "vitest";
 import { Socket } from "socket.io";
 import { registerSoloGameHandlers } from "../../handlers/solo";
-import type { SoloEngine } from "../../../services/SoloEngine";
+import type { SoloEngine } from "../../../services/solo/SoloEngine";
 
 vi.mock("../../../socketAuth", () => ({
   issueSoloToken: vi.fn(() => "mock-solo-token"),

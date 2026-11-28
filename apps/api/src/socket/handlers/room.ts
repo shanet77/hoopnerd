@@ -4,7 +4,7 @@ import {
   LeaveRoomRequest,
   Player,
 } from "@repo/types";
-import { MatchEngine } from "../../services/MatchEngine";
+import { MatchEngine } from "../../services/match/MatchEngine";
 import { generatePlayerId, issueSessionToken } from "../../socketAuth";
 import { SessionAuthorizer } from "../SessionAuthorizer";
 import { toClientPlayer, toClientRoom } from "../clientPayload";

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { Socket } from "socket.io";
-import { MatchEngine } from "../../../services/MatchEngine";
+import { MatchEngine } from "../../../services/match/MatchEngine";
 import { registerGameHandlers } from "../../handlers/game";
 import { SubmitMoveRequest, Player, GameRoomState, RematchRequest } from "@repo/types";
 

@@ -1,5 +1,5 @@
 import type { GameRoomState, Player } from "@repo/types";
-import type { MatchEvent } from "../services/MatchEngine";
+import type { MatchEvent } from "../services/match/MatchEngine";
 
 export const toClientPlayer = ({
   socketId: _socketId,

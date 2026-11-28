@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach, vi } from "vitest";
 import { Socket } from "socket.io";
 import { registerCpuGameHandlers } from "../../handlers/cpu";
-import { MatchEngine } from "../../../services/MatchEngine";
+import { MatchEngine } from "../../../services/match/MatchEngine";
 
 vi.mock("../../../socketAuth", () => ({
   generatePlayerId: vi.fn(() => 42),

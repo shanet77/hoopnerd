@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { MatchEngine } from "../MatchEngine";
+import { MatchEngine } from "../match/MatchEngine";
 import type { Player, GameRoomState } from "@repo/types";
 import {
   buildActiveRoom,

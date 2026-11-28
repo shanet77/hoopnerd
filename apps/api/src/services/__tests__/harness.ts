@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import type { GameRoomState, Player } from "@repo/types";
-import { MatchEngine, MatchEvent, MatchEventSink } from "../MatchEngine";
+import { MatchEngine, MatchEvent, MatchEventSink } from "../match/MatchEngine";
 
 export class RecordingSink implements MatchEventSink {
   events: MatchEvent[] = [];

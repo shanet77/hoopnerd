@@ -1,5 +1,5 @@
 import { Server as SocketIOServer } from "socket.io";
-import type { MatchEvent, MatchEventSink } from "../services/MatchEngine";
+import type { MatchEvent, MatchEventSink } from "../services/match/MatchEngine";
 import { toClientEventPayload } from "./clientPayload";
 
 /**
