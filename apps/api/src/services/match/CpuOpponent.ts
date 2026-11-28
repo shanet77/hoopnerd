@@ -1,4 +1,4 @@
-import type { CpuDifficulty, GameRoomState, Player } from "@repo/types";
+import type { GameRoomState, Player } from "@repo/types";
 import type { CpuEngine } from "../CpuEngine";
 import type { MatchEvent, MoveOutcome } from "./events";
 
@@ -7,20 +7,13 @@ export interface DelayRange {
   max: number;
 }
 
-/** Simulated "thinking" time so CPU moves don't land instantly. */
 export const CPU_THINKING_DELAY_MS: DelayRange = { min: 800, max: 2000 };
-/**
- * The opening move gets a short delay: when the CPU starts, the human is
- * waiting to play, and the board has only just appeared.
- */
 export const CPU_OPENING_DELAY_MS: DelayRange = { min: 200, max: 400 };
 
 export interface CpuOpponentDependencies {
   cpuEngine?: CpuEngine;
   getRoom: (roomId: string) => GameRoomState | undefined;
-  getCpuGame: (
-    roomId: string,
-  ) => { cpuPlayer: Player; difficulty: CpuDifficulty } | undefined;
+  getCpuGame: (roomId: string) => { cpuPlayer: Player } | undefined;
   applyMove: (
     roomId: string,
     playerId: number,
@@ -71,7 +64,6 @@ export class CpuOpponent {
         this.deps.cpuEngine.getBestMove(
           lastPlayer,
           Array.from(usedPlayerIds),
-          game.difficulty,
           roomState.seasonYearMin,
           roomState.seasonYearMax,
         ),

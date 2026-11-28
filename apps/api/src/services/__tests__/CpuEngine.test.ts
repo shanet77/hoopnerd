@@ -46,18 +46,18 @@ describe("CpuEngine", () => {
     it("returns null when no candidates available", async () => {
       mockRepo.getValidCandidates.mockResolvedValue([]);
 
-      const result = await engine.getBestMove(lastPlayer, [1, 2, 3], "easy");
+      const result = await engine.getBestMove(lastPlayer, [1, 2, 3]);
 
       expect(result).toBeNull();
     });
 
-    describe("easy difficulty", () => {
+    describe("random selection", () => {
       it("returns a random valid candidate", async () => {
         mockRepo.getValidCandidates.mockResolvedValue(candidates);
 
         const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0.5);
 
-        const result = await engine.getBestMove(lastPlayer, usedIds, "easy");
+        const result = await engine.getBestMove(lastPlayer, usedIds);
 
         expect(result).not.toBeNull();
         expect(candidates).toContainEqual(result);
@@ -69,7 +69,7 @@ describe("CpuEngine", () => {
       it("never returns an already-used player", async () => {
         mockRepo.getValidCandidates.mockResolvedValue(candidates);
 
-        const result = await engine.getBestMove(lastPlayer, usedIds, "easy");
+        const result = await engine.getBestMove(lastPlayer, usedIds);
 
         expect(result).not.toBeNull();
         expect(usedIds).not.toContain(result!.id);
@@ -81,7 +81,7 @@ describe("CpuEngine", () => {
         const singleCandidate = [candidates[0]];
         mockRepo.getValidCandidates.mockResolvedValue(singleCandidate);
 
-        const result = await engine.getBestMove(lastPlayer, usedIds, "easy");
+        const result = await engine.getBestMove(lastPlayer, usedIds);
 
         expect(result).toEqual(singleCandidate[0]);
       });
@@ -92,7 +92,6 @@ describe("CpuEngine", () => {
         const result = await engine.getBestMove(
           lastPlayer,
           [...usedIds, 2, 3, 4],
-          "easy",
         );
 
         expect(result).toBeNull();
@@ -103,7 +102,7 @@ describe("CpuEngine", () => {
       it("passes seasonYearMin/seasonYearMax to getValidCandidates", async () => {
         mockRepo.getValidCandidates.mockResolvedValue(candidates);
 
-        await engine.getBestMove(lastPlayer, usedIds, "easy", 2020, 2023);
+        await engine.getBestMove(lastPlayer, usedIds, 2020, 2023);
 
         expect(mockRepo.getValidCandidates).toHaveBeenCalledWith(
           lastPlayer.id, usedIds, 2020, 2023
