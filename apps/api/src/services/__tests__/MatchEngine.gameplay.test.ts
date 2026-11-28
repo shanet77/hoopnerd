@@ -402,6 +402,66 @@ describe("MatchEngine gameplay", () => {
       expect(result.success).toBe(true);
       expect(result.message).toContain("connected to start");
     });
+
+    it("records only one of two simultaneous submissions", async () => {
+      setPreviousPlayer(room);
+
+      const [first, second] = await Promise.all([
+        engine.applyMove("ROOM1", 1, newPlayer),
+        engine.applyMove("ROOM1", 1, newPlayer),
+      ]);
+
+      expect(first.success).toBe(true);
+      expect(second.success).toBe(false);
+      expect(second.message).toBe("Not your turn.");
+      expect(room.moves).toHaveLength(1);
+      expect(room.currentPlayerIndex).toBe(1);
+      expect(sink.of("turn_changed")).toHaveLength(1);
+    });
+
+    it("rejects a move whose game ended while it was being validated", async () => {
+      setPreviousPlayer(room);
+      let finishValidation: (valid: boolean) => void = () => {};
+      mockRepo.validateMove.mockReturnValue(
+        new Promise<boolean>((resolve) => {
+          finishValidation = resolve;
+        }),
+      );
+
+      const pending = engine.applyMove("ROOM1", 1, newPlayer);
+      await vi.waitFor(() => expect(mockRepo.validateMove).toHaveBeenCalled());
+      engine.forfeit("ROOM1", room.players[1], "Opponent timed out.");
+      finishValidation(true);
+      const result = await pending;
+
+      expect(result.success).toBe(false);
+      expect(result.message).toBe("Game is not active.");
+      expect(room.moves).toHaveLength(0);
+      expect(room.lastConnectedPlayer).toEqual(PREVIOUS_PLAYER);
+      expect(sink.of("turn_changed")).toHaveLength(0);
+    });
+
+    it("rejects a move whose room was replaced while it was being validated", async () => {
+      setPreviousPlayer(room);
+      let finishValidation: (valid: boolean) => void = () => {};
+      mockRepo.validateMove.mockReturnValue(
+        new Promise<boolean>((resolve) => {
+          finishValidation = resolve;
+        }),
+      );
+
+      const pending = engine.applyMove("ROOM1", 1, newPlayer);
+      await vi.waitFor(() => expect(mockRepo.validateMove).toHaveBeenCalled());
+      engine.removePlayer("ROOM1", 1, "left");
+      engine.removePlayer("ROOM1", 2, "left");
+      const replacement = buildActiveRoom(engine);
+      finishValidation(true);
+      const result = await pending;
+
+      expect(result.success).toBe(false);
+      expect(replacement.moves).toHaveLength(0);
+      expect(replacement.currentPlayerIndex).toBe(0);
+    });
   });
 
   describe("forfeit", () => {

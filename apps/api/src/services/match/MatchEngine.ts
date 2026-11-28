@@ -5,7 +5,8 @@ import { IdleSweeper } from "../persistence/IdleSweeper";
 import { CpuOpponent } from "./CpuOpponent";
 import type { MatchEngineDependencies, MatchEvent, MoveOutcome } from "./events";
 import { MatchPersistence } from "./MatchPersistence";
-import { MatchRules } from "./MatchRules";
+import { KeyedSerialQueue } from "./KeyedSerialQueue";
+import { MatchRules, type MoveRejection } from "./MatchRules";
 import { RoomRegistry } from "./roomRegistry";
 import { TurnController } from "./TurnController";
 
@@ -30,6 +31,7 @@ export class MatchEngine {
   private readonly turnTimeoutMs: number;
   private readonly lobbyIdleTtlMs: number;
   private readonly sweeper: IdleSweeper<GameRoomState>;
+  private readonly moveQueue = new KeyedSerialQueue();
   private roomActivity = new Map<string, number>();
 
   constructor(private deps: MatchEngineDependencies) {
@@ -232,11 +234,17 @@ export class MatchEngine {
     return true;
   }
 
-  /**
-   * Single validation + progression path for both human and CPU moves.
-   * Emits the resulting match events and advances the turn on success.
-   */
-  async applyMove(
+  applyMove(
+    roomId: string,
+    playerId: number,
+    submittedPlayer: Pick<Player, "id">,
+  ): Promise<MoveOutcome> {
+    return this.moveQueue.run(roomId, () =>
+      this.applyMoveExclusively(roomId, playerId, submittedPlayer),
+    );
+  }
+
+  private async applyMoveExclusively(
     roomId: string,
     playerId: number,
     submittedPlayer: Pick<Player, "id">,
@@ -249,26 +257,23 @@ export class MatchEngine {
       connectedPlayer,
     );
     if (!room || !connectedPlayer || rejection) {
-      return this.rejectMove(
-        roomId,
-        room,
-        rejection?.message ?? "Game is not active.",
-        rejection
-          ? {
-              errorPlayer: rejection.errorPlayer,
-              expectedPlayer: rejection.expectedPlayer,
-            }
-          : undefined,
-      );
+      return this.rejectWith(roomId, room, rejection);
     }
 
     const resolved = await this.rules.resolveConnection(room, connectedPlayer);
     if ("rejection" in resolved) {
-      return this.rejectMove(roomId, room, resolved.rejection.message, {
-        errorPlayer: resolved.rejection.errorPlayer,
-        expectedPlayer: resolved.rejection.expectedPlayer,
-      });
+      return this.rejectWith(roomId, room, resolved.rejection);
     }
+
+    const currentRoom = this.registry.getRoom(roomId);
+    const staleRejection =
+      currentRoom === room
+        ? this.rules.checkPreconditions(room, playerId, connectedPlayer)
+        : { message: "Game is not active." };
+    if (staleRejection) {
+      return this.rejectWith(roomId, currentRoom, staleRejection);
+    }
+
     if (resolved.connection) {
       room.connections.push(resolved.connection);
     }
@@ -421,6 +426,20 @@ export class MatchEngine {
     return player
       ? { id: player.id, name: player.name, position: player.position }
       : null;
+  }
+
+  private rejectWith(
+    roomId: string,
+    room: GameRoomState | undefined,
+    rejection: MoveRejection | null,
+  ): MoveOutcome {
+    if (!rejection) {
+      return this.rejectMove(roomId, room, "Game is not active.");
+    }
+    return this.rejectMove(roomId, room, rejection.message, {
+      errorPlayer: rejection.errorPlayer,
+      expectedPlayer: rejection.expectedPlayer,
+    });
   }
 
   private rejectMove(
