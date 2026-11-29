@@ -218,6 +218,62 @@ describe("Solo streak mode (end-to-end)", () => {
     expect(response.streak).toBe(0);
   });
 
+  it("persists the roster player rather than forged client fields", async () => {
+    const created = await createRun();
+    const runId = created.runState.roomId;
+    const runToken = created.runToken;
+    const starterId = created.runState.startingPlayer.id;
+    const neighbor = playerById(
+      firstUnusedNeighbor(starterId, new Set([starterId]))!,
+    );
+
+    const response = await emitAndWait<any>(
+      client,
+      "submit_solo_move",
+      {
+        runId,
+        runToken,
+        connectedPlayer: { ...neighbor, name: "Forged", position: "XX" },
+      },
+      "solo_move_result",
+    );
+
+    expect(response.success).toBe(true);
+    expect(response.move).toEqual({
+      playerId: neighbor.id,
+      playerName: neighbor.name,
+      position: neighbor.position,
+    });
+    expect(response.message).not.toContain("Forged");
+
+    const resumed = await emitAndWait<any>(
+      client,
+      "resume_solo_run",
+      { runId, runToken },
+      "solo_run_resumed",
+    );
+    expect(resumed.runState.lastConnectedPlayer).toEqual(neighbor);
+  });
+
+  it("rejects an unknown player id and keeps the run alive", async () => {
+    const created = await createRun();
+
+    const response = await emitAndWait<any>(
+      client,
+      "submit_solo_move",
+      {
+        runId: created.runState.roomId,
+        runToken: created.runToken,
+        connectedPlayer: { id: 987654, name: "Ghost", position: "G" },
+      },
+      "solo_move_result",
+    );
+
+    expect(response.success).toBe(false);
+    expect(response.ended).toBeUndefined();
+    expect(response.message).toMatch(/unknown player/i);
+  });
+
   it("resumes a run with its token and rejects stale ones", async () => {
     const created = await createRun();
     const runId = created.runState.roomId;

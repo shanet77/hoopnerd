@@ -8,6 +8,9 @@ const starter: Player = { id: 1, name: "Tim Duncan", position: "PF" };
 const teammate: Player = { id: 2, name: "Tony Parker", position: "PG" };
 const teammate2: Player = { id: 3, name: "Manu Ginobili", position: "SG" };
 const outsider: Player = { id: 99, name: "Michael Jordan", position: "SG" };
+const playersById = new Map(
+  [starter, teammate, teammate2, outsider].map((p) => [p.id, p]),
+);
 
 describe("SoloEngine", () => {
   let engine: SoloEngine;
@@ -20,6 +23,7 @@ describe("SoloEngine", () => {
       validateMove: vi.fn().mockResolvedValue(true),
       getConnectionDetails: vi.fn().mockResolvedValue(null),
       hasAnyValidMove: vi.fn().mockResolvedValue(true),
+      getPlayerById: vi.fn(async (id: number) => playersById.get(id) ?? null),
       recordSoloRun: vi
         .fn()
         .mockResolvedValue({ bestStreak: 0, isNewBest: true }),
@@ -192,6 +196,69 @@ describe("SoloEngine", () => {
 
       expect(outcome.success).toBe(false);
       expect(outcome.message).toMatch(/already ended/i);
+    });
+
+    it("records the server roster player instead of the submitted fields", async () => {
+      const run = (await createRun())!;
+      const forged = { id: teammate.id, name: "<b>Forged</b>", position: "XX" };
+
+      const outcome = await engine.submitMove(run.roomId, "user-1", forged);
+
+      expect(mockRepo.getPlayerById).toHaveBeenCalledWith(teammate.id);
+      expect(outcome.message).toContain(teammate.name);
+      expect(outcome.message).not.toContain("Forged");
+      expect(run.moves).toEqual([
+        {
+          playerId: teammate.id,
+          playerName: teammate.name,
+          position: teammate.position,
+        },
+      ]);
+      expect(run.lastConnectedPlayer).toEqual(teammate);
+    });
+
+    it("rejects an unknown player id without ending the run", async () => {
+      const run = (await createRun())!;
+
+      const outcome = await engine.submitMove(run.roomId, "user-1", {
+        id: 12345,
+      });
+
+      expect(outcome.success).toBe(false);
+      expect(outcome.ended).toBeUndefined();
+      expect(outcome.message).toMatch(/unknown player/i);
+      expect(run.gameCompleted).toBe(false);
+      expect(run.moves).toHaveLength(0);
+      expect(mockRepo.validateMove).not.toHaveBeenCalled();
+      expect(mockRepo.recordSoloRun).not.toHaveBeenCalled();
+    });
+
+    it.each([undefined, { id: 0 }, { id: -3 }, { id: 2.5 }, { id: "2" }])(
+      "rejects a malformed player %j without a lookup",
+      async (submitted) => {
+        const run = (await createRun())!;
+
+        const outcome = await engine.submitMove(
+          run.roomId,
+          "user-1",
+          submitted as any,
+        );
+
+        expect(outcome.success).toBe(false);
+        expect(outcome.message).toMatch(/unknown player/i);
+        expect(mockRepo.getPlayerById).not.toHaveBeenCalled();
+        expect(run.gameCompleted).toBe(false);
+      },
+    );
+
+    it("accepts another move after rejecting an unknown player", async () => {
+      const run = (await createRun())!;
+      await engine.submitMove(run.roomId, "user-1", { id: 12345 });
+
+      const outcome = await engine.submitMove(run.roomId, "user-1", teammate);
+
+      expect(outcome.success).toBe(true);
+      expect(outcome.streak).toBe(1);
     });
 
     it("rejects concurrent submissions while one is in flight", async () => {

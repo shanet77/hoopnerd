@@ -6,6 +6,7 @@ import type {
 } from "@repo/types";
 import { hasPlayerBeenUsed } from "../../serverUtils";
 import { IdleSweeper } from "../persistence/IdleSweeper";
+import { findRosterPlayer } from "../players/findRosterPlayer";
 import { ConnectionSolver } from "../puzzle/ConnectionSolver";
 import { DailyPuzzleService } from "../puzzle/DailyPuzzle";
 import { PuzzleGenerator } from "../puzzle/PuzzleGenerator";
@@ -149,7 +150,7 @@ export class SoloEngine {
   async submitMove(
     runId: string,
     userId: string,
-    connectedPlayer: Player,
+    submittedPlayer: Pick<Player, "id">,
   ): Promise<SoloMoveOutcome> {
     const entry = this.runs.get(runId);
     if (!entry) {
@@ -174,6 +175,14 @@ export class SoloEngine {
 
     entry.pending = true;
     try {
+      const connectedPlayer = await findRosterPlayer(
+        this.deps.players,
+        submittedPlayer,
+      );
+      if (!connectedPlayer) {
+        return { success: false, message: "Unknown player." };
+      }
+
       entry.lastActivityAt = Date.now();
       const run = entry.run;
 
