@@ -110,7 +110,8 @@ interface TransactionDataset {
 }
 
 const TRANSACTIONS_2025_26: TransactionDataset = { file: 'transactions_2025-26.txt', seasonYear: 2026 };
-const TRANSACTION_DATASETS: readonly TransactionDataset[] = [TRANSACTIONS_2025_26];
+const TRANSACTIONS_2026_27: TransactionDataset = { file: 'transactions_2026-27.txt', seasonYear: 2027 };
+const TRANSACTION_DATASETS: readonly TransactionDataset[] = [TRANSACTIONS_2025_26, TRANSACTIONS_2026_27];
 
 async function ingestTransactions({ file, seasonYear }: TransactionDataset): Promise<void> {
   const filePath = path.join(datasetsDir, file);
@@ -274,9 +275,13 @@ if (require.main === module) {
 }
 
 export {
+  parseTransactionLine,
+  isDateHeader,
+  resolveTeamAbbreviation,
   ingestTransactions,
   ingestOffseasonTransactions,
   TRANSACTIONS_2025_26,
+  TRANSACTIONS_2026_27,
   TRANSACTION_DATASETS,
 };
 export type { TransactionDataset };

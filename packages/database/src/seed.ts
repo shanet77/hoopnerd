@@ -7,6 +7,7 @@ import {
   ingestTransactions,
   ingestOffseasonTransactions,
   TRANSACTIONS_2025_26,
+  TRANSACTIONS_2026_27,
 } from './ingestTransactions';
 import { splitTeamName } from './teamName';
 import { runMigrations } from './migrate';
@@ -179,6 +180,9 @@ async function seedDatabase() {
 
     console.log('Starting 2026 offseason ingestion...');
     await ingestOffseasonTransactions(2027);
+
+    console.log('Starting 2026-27 in-season transaction ingestion...');
+    await ingestTransactions(TRANSACTIONS_2026_27);
 
     const normalized = await withTransaction((client) => normalizeTeams(client, getTeamName));
     console.log(
