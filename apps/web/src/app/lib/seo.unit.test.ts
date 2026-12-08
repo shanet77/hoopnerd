@@ -77,7 +77,11 @@ describe("buildSitemap", () => {
   it("lists only indexable pages", () => {
     const urls = buildSitemap("https://example.com").map((entry) => entry.url);
 
-    expect(urls).toEqual(["https://example.com", "https://example.com/solo"]);
+    expect(urls).toEqual([
+      "https://example.com",
+      "https://example.com/solo",
+      "https://example.com/played-together",
+    ]);
   });
 
   it("adds a page for every player", () => {
@@ -89,6 +93,7 @@ describe("buildSitemap", () => {
     expect(urls).toEqual([
       "https://example.com",
       "https://example.com/solo",
+      "https://example.com/played-together",
       "https://example.com/players/lebron-james",
       "https://example.com/players/kobe-bryant",
     ]);

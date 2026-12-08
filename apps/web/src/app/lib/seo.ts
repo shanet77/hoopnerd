@@ -98,6 +98,7 @@ export function buildSitemap(
   return [
     { url: siteUrl, changeFrequency: "daily" },
     { url: `${siteUrl}/solo`, changeFrequency: "daily" },
+    { url: `${siteUrl}/played-together`, changeFrequency: "monthly" },
     ...players.map(
       ({ slug }): MetadataRoute.Sitemap[number] => ({
         url: `${siteUrl}/players/${slug}`,

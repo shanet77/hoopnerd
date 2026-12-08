@@ -1,6 +1,7 @@
 "use client";
 
-import { LoaderCircle, Zap, Bot, User } from "lucide-react";
+import Link from "next/link";
+import { LoaderCircle, Zap, Bot, User, Search } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { FeedbackBanner } from "@repo/ui/feedback-banner";
 import { SocketProvider } from "./lib/socket";
@@ -185,6 +186,22 @@ function LobbyPage({
 							onCreateRoom={() => handleCreateRoom(true)}
 							onJoinRoom={handleJoinRoom}
 						/>
+					</section>
+
+					<section className="py-5 space-y-3">
+						<div className="flex items-center gap-2">
+							<Search className="h-4 w-4 text-basketball" aria-hidden="true" />
+							<h2 className="text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
+								Teammate Lookup
+							</h2>
+						</div>
+						<Link
+							href="/played-together"
+							className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-gray-300 bg-gray-100 px-6 py-3 font-bold text-gray-700 transition-all duration-150 hover:border-gray-400 hover:bg-white active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:border-gray-500 dark:hover:bg-gray-600"
+						>
+							<Search className="h-5 w-5" aria-hidden="true" />
+							Did They Play Together?
+						</Link>
 					</section>
 
 					<section className="py-5">
