@@ -35,7 +35,7 @@ export function TeammateVerdict({ player, other, result }: TeammateVerdictProps)
       <p className="font-title text-4xl font-bold uppercase tracking-tight">
         {playedTogether ? "Yes" : "No"}
       </p>
-      <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+      <p className="sr-only">
         {describeVerdict(player.name, other.name, playedTogether)}
       </p>
       {shared.length > 0 && (

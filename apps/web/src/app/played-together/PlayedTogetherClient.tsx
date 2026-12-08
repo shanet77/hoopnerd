@@ -39,9 +39,6 @@ type CheckState =
   | { status: "done"; result: TeammateCheckResult }
   | { status: "error" };
 
-const headingClass =
-  "text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400";
-
 export default function PlayedTogetherClient({
   apiHost = DEFAULT_API_HOST,
   checkTeammates = defaultCheckTeammates,
@@ -85,10 +82,10 @@ export default function PlayedTogetherClient({
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
+            aria-label="Back to lobby"
+            className="rounded-lg p-2 text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Lobby
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </Link>
           <ThemeToggle />
         </div>
@@ -98,24 +95,19 @@ export default function PlayedTogetherClient({
           <h1 className="font-title text-4xl font-bold text-gray-800 dark:text-gray-100 tracking-tight uppercase">
             Played Together?
           </h1>
-          <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-            Pick two NBA players to see if they were ever teammates
-          </p>
         </div>
 
-        <section className="space-y-3" aria-label="Players to compare">
-          <h2 className={headingClass}>Player 1</h2>
+        <section className="space-y-3" aria-label="Players">
           <PlayerSlot
             apiHost={apiHost}
-            label="Search first player"
+            label="Player 1"
             player={player}
             autoFocus
             onChange={choose(setPlayer)}
           />
-          <h2 className={`${headingClass} pt-2`}>Player 2</h2>
           <PlayerSlot
             apiHost={apiHost}
-            label="Search second player"
+            label="Player 2"
             player={other}
             onChange={choose(setOther)}
           />
@@ -123,7 +115,7 @@ export default function PlayedTogetherClient({
 
         {samePlayer && (
           <FeedbackBanner variant="warning">
-            Pick two different players.
+            Same player
           </FeedbackBanner>
         )}
 
@@ -137,7 +129,7 @@ export default function PlayedTogetherClient({
           {check.status === "checking" ? (
             <span className="inline-flex items-center justify-center gap-2">
               <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
-              Checking...
+              <span className="sr-only">Checking</span>
             </span>
           ) : (
             <span className="inline-flex items-center justify-center gap-2">
@@ -149,7 +141,7 @@ export default function PlayedTogetherClient({
 
         {check.status === "error" && (
           <FeedbackBanner variant="error">
-            Couldn&apos;t check those players. Try again.
+            Something went wrong
           </FeedbackBanner>
         )}
 

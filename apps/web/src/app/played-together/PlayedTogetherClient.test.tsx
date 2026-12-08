@@ -67,10 +67,10 @@ describe("PlayedTogetherClient", () => {
     const button = screen.getByRole("button", { name: "Check" });
     expect(button).toBeDisabled();
 
-    await pick("Search first player", curry);
+    await pick("Player 1", curry);
     expect(button).toBeDisabled();
 
-    await pick("Search second player", durant);
+    await pick("Player 2", durant);
     expect(button).toBeEnabled();
   });
 
@@ -81,8 +81,8 @@ describe("PlayedTogetherClient", () => {
     });
     renderClient(checkTeammates);
 
-    await pick("Search first player", curry);
-    await pick("Search second player", durant);
+    await pick("Player 1", curry);
+    await pick("Player 2", durant);
     fireEvent.click(screen.getByRole("button", { name: "Check" }));
 
     expect(await screen.findByText("Yes")).toBeInTheDocument();
@@ -102,8 +102,8 @@ describe("PlayedTogetherClient", () => {
       }),
     );
 
-    await pick("Search first player", curry);
-    await pick("Search second player", durant);
+    await pick("Player 1", curry);
+    await pick("Player 2", durant);
     fireEvent.click(screen.getByRole("button", { name: "Check" }));
 
     expect(await screen.findByText("No")).toBeInTheDocument();
@@ -117,8 +117,8 @@ describe("PlayedTogetherClient", () => {
       }),
     );
 
-    await pick("Search first player", curry);
-    await pick("Search second player", durant);
+    await pick("Player 1", curry);
+    await pick("Player 2", durant);
     fireEvent.click(screen.getByRole("button", { name: "Check" }));
     await screen.findByText("No");
 
@@ -130,10 +130,10 @@ describe("PlayedTogetherClient", () => {
   it("refuses to compare a player with themselves", async () => {
     renderClient(vi.fn());
 
-    await pick("Search first player", curry);
-    await pick("Search second player", curry);
+    await pick("Player 1", curry);
+    await pick("Player 2", curry);
 
-    expect(screen.getByText("Pick two different players.")).toBeInTheDocument();
+    expect(screen.getByText("Same player")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
   });
 
@@ -141,12 +141,12 @@ describe("PlayedTogetherClient", () => {
     renderClient(vi.fn<CheckTeammates>().mockRejectedValue(new Error("down")));
     vi.spyOn(console, "error").mockImplementation(() => {});
 
-    await pick("Search first player", curry);
-    await pick("Search second player", durant);
+    await pick("Player 1", curry);
+    await pick("Player 2", durant);
     fireEvent.click(screen.getByRole("button", { name: "Check" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't check those players. Try again.",
+      "Something went wrong",
     );
   });
 });
