@@ -104,8 +104,16 @@ async function upsertTeamId(abbreviation: string): Promise<number> {
   return result.rows[0].id;
 }
 
-async function ingestTransactions(seasonYear: number = 2026): Promise<void> {
-  const filePath = path.join(datasetsDir, 'transactions_2025-26.txt');
+interface TransactionDataset {
+  file: string;
+  seasonYear: number;
+}
+
+const TRANSACTIONS_2025_26: TransactionDataset = { file: 'transactions_2025-26.txt', seasonYear: 2026 };
+const TRANSACTION_DATASETS: readonly TransactionDataset[] = [TRANSACTIONS_2025_26];
+
+async function ingestTransactions({ file, seasonYear }: TransactionDataset): Promise<void> {
+  const filePath = path.join(datasetsDir, file);
   if (!fs.existsSync(filePath)) {
     console.log(`Transactions file not found at ${filePath}. Skipping transaction ingestion.`);
     return;
@@ -175,7 +183,7 @@ async function ingestTransactions(seasonYear: number = 2026): Promise<void> {
   }
 
   console.log(
-    `Transaction ingestion complete. ` +
+    `Transaction ingestion complete for ${file} (season ${seasonYear}). ` +
     `Added ${playersAdded} players, ${rosterEntriesAdded} roster entries. ` +
     `Skipped ${counts.waived} waived, ${counts.draft} draft consideration, ${counts.skipped} unrecognized lines. ` +
     `Processed: ${counts.signed} signed, ${counts.reSigned} re-signed, ${counts.received} received, ` +
@@ -241,9 +249,18 @@ if (require.main === module) {
   const seasonFlag = args.indexOf('--season');
   const seasonYear = seasonFlag >= 0 ? parseInt(args[seasonFlag + 1], 10) : undefined;
 
+  const findDataset = (): TransactionDataset => {
+    const dataset = TRANSACTION_DATASETS.find((candidate) => candidate.seasonYear === seasonYear);
+    if (!dataset) {
+      const known = TRANSACTION_DATASETS.map((candidate) => candidate.seasonYear).join(', ');
+      throw new Error(`No transaction dataset for season ${seasonYear}. Known seasons: ${known}.`);
+    }
+    return dataset;
+  };
+
   const run = args.includes('--offseason')
     ? () => ingestOffseasonTransactions(seasonYear)
-    : () => ingestTransactions(seasonYear ?? 2026);
+    : () => ingestTransactions(findDataset());
 
   run()
     .then(() => {
@@ -256,4 +273,10 @@ if (require.main === module) {
     .finally(() => pool.end());
 }
 
-export { ingestTransactions, ingestOffseasonTransactions };
+export {
+  ingestTransactions,
+  ingestOffseasonTransactions,
+  TRANSACTIONS_2025_26,
+  TRANSACTION_DATASETS,
+};
+export type { TransactionDataset };
