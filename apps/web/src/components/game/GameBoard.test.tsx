@@ -2,7 +2,7 @@ import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { GameRoomState, Player } from "@repo/types";
-import { GameBoard, describeSeasonWindow } from "./GameBoard";
+import { GameBoard } from "./GameBoard";
 
 vi.mock("next-themes", () => ({
   useTheme: () => ({ resolvedTheme: "light" }),
@@ -69,25 +69,12 @@ const defaultProps: React.ComponentProps<typeof GameBoard> = {
   cpuThinking: false,
   gameMessage: "Make your move",
   isCpuOpponent: false,
-  chainSubtitle: "Connect players who shared a team.",
   onSubmitMove: vi.fn().mockResolvedValue({ success: true }),
 };
 
 const renderBoard = (
   overrides: Partial<React.ComponentProps<typeof GameBoard>> = {},
 ) => render(<GameBoard {...defaultProps} {...overrides} />);
-
-describe("describeSeasonWindow", () => {
-  it("names the room season range when one is configured", () => {
-    expect(
-      describeSeasonWindow(buildRoom({ seasonYearMin: 1991, seasonYearMax: 1998 })),
-    ).toBe(" during the 1991–1998 seasons");
-  });
-
-  it("falls back to same-season wording when no range is configured", () => {
-    expect(describeSeasonWindow(buildRoom())).toBe(" in the same season");
-  });
-});
 
 describe("GameBoard move picking", () => {
   it("submits the picked player straight away", async () => {
@@ -165,7 +152,7 @@ describe("GameBoard waiting states", () => {
   it("announces and highlights the card while the CPU is thinking", () => {
     renderBoard({ isMyTurn: false, cpuThinking: true });
 
-    const callout = screen.getByText("CPU is thinking...");
+    const callout = screen.getByText("Thinking...");
     expect(callout).toBeInTheDocument();
     expect(callout.closest('div[class*="bg-brand-50"]')).not.toBeNull();
   });
@@ -177,7 +164,7 @@ describe("GameBoard waiting states", () => {
       activePlayer: buildPlayer({ id: 2, name: "Scottie Pippen" }),
     });
 
-    const callout = screen.getByText("Waiting for Scottie Pippen's move...");
+    const callout = screen.getByText("Waiting for Scottie Pippen...");
     expect(callout).toBeInTheDocument();
     expect(callout.closest('div[class*="bg-gray-100"]')).not.toBeNull();
   });
@@ -189,7 +176,7 @@ describe("GameBoard waiting states", () => {
       isCpuOpponent: false,
     });
 
-    expect(screen.getByText(/copy the invite link/i)).toBeInTheDocument();
+    expect(screen.getByText(/waiting for players/i)).toBeInTheDocument();
   });
 
   it("never invites players to join a CPU game", () => {
@@ -199,7 +186,7 @@ describe("GameBoard waiting states", () => {
       isCpuOpponent: true,
     });
 
-    expect(screen.queryByText(/copy the invite link/i)).toBeNull();
+    expect(screen.queryByText(/waiting for players/i)).toBeNull();
   });
 });
 
@@ -220,43 +207,18 @@ describe("GameBoard feedback and copy", () => {
     );
   });
 
-  it("renders the chain heading with the supplied subtitle", () => {
-    renderBoard({
-      chainSubtitle:
-        "Connect players who shared a team during the 1991–1998 seasons.",
-    });
-
-    expect(
-      screen.getByRole("heading", { name: "Player Chain" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Connect players who shared a team during the 1991–1998 seasons.",
-      ),
-    ).toBeInTheDocument();
-  });
-
   it("waits for the game to start before drawing the chain", () => {
     renderBoard({ roomState: buildRoom({ gameStarted: false }) });
 
     expect(
-      screen.getByText(/waiting for the game to start/i),
+      screen.getByText(/waiting to start/i),
     ).toBeInTheDocument();
   });
 
   it("draws the chain once the game has started", () => {
     renderBoard();
 
-    expect(screen.queryByText(/waiting for the game to start/i)).toBeNull();
-  });
-
-  it("omits the chain subtitle when none is supplied", () => {
-    renderBoard({ chainSubtitle: undefined });
-
-    expect(
-      screen.getByRole("heading", { name: "Player Chain" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Connect players who shared a team.")).toBeNull();
+    expect(screen.queryByText(/waiting to start/i)).toBeNull();
   });
 
   it("hides the room roster for solo runs", () => {

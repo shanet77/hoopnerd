@@ -5,7 +5,7 @@ import { ArrowLeft, Trophy } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { Badge } from "@repo/ui/badge";
 import { Basketball } from "../icons/Basketball";
-import { GameBoard, describeSeasonWindow } from "../game/GameBoard";
+import { GameBoard } from "../game/GameBoard";
 import { FinalChain } from "../game/FinalChain";
 import { useSocket } from "../../app/lib/socket";
 import { useGameRoom } from "../../app/lib/gameRoom/useGameRoom";
@@ -93,7 +93,7 @@ export function EmbedRoom({
             role="status"
             aria-live="polite"
           >
-            {gameMessage || "Loading room details."}
+            {gameMessage}
           </p>
           {joinFailed && (
             <Button variant="basketball" size="lg" onClick={handleNewGame}>
@@ -155,9 +155,6 @@ export function EmbedRoom({
             cpuThinking={cpuThinking}
             gameMessage={gameMessage}
             isCpuOpponent
-            chainSubtitle={`Connect players who shared a team${describeSeasonWindow(
-              roomState,
-            )}.`}
             onSubmitMove={handleSubmitMove}
             visibleChainTail={visibleChainTail}
           />

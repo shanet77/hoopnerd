@@ -247,7 +247,6 @@ function SoloPage() {
             )}
             chain={
               <FinalChain
-                title="Your chain"
                 startingPlayer={runState?.startingPlayer}
                 connections={runState?.connections ?? []}
               />
@@ -300,22 +299,13 @@ function SoloPage() {
               className="h-10 w-10 text-basketball animate-spin mx-auto"
               aria-hidden="true"
             />
-            <h2 className="font-title text-xl font-bold text-gray-800 dark:text-gray-100">
-              Starting Run...
-            </h2>
-            <p
-              className="text-gray-500 dark:text-gray-400"
+            <h2
+              className="font-title text-xl font-bold text-gray-800 dark:text-gray-100"
               role="status"
               aria-live="polite"
             >
-              {isStarting
-                ? mode === "daily"
-                  ? "Building today's puzzle."
-                  : mode === "puzzle"
-                    ? "Building your puzzle."
-                    : "Picking your starting player."
-                : "Run unavailable."}
-            </p>
+              {isStarting ? "Starting..." : "Run unavailable"}
+            </h2>
             {gameMessage && (
               <p className="text-sm font-semibold text-warning-dark dark:text-warning-light">
                 {gameMessage}

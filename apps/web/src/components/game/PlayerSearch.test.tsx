@@ -21,7 +21,7 @@ const renderSearch = (onPick = vi.fn().mockResolvedValue(true)) => {
 };
 
 const typeQuery = async (query: string) => {
-  const combobox = screen.getByRole("combobox", { name: "Search Players" });
+  const combobox = screen.getByRole("combobox", { name: "Search players" });
   fireEvent.change(combobox, { target: { value: query } });
   await screen.findAllByRole("option");
   return combobox;
@@ -67,7 +67,7 @@ describe("PlayerSearch combobox", () => {
 
   it("labels the search field and links it to the results", async () => {
     renderSearch();
-    const combobox = screen.getByRole("combobox", { name: "Search Players" });
+    const combobox = screen.getByRole("combobox", { name: "Search players" });
     expect(combobox).toHaveAttribute("aria-expanded", "false");
 
     await typeQuery("sc");
@@ -94,7 +94,7 @@ describe("PlayerSearch combobox", () => {
   it("focuses the search as soon as it appears", () => {
     renderSearch();
 
-    expect(screen.getByRole("combobox", { name: "Search Players" })).toHaveFocus();
+    expect(screen.getByRole("combobox", { name: "Search players" })).toHaveFocus();
   });
 
   it("plays the highlighted option with Enter", async () => {

@@ -167,15 +167,13 @@ describe("Room page", () => {
     useGameRoomMock.mockReturnValue(roomHook());
     render(<Room />);
     expect(screen.getByText(/connecting/i)).toBeInTheDocument();
-    expect(screen.getByText(/preparing your session/i)).toBeInTheDocument();
   });
 
   it("shows the joining state until roomState arrives", () => {
     useSocketMock.mockReturnValue({ socket: {}, isConnected: true });
     useGameRoomMock.mockReturnValue(roomHook({ roomState: null }));
     render(<Room />);
-    expect(screen.getByText(/joining room/i)).toBeInTheDocument();
-    expect(screen.getByText(/loading room details/i)).toBeInTheDocument();
+    expect(screen.getByText(/joining/i)).toBeInTheDocument();
   });
 });
 describe("Room page game board", () => {
@@ -187,7 +185,7 @@ describe("Room page game board", () => {
   it("renders the turn banner, chain, roster and move form", () => {
     render(<Room />);
 
-    expect(screen.getByText("Player Chain")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Chain" })).toBeInTheDocument();
     expect(screen.getByText("Players in Room")).toBeInTheDocument();
     expect(screen.getByText("Tim")).toBeInTheDocument();
     expect(screen.getByText("BronBot")).toBeInTheDocument();
@@ -224,7 +222,7 @@ describe("Room page game board", () => {
       roomHook({ isMyTurn: false, activePlayer: bronBot }),
     );
     render(<Room />);
-    expect(screen.getByText("Waiting for BronBot's move...")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for BronBot...")).toBeInTheDocument();
   });
 
   it("shows the CPU thinking state", () => {
@@ -232,7 +230,7 @@ describe("Room page game board", () => {
       roomHook({ isMyTurn: false, activePlayer: bronBot, cpuThinking: true }),
     );
     render(<Room />);
-    expect(screen.getByText(/cpu is thinking/i)).toBeInTheDocument();
+    expect(screen.getByText(/thinking/i)).toBeInTheDocument();
   });
 
   it("invites more players while a multiplayer room has not started", () => {
@@ -243,10 +241,7 @@ describe("Room page game board", () => {
       }),
     );
     render(<Room />);
-    expect(screen.getByText(/waiting for more players/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/copy the invite link/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/waiting for players/i)).toBeInTheDocument();
   });
 
   it("renders each move as a chain tile once moves exist", () => {
@@ -412,7 +407,7 @@ describe("Room page game board", () => {
     );
     render(<Room />);
 
-    const chain = screen.getByRole("region", { name: /the chain · 1 link/i });
+    const chain = screen.getByRole("region", { name: "Chain" });
     expect(chain).toHaveTextContent("Michael Jordan");
     expect(chain).toHaveTextContent("Scottie Pippen");
     expect(chain).toHaveTextContent(/Bulls · 1996/i);

@@ -18,7 +18,7 @@ const formatPuzzleDate = (puzzleDate: string) => {
 const resultSummary = (result: DailyPuzzleResult) =>
   result.solved
     ? `Solved in ${result.movesUsed} ${result.movesUsed === 1 ? "move" : "moves"}`
-    : "Out of moves. New puzzle tomorrow.";
+    : "Out of moves";
 
 export function DailyPuzzleCard({
   puzzleDate,

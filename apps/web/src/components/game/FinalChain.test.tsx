@@ -17,25 +17,11 @@ describe("FinalChain", () => {
   it("shows every link of the finished chain without collapsing", () => {
     render(<FinalChain startingPlayer={duncan} connections={connections} />);
 
-    const chain = screen.getByRole("region", { name: "The chain · 2 links" });
+    const chain = screen.getByRole("region", { name: "Chain" });
     expect(chain).toHaveTextContent("Tim Duncan");
     expect(chain).toHaveTextContent("Tony Parker");
     expect(chain).toHaveTextContent("Manu Ginobili");
     expect(screen.queryByRole("button", { name: /earlier links/i })).toBeNull();
-  });
-
-  it("uses a custom title and singular link count", () => {
-    render(
-      <FinalChain
-        title="Your chain"
-        startingPlayer={duncan}
-        connections={connections.slice(0, 1)}
-      />,
-    );
-
-    expect(
-      screen.getByRole("region", { name: "Your chain · 1 link" }),
-    ).toBeInTheDocument();
   });
 
   it("renders nothing before a starting player exists", () => {

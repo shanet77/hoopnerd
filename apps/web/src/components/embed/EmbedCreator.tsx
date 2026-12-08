@@ -109,16 +109,13 @@ export function EmbedCreator({
           className="h-10 w-10 mx-auto text-basketball animate-spin"
           aria-hidden="true"
         />
-        <h2 className="font-title text-xl font-bold text-gray-800 dark:text-gray-100">
-          {!socket ? "Connecting..." : "Starting your game..."}
-        </h2>
-        <p
-          className="text-gray-500 dark:text-gray-400"
+        <h2
+          className="font-title text-xl font-bold text-gray-800 dark:text-gray-100"
           role="status"
           aria-live="polite"
         >
-          Warming up BronBot.
-        </p>
+          {!socket ? "Connecting..." : "Starting..."}
+        </h2>
       </div>
     </EmbedShell>
   );

@@ -11,17 +11,6 @@ import { PlayerSearch } from "./PlayerSearch";
 import { useStickToBottom } from "./useStickToBottom";
 import type { PlayerSearchFilter } from "../../app/lib/usePlayerSearch";
 
-/**
- * The season window clause shared by the chain intro and the move prompt.
- * Exported so surfaces can build their own copy without re-deriving it.
- */
-export function describeSeasonWindow(roomState: GameRoomState): string {
-  const { seasonYearMin, seasonYearMax } = roomState;
-  return seasonYearMin !== undefined && seasonYearMax !== undefined
-    ? ` during the ${seasonYearMin}\u2013${seasonYearMax} seasons`
-    : " in the same season";
-}
-
 export interface GameBoardProps {
   roomState: GameRoomState;
   activePlayer: Player | null;
@@ -35,8 +24,6 @@ export interface GameBoardProps {
    * the "invite more players" prompt would be misleading there.
    */
   isCpuOpponent: boolean;
-  /** Intro copy under the "Player Chain" heading; differs per surface. */
-  chainSubtitle?: string;
   /** Submits the picked player and reports whether the move was accepted. */
   onSubmitMove: (player: Player) => Promise<MoveResult>;
   /** Replaces the default turn/timer banner (e.g. solo streak header). */
@@ -89,7 +76,6 @@ export function GameBoard({
   cpuThinking,
   gameMessage,
   isCpuOpponent,
-  chainSubtitle,
   onSubmitMove,
   statusSlot,
   showPlayerList = true,
@@ -207,10 +193,10 @@ export function GameBoard({
                     <>
                       <Brain className="h-5 w-5 text-brand-600 dark:text-brand-300" aria-hidden="true" />
                       <Bot className="h-4 w-4" aria-hidden="true" />
-                      CPU is thinking...
+                      Thinking...
                     </>
                   ) : (
-                    `Waiting for ${activePlayer?.name}'s move...`
+                    `Waiting for ${activePlayer?.name}...`
                   )}
                 </span>
               </div>
@@ -222,10 +208,7 @@ export function GameBoard({
               <div className="px-4 py-6 rounded-md bg-warning-light/50 dark:bg-warning-dark/20 text-center">
                 <Users className="h-6 w-6 mx-auto mb-2 text-warning-dark dark:text-warning-light" aria-hidden="true" />
                 <p className="font-bold text-warning-dark dark:text-warning-light">
-                  Waiting for more players...
-                </p>
-                <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
-                  Copy the invite link to bring friends in.
+                  Waiting for players...
                 </p>
               </div>
             </Section>
@@ -239,18 +222,11 @@ export function GameBoard({
         </div>
 
         <section
+          aria-label="Chain"
           ref={chainScroll.ref}
           onScroll={chainScroll.onScroll}
           className="order-2 py-5 short:py-3 @4xl/board:col-start-1 @4xl/board:row-start-1 @4xl/board:pt-0 @4xl/board:sticky @4xl/board:top-6 @4xl/board:max-h-[calc(100dvh-9rem)] @4xl/board:overflow-y-auto @4xl/board:overscroll-contain"
         >
-          <h2 className="font-title text-xl font-bold text-gray-800 dark:text-gray-100 mb-1">
-            Player Chain
-          </h2>
-          {chainSubtitle ? (
-            <p className="text-gray-500 dark:text-gray-400 text-sm mb-4 short:hidden">
-              {chainSubtitle}
-            </p>
-          ) : null}
           {chainStarted ? (
             <ChainBoard
               startingPlayer={roomState.startingPlayer!}
@@ -260,7 +236,7 @@ export function GameBoard({
           ) : (
             <div className="flex items-center justify-center gap-2 py-8 text-gray-500 dark:text-gray-400">
               <Hourglass className="h-5 w-5" aria-hidden="true" />
-              Waiting for the game to start...
+              Waiting to start...
             </div>
           )}
         </section>

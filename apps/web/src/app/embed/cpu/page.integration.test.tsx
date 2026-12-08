@@ -145,7 +145,9 @@ async function mountEmbedBoard() {
   useGameRoomMock.mockReturnValue(roomHook());
 
   render(<EmbedCpuGame />);
-  await waitFor(() => expect(screen.getByText("Player Chain")).toBeInTheDocument());
+  await waitFor(() =>
+    expect(screen.getByRole("region", { name: "Chain" })).toBeInTheDocument(),
+  );
 }
 
 describe("Embed CPU game", () => {
@@ -210,7 +212,7 @@ describe("Embed CPU game board", () => {
   it("renders the turn banner, chain, roster and move form", async () => {
     await mountEmbedBoard();
 
-    expect(screen.getByText("Player Chain")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Chain" })).toBeInTheDocument();
     expect(screen.getByText("Players in Room")).toBeInTheDocument();
     expect(screen.getByText("Tim")).toBeInTheDocument();
     expect(screen.getByText("BronBot")).toBeInTheDocument();
@@ -260,7 +262,7 @@ describe("Embed CPU game board", () => {
 
     await waitFor(() =>
       expect(
-        screen.getByText("Waiting for BronBot's move..."),
+        screen.getByText("Waiting for BronBot..."),
       ).toBeInTheDocument(),
     );
   });
@@ -280,7 +282,7 @@ describe("Embed CPU game board", () => {
     render(<EmbedCpuGame />);
 
     await waitFor(() =>
-      expect(screen.getByText(/cpu is thinking/i)).toBeInTheDocument(),
+      expect(screen.getByText(/thinking/i)).toBeInTheDocument(),
     );
   });
 
@@ -338,7 +340,7 @@ describe("Embed CPU game board", () => {
       screen.getByRole("button", { name: /play again/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("region", { name: /the chain · 0 links/i }),
+      screen.getByRole("region", { name: "Chain" }),
     ).toBeInTheDocument();
   });
 

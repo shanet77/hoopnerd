@@ -92,9 +92,6 @@ function JoinRoomPrompt({ roomId }: { roomId: string }) {
           <h1 className="font-title text-2xl font-bold text-gray-800 dark:text-gray-100">
             Join room {roomId}
           </h1>
-          <p className="text-gray-600 dark:text-gray-300">
-            Pick a name so your friends know who you are.
-          </p>
         </div>
         <InlineNamePrompt value={name} onChange={setName} maxLength={MAX_NAME_LENGTH} />
         <Button type="submit" variant="primary" className="w-full" disabled={!isValid}>
@@ -160,12 +157,13 @@ function GamePage({ roomId, playerName }: { roomId: string; playerName: string }
       >
         <div className="max-w-md w-full text-center space-y-3">
           <Basketball className="h-10 w-10 text-basketball animate-spin mx-auto" aria-hidden="true" />
-          <h2 className="font-title text-xl font-bold text-gray-800 dark:text-gray-100">
+          <h2
+            className="font-title text-xl font-bold text-gray-800 dark:text-gray-100"
+            role="status"
+            aria-live="polite"
+          >
             Connecting...
           </h2>
-          <p className="text-gray-500 dark:text-gray-400" role="status" aria-live="polite">
-            Preparing your session.
-          </p>
         </div>
       </main>
     );
@@ -223,9 +221,8 @@ function GamePage({ roomId, playerName }: { roomId: string; playerName: string }
           <div className="text-center py-10 space-y-3">
             <Basketball className="h-10 w-10 text-basketball animate-spin mx-auto" aria-hidden="true" />
             <h2 className="font-title text-xl font-bold text-gray-800 dark:text-gray-100">
-              Joining Room...
+              Joining...
             </h2>
-            <p className="text-gray-500 dark:text-gray-400">Loading room details.</p>
             {gameMessage && (
               <p className="text-sm font-semibold text-warning-dark dark:text-warning-light">
                 {gameMessage}

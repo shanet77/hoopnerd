@@ -104,11 +104,11 @@ export function PlayerSearch({
       <div>
         <Input
           type="text"
-          label="Search Players"
+          aria-label="Search players"
           value={searchQuery}
           onChange={(e) => handleSearchChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Type a player name..."
+          placeholder="Search players"
           icon={<Search className="h-5 w-5" />}
           ref={searchInputRef}
           aria-busy={pendingPlayer !== null}
@@ -184,12 +184,6 @@ export function PlayerSearch({
             No players found
           </p>
         )}
-
-        {!isExpanded && searchQuery.length < 2 ? (
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-            Pick a player to play your move. Enter plays the top match.
-          </p>
-        ) : null}
 
         <p className="sr-only" role="status" aria-live="polite">
           {pendingPlayer

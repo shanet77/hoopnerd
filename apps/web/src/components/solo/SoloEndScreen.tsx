@@ -6,13 +6,13 @@ import { FeedbackBanner } from "@repo/ui/feedback-banner";
 import type { Player, SoloEndReason } from "@repo/types";
 import type { ReactNode } from "react";
 
-const END_REASON_COPY: Record<SoloEndReason, string> = {
-  stuck: "No players left to connect — dead end.",
-  repeat: "That player was already used in this chain.",
-  invalid: "Those two never played together — wrong connection.",
-  forfeit: "You banked your streak and walked away.",
-  solved: "Target reached within the move limit.",
-  out_of_moves: "Ran out of moves before reaching the target.",
+const END_REASON_COPY: Record<SoloEndReason, string | null> = {
+  stuck: "Dead end",
+  repeat: "Player already used",
+  invalid: "Never teammates",
+  forfeit: null,
+  solved: null,
+  out_of_moves: null,
 };
 
 export function SoloEndScreen({
@@ -43,21 +43,15 @@ export function SoloEndScreen({
   onLeave: () => void;
 }) {
   const solved = endInfo.solved ?? endInfo.endReason === "solved";
-  const reasonCopy = isDaily
-    ? solved
-      ? "You solved today's puzzle."
-      : endInfo.endReason
-        ? END_REASON_COPY[endInfo.endReason]
-        : endInfo.message
-    : isPuzzle && endInfo.endReason === "forfeit"
-      ? "You gave up — here is one solution."
-      : endInfo.endReason
-        ? END_REASON_COPY[endInfo.endReason]
-        : endInfo.message;
+  const reasonCopy = endInfo.endReason
+    ? END_REASON_COPY[endInfo.endReason]
+    : endInfo.message;
   const title = isDaily
     ? solved
       ? "Solved!"
-      : "Puzzle Over"
+      : endInfo.endReason === "out_of_moves"
+        ? "Out of Moves"
+        : "Puzzle Over"
     : isPuzzle
       ? solved
         ? `Solved in ${endInfo.streak} ${endInfo.streak === 1 ? "move" : "moves"}!`
@@ -84,9 +78,11 @@ export function SoloEndScreen({
         >
           {title}
         </h2>
-        <p className="text-gray-600 dark:text-gray-300 font-medium">
-          {reasonCopy}
-        </p>
+        {reasonCopy && (
+          <p className="text-gray-600 dark:text-gray-300 font-medium">
+            {reasonCopy}
+          </p>
+        )}
         {endInfo.solution && endInfo.solution.length > 0 && (
           <div className="mx-auto max-w-sm rounded-lg border border-gray-200 bg-gray-50 p-3 text-left dark:border-gray-700 dark:bg-gray-800">
             <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
@@ -111,11 +107,6 @@ export function SoloEndScreen({
         )}
       </div>
       {chain}
-      {isDaily && (
-        <p className="text-center text-sm text-gray-500 dark:text-gray-400">
-          Come back tomorrow for a new puzzle.
-        </p>
-      )}
       {share}
       <div className="flex gap-3">
         {!isDaily && (

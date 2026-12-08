@@ -25,7 +25,6 @@ describe("SoloPuzzleStatusCard", () => {
     expect(screen.getByText(/LeBron James/)).toBeInTheDocument();
     expect(screen.getByText(/Manu Ginobili/)).toBeInTheDocument();
     expect(screen.getByLabelText("3 moves remaining")).toBeInTheDocument();
-    expect(screen.getByText("Used 2/5")).toBeInTheDocument();
   });
 
   it("uses singular copy when one move remains", () => {
@@ -215,9 +214,6 @@ describe("SoloEndScreen", () => {
     );
 
     expect(screen.getByText("Out of Moves")).toBeInTheDocument();
-    expect(
-      screen.getByText("Ran out of moves before reaching the target."),
-    ).toBeInTheDocument();
   });
 
   it("keeps streak personal-best copy for streak runs", () => {
@@ -246,10 +242,6 @@ describe("SoloEndScreen", () => {
     );
 
     expect(screen.getByText("Solved!")).toBeInTheDocument();
-    expect(screen.getByText("You solved today's puzzle.")).toBeInTheDocument();
-    expect(
-      screen.getByText("Come back tomorrow for a new puzzle."),
-    ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Play Again" }),
     ).not.toBeInTheDocument();
@@ -266,10 +258,7 @@ describe("SoloEndScreen", () => {
       />,
     );
 
-    expect(screen.getByText("Puzzle Over")).toBeInTheDocument();
-    expect(
-      screen.getByText("Ran out of moves before reaching the target."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Out of Moves")).toBeInTheDocument();
   });
 });
 
@@ -294,8 +283,7 @@ describe("SoloDailyDoneCard", () => {
       />,
     );
 
-    expect(screen.getByText("You solved today's puzzle!")).toBeInTheDocument();
-    expect(screen.getByText("Solved in 3 moves.")).toBeInTheDocument();
+    expect(screen.getByText("Solved in 3 moves")).toBeInTheDocument();
   });
 
   it("reports an unsolved daily", () => {
@@ -305,9 +293,6 @@ describe("SoloDailyDoneCard", () => {
       />,
     );
 
-    expect(screen.getByText("You played today's puzzle")).toBeInTheDocument();
-    expect(
-      screen.getByText("You ran out of moves before reaching the target."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Out of moves")).toBeInTheDocument();
   });
 });
