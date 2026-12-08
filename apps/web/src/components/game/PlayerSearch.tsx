@@ -2,7 +2,7 @@
 
 import React, { useRef, useEffect, useCallback, useId, useState } from "react";
 import { LoaderCircle, Search } from "lucide-react";
-import type { Player } from "@repo/types";
+import type { PlayerSearchResult } from "@repo/types";
 import { Input } from "@repo/ui/input";
 import {
   usePlayerSearch,
@@ -11,8 +11,10 @@ import {
 
 interface PlayerSearchProps {
   apiHost: string;
-  onPick: (player: Player) => Promise<boolean>;
+  onPick: (player: PlayerSearchResult) => Promise<boolean>;
   searchFilter: PlayerSearchFilter;
+  label?: string;
+  autoFocus?: boolean;
 }
 
 export function describeResultCount(
@@ -28,6 +30,8 @@ export function PlayerSearch({
   apiHost,
   onPick,
   searchFilter,
+  label = "Search players",
+  autoFocus = true,
 }: PlayerSearchProps) {
   const {
     searchQuery,
@@ -38,13 +42,13 @@ export function PlayerSearch({
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const [pendingPlayer, setPendingPlayer] = useState<Player | null>(null);
+  const [pendingPlayer, setPendingPlayer] = useState<PlayerSearchResult | null>(null);
   const listboxId = useId();
   const optionId = (index: number) => `${listboxId}-option-${index}`;
   const isExpanded = searchResults.length > 0;
 
   const pick = useCallback(
-    async (player: Player) => {
+    async (player: PlayerSearchResult) => {
       if (pendingPlayer) return;
       setPendingPlayer(player);
       const accepted = await onPick(player);
@@ -58,8 +62,8 @@ export function PlayerSearch({
   );
 
   useEffect(() => {
-    searchInputRef.current?.focus({ preventScroll: true });
-  }, []);
+    if (autoFocus) searchInputRef.current?.focus({ preventScroll: true });
+  }, [autoFocus]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -104,11 +108,11 @@ export function PlayerSearch({
       <div>
         <Input
           type="text"
-          aria-label="Search players"
+          aria-label={label}
           value={searchQuery}
           onChange={(e) => handleSearchChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Search players"
+          placeholder={label}
           icon={<Search className="h-5 w-5" />}
           ref={searchInputRef}
           aria-busy={pendingPlayer !== null}
